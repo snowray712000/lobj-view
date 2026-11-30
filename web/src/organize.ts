@@ -525,8 +525,6 @@ function openRule(kind: 'files' | 'dirs'): void {
   const n = ruleTarget().split('/').pop() || '/';
   el('rule-title').textContent = kind === 'files' ? t().fileRuleTitle(n) : t().folderRuleTitle(n);
   el('rule-preview').textContent = '';
-  const last = loadLast();
-  el<HTMLInputElement>('file-depth').value = String(last?.depth ?? 1);
   // 換對象時預填上次用在這個對象的規則
   ruleEditor.clear();
   ruleEditor.refresh();
