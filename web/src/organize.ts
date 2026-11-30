@@ -59,12 +59,14 @@ function applySel(): void {
   }
   // 目前就在某個 zip 裡面時，裡面的 zip / 資料夾是快取副本，不能操作
   zipActionsEl.hidden = !(selDir && isZip && !inZip());
-  document.getElementById('sel-actions')!.hidden = !(selSet.size > 0 && !inZip());
-  document.getElementById('sel-count')!.textContent = selSet.size > 1 ? t().selCount(selSet.size) : '';
   document.getElementById('file-actions')!.hidden = inZip();
   document.getElementById('zip-sel')!.textContent = selDir ? selDir.split('/').pop()! : '';
-  dirActionsEl.hidden = !(selDir && !isZip && !inZip());
-  document.getElementById('dir-sel')!.textContent = selDir ? selDir.split('/').pop()! : '';
+  // 資料夾操作列：選了任何資料夾就出現（複選時只剩「刪除」；改名、拿掉這層、遮蔽等只在單選時）
+  const dirs = [...selSet].filter((p) => !order.find((o) => o.full === p)?.isZip);
+  const single = !!selDir && !isZip && !inZip();
+  dirActionsEl.hidden = !(dirs.length > 0 && !inZip());
+  for (const b of dirActionsEl.querySelectorAll<HTMLElement>('button:not(#sel-del), label')) b.hidden = !single;
+  document.getElementById('dir-sel')!.textContent = selSet.size > 1 ? t().selCount(selSet.size) : single ? selDir!.split('/').pop()! : '';
 }
 
 /** 點擊：一般＝只選這個（再點取消）；Ctrl＝加減；Shift＝從上次點的到這個。 */

@@ -64,3 +64,7 @@
 /* 已剪下（等待貼上）的項目 */
 #files li.cut { opacity: 0.5; }
 #files li.dir { user-select: none; }
+
+#dir-actions [hidden],
+#zip-actions [hidden] { display: none !important; }
+.ops-label { opacity: 0.6; margin-right: 4px; }

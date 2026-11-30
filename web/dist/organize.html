@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>lobj-view · organize</title>
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <script type="module" crossorigin src="/assets/organize-CpBUVUV6.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/style-Be-9NqA9.js">
+    <script type="module" crossorigin src="/assets/organize-CbXUphuw.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/style-nu7-fh4i.js">
     <link rel="stylesheet" crossorigin href="/assets/style-aej0ul3H.css">
-    <link rel="stylesheet" crossorigin href="/assets/organize-DbnVxx_D.css">
+    <link rel="stylesheet" crossorigin href="/assets/organize-BNV9uvHI.css">
     <link rel="stylesheet" crossorigin href="/assets/to-lobj2-Dft0Y1wI.css">
   </head>
   <body>
@@ -29,23 +29,20 @@
         <button id="folder-rule" type="button" data-i18n="folderRule" data-i18n-title="folderRuleTip">處理資料夾名</button>
         <label class="dir-level" data-i18n-title="fileRuleDepthTip" title="1＝這個資料夾裡的檔案；2＝再往下一層的資料夾裡；0＝底下所有檔案"><span data-i18n="dirLevel">層</span> <input id="file-depth" type="number" min="0" max="8" value="1"></label>
       </div>
-      <div id="sel-actions" class="row" hidden>
-        <b id="sel-count"></b>
-        <button id="sel-del" type="button" data-i18n="selDel" data-i18n-title="selDelTip">刪除</button>
-      </div>
       <div id="zip-actions" class="row" hidden>
-        <b id="zip-sel"></b>
+        <span class="ops-label" data-i18n="zipOps">zip 操作：</span><b id="zip-sel"></b>
         <button id="zip-sync" type="button" data-i18n="zipSync" data-i18n-title="zipSyncTip">同步到…</button>
         <button id="zip-extract" type="button" data-i18n="zipExtract" data-i18n-title="zipExtractTip">解壓縮</button>
         <button id="zip-del" type="button" data-i18n="zipDel" data-i18n-title="zipDelTip">刪除</button>
       </div>
       <div id="dir-actions" class="row" hidden>
-        <b id="dir-sel"></b>
+        <span class="ops-label" data-i18n="dirOps">資料夾操作：</span><b id="dir-sel"></b>
         <button id="dir-rename" type="button" data-i18n="dirRename" data-i18n-title="dirRenameTip">重新命名</button>
         <button id="dir-flatten" type="button" data-i18n="dirFlatten" data-i18n-title="dirFlattenTip">拿掉這層</button>
         <label class="dir-level" data-i18n-title="dirLevelTip"><span data-i18n="dirLevel">層</span> <input id="dir-level" type="number" min="0" max="8" value="0"></label>
         <button id="dir-mask" type="button" data-i18n="dirMask" data-i18n-title="dirMaskTip">遮蔽名稱</button>
         <button id="dir-unmask" type="button" data-i18n="dirUnmask" data-i18n-title="dirUnmaskTip">還原名稱</button>
+        <button id="sel-del" type="button" data-i18n="selDel" data-i18n-title="selDelTip">刪除</button>
       </div>
       <div id="op-progress" hidden><progress id="op-bar" max="100" value="0"></progress> <span id="op-text"></span></div>
       <div id="info"></div>
