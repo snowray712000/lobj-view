@@ -60,3 +60,7 @@
 .mask-pv .pv-warn {
   color: var(--systemRed);
 }
+
+/* 已剪下（等待貼上）的項目 */
+#files li.cut { opacity: 0.5; }
+#files li.dir { user-select: none; }

@@ -73,6 +73,7 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .route("/api/zip-sync", post(zip_sync))
         .route("/api/zip-delete", post(zip_delete))
         .route("/api/dir-rename", post(dir_rename))
+        .route("/api/entries-paste", post(entries_paste))
         .route("/api/dir-flatten", post(dir_flatten))
         .route("/api/dir-mask", post(dir_mask))
         .route("/api/file-rule", post(file_rule))
@@ -236,6 +237,99 @@ async fn dir_rename(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(
         }
         std::fs::rename(&dir, &to).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         Ok(format!("{{\"path\":{}}}", json_string(&to.to_string_lossy())))
+    }
+    .await)
+}
+
+/// 遞迴複製（資料夾或檔案），保留修改時間（檔案與資料夾都是）。符號連結略過。
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    let meta = std::fs::symlink_metadata(from)?;
+    if meta.file_type().is_symlink() {
+        return Ok(());
+    }
+    if meta.is_dir() {
+        std::fs::create_dir(to)?;
+        for e in std::fs::read_dir(from)? {
+            let e = e?;
+            copy_tree(&e.path(), &to.join(e.file_name()))?;
+        }
+        std::fs::File::open(to)?.set_modified(meta.modified()?)?;
+    } else {
+        std::fs::copy(from, to)?; // 權限一起複製
+        std::fs::File::options().write(true).open(to)?.set_modified(meta.modified()?)?;
+    }
+    Ok(())
+}
+
+/// 搬移：同一個檔案系統用 rename；跨磁碟（rename 失敗並回報 CrossesDevices）改成複製（保留時間）再刪除來源。
+/// 複製途中失敗就清掉複製到一半的目的地，來源完整保留。
+fn move_entry(src: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::rename(src, to) {
+        Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => {
+            if let Err(e) = copy_tree(src, to) {
+                let _ = if to.is_dir() { std::fs::remove_dir_all(to) } else { std::fs::remove_file(to) };
+                return Err(e);
+            }
+            if src.is_dir() { std::fs::remove_dir_all(src) } else { std::fs::remove_file(src) }
+        }
+        r => r,
+    }
+}
+
+/// 貼上（剪下 / 複製）。body：`{ "paths": [資料夾或 zip…], "dest": 目的資料夾, "mode": "move" | "copy" }`。
+/// 先檢查全部（來源存在、不在 zip 內、不是根資料夾或其上層、目的地不在來源裡面、目的地沒有同名項目、來源之間不同名），
+/// 有問題就整批不動；搬移用 rename（內容與時間戳記都不變），跨磁碟則複製（保留修改時間）後刪除來源；複製同樣保留修改時間。
+/// 回 `{ "count": N }`。
+async fn entries_paste(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body): Json<serde_json::Value>) -> Response {
+    respond(async {
+        crate::assoc::guard_with(&shared, &headers, true, REMOTE_MSG).map_err(|(c, m)| (c, m.to_string()))?;
+        let copy = match str_of(&body, "mode").as_str() {
+            "copy" => true,
+            "move" => false,
+            _ => return Err(bad("mode 必須是 move 或 copy")),
+        };
+        let dest = any_dir(&shared, &str_of(&body, "dest"))?;
+        let root = shared.root();
+        let inputs: Vec<String> = body.get("paths").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+        if inputs.is_empty() {
+            return Err(bad("沒有項目"));
+        }
+        let mut jobs: Vec<(PathBuf, PathBuf)> = Vec::new();
+        let mut names = std::collections::HashSet::new();
+        for i in &inputs {
+            let r = resolve_ex(&root, i, &AtomicBool::new(false), shared.local_only()).map_err(|(c, m)| (c, m.to_string()))?;
+            let src = r.real;
+            if r.in_zip || !src.exists() {
+                return Err(bad("只能操作磁碟上的資料夾或 zip"));
+            }
+            if !copy && (src.parent().is_none() || root.starts_with(&src)) {
+                return Err(bad("不能搬動根資料夾（或它的上層）"));
+            }
+            let Some(name) = src.file_name().map(|n| n.to_owned()) else { return Err(bad("路徑不正確")) };
+            if src.is_dir() && dest.starts_with(&src) {
+                return Err(bad(format!("不能把 {} 放進它自己裡面", name.to_string_lossy())));
+            }
+            let to = dest.join(&name);
+            if !names.insert(name.clone()) {
+                return Err((StatusCode::CONFLICT, format!("{} 重複", name.to_string_lossy())));
+            }
+            if to.exists() {
+                if to == src && !copy {
+                    return Err(bad("來源就在目的資料夾裡"));
+                }
+                return Err((StatusCode::CONFLICT, format!("{} 已存在", name.to_string_lossy())));
+            }
+            jobs.push((src, to));
+        }
+        for (src, to) in &jobs {
+            let r = if copy {
+                copy_tree(src, to)
+            } else {
+                move_entry(src, to)
+            };
+            r.map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("{}: {e}", src.display())))?;
+        }
+        Ok(format!("{{\"count\":{}}}", jobs.len()))
     }
     .await)
 }

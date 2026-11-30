@@ -92,3 +92,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: stat, stat-csv, parseCsv, transpose, regenerate, 1.18.2
 - [2026/s4/261126m_stat_download_v1183.md](2026/s4/261126m_stat_download_v1183.md) — 1.18.3: `/stat` "download .csv" button (client-side Blob, `stat-{dataset_name}.csv`).
   Keywords: stat, download, Blob, buildCsv, 1.18.3
+- [2026/s4/261127d_organize_cut_copy_paste_v1221.md](2026/s4/261127d_organize_cut_copy_paste_v1221.md) — 1.22.1: organize page multi-select + Ctrl+X/C/V via `POST /api/entries-paste`; move keeps attributes (rename, or copy+delete across disks preserving mtime).
+  Keywords: cut, copy, paste, multi-select, entries-paste, CrossesDevices, cross-disk move, mtime, organize, 1.22.1

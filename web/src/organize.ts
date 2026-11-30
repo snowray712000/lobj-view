@@ -39,20 +39,49 @@ async function post(url: string, body?: unknown): Promise<Response> {
 // --- 瀏覽：單擊選取資料夾 / zip，雙擊進入 ---
 let curDir = '';
 let browseCtl: AbortController | null = null;
-let selDir: string | null = null;
+let selDir: string | null = null; // 剛好選了一個項目時才有值（單項操作用）
+let selSet = new Set<string>();
+let anchor: string | null = null;
+let order: { full: string; isZip: boolean }[] = []; // 目前清單的順序（Shift 範圍選取用）
+// 剪貼簿：Ctrl+X / Ctrl+C 記住路徑，Ctrl+V 貼到目前資料夾
+let clip: { paths: string[]; mode: 'move' | 'copy' } | null = null;
 const zipActionsEl = document.getElementById('zip-actions')!;
 const dirActionsEl = document.getElementById('dir-actions')!;
 const inZip = () => /\.zip(\/|$)/i.test(curDir);
 
-function selectDir(full: string | null, isZip: boolean): void {
-  selDir = full === selDir ? null : full; // 再點一次取消
-  for (const li of filesEl.querySelectorAll<HTMLLIElement>('li[data-dir]')) li.classList.toggle('sel', li.dataset.dir === selDir);
+/** 套用選取：只選一個時顯示單項操作列；選多個時只能剪下 / 複製。 */
+function applySel(): void {
+  selDir = selSet.size === 1 ? [...selSet][0] : null;
+  const isZip = selDir ? (order.find((o) => o.full === selDir)?.isZip ?? false) : false;
+  for (const li of filesEl.querySelectorAll<HTMLLIElement>('li[data-dir]')) {
+    li.classList.toggle('sel', selSet.has(li.dataset.dir!));
+    li.classList.toggle('cut', clip?.mode === 'move' && clip.paths.includes(li.dataset.dir!));
+  }
   // 目前就在某個 zip 裡面時，裡面的 zip / 資料夾是快取副本，不能操作
   zipActionsEl.hidden = !(selDir && isZip && !inZip());
   document.getElementById('file-actions')!.hidden = inZip();
   document.getElementById('zip-sel')!.textContent = selDir ? selDir.split('/').pop()! : '';
   dirActionsEl.hidden = !(selDir && !isZip && !inZip());
   document.getElementById('dir-sel')!.textContent = selDir ? selDir.split('/').pop()! : '';
+}
+
+/** 點擊：一般＝只選這個（再點取消）；Ctrl＝加減；Shift＝從上次點的到這個。 */
+function clickDir(full: string, e: MouseEvent): void {
+  if (e.shiftKey && anchor && order.some((o) => o.full === anchor)) {
+    const i = order.findIndex((o) => o.full === anchor);
+    const j = order.findIndex((o) => o.full === full);
+    const [lo, hi] = i < j ? [i, j] : [j, i];
+    const range = order.slice(lo, hi + 1).map((o) => o.full);
+    selSet = e.ctrlKey || e.metaKey ? new Set([...selSet, ...range]) : new Set(range);
+  } else if (e.ctrlKey || e.metaKey) {
+    if (!selSet.delete(full)) selSet.add(full);
+    anchor = full;
+  } else {
+    selSet = selSet.size === 1 && selSet.has(full) ? new Set() : new Set([full]);
+    anchor = full;
+  }
+  window.getSelection()?.removeAllRanges(); // Shift 點擊會順便反白文字
+  applySel();
 }
 
 async function browse(path: string): Promise<void> {
@@ -64,7 +93,9 @@ async function browse(path: string): Promise<void> {
     recordRecent(curDir);
     pathEl.value = l.path ? (l.path.endsWith('/') ? l.path : `${l.path}/`) : '';
     filesEl.replaceChildren();
-    selectDir(null, false);
+    selSet = new Set();
+    anchor = null;
+    order = [];
     (document.getElementById('zip-dir') as HTMLButtonElement).disabled = inZip() || !curDir;
     (document.getElementById('l2-up') as HTMLButtonElement).disabled = !l.parent;
     upTo = l.up ?? (curDir.includes('/') ? curDir.slice(0, curDir.lastIndexOf('/')) : '');
@@ -75,8 +106,9 @@ async function browse(path: string): Promise<void> {
       li.className = 'dir';
       li.textContent = `${zips.has(d) ? '📦' : '📁'} ${d}`;
       li.dataset.dir = full;
+      order.push({ full, isZip: zips.has(d) });
       li.addEventListener('click', (e) => {
-        if (e.detail <= 1) selectDir(full, zips.has(d));
+        if (e.detail <= 1) clickDir(full, e);
       });
       li.addEventListener('dblclick', () => void browse(full));
       filesEl.appendChild(li);
@@ -87,12 +119,48 @@ async function browse(path: string): Promise<void> {
       li.textContent = `${f.name} (${f.size >= 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.ceil(f.size / 1024)} KB`})`;
       filesEl.appendChild(li);
     }
+    applySel();
     if (!l.dirs.length && !l.files.length) infoEl.textContent = t().orgEmpty;
   } catch (e) {
     if (!isAbort(e)) infoEl.textContent = t().cannotOpenPath(e instanceof Error ? e.message : String(e));
   }
 }
 let upTo = '';
+
+// --- 剪下 / 複製 / 貼上（Ctrl+X / Ctrl+C / Ctrl+V）：貼到目前所在的資料夾；移動只是 rename，檔案的時間等屬性不變 ---
+function setClip(mode: 'move' | 'copy'): void {
+  if (!selSet.size || inZip()) return;
+  clip = { paths: [...selSet], mode };
+  infoEl.textContent = (mode === 'move' ? t().clipCut : t().clipCopied)(clip.paths.length);
+  applySel();
+}
+async function pasteClip(): Promise<void> {
+  if (!clip || inZip()) return;
+  const { paths, mode } = clip;
+  infoEl.textContent = '…';
+  const r = await post('/api/entries-paste', { paths, dest: curDir, mode });
+  if (!r.ok) {
+    infoEl.textContent = t().failed(await r.text());
+    return;
+  }
+  if (mode === 'move') clip = null; // 剪下只能貼一次；複製可以重複貼（到別處）
+  await browse(curDir);
+  infoEl.textContent = (mode === 'move' ? t().clipMoved : t().clipPasted)(paths.length);
+}
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target as HTMLElement | null)?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.querySelector('dialog[open]')) return; // 輸入文字時維持原本的剪貼
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'x') setClip('move');
+  else if (k === 'c') setClip('copy');
+  else if (k === 'v') void pasteClip();
+  else if (k === 'a' && order.length) {
+    selSet = new Set(order.map((o) => o.full));
+    applySel();
+  } else return;
+  e.preventDefault();
+});
 document.getElementById('l2-up')!.addEventListener('click', () => void browse(upTo));
 allEl.addEventListener('change', () => void browse(curDir));
 document.getElementById('org-go')!.addEventListener('click', () => void browse(pathEl.value));
