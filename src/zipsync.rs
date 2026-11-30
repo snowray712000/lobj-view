@@ -74,6 +74,7 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .route("/api/zip-delete", post(zip_delete))
         .route("/api/dir-rename", post(dir_rename))
         .route("/api/entries-paste", post(entries_paste))
+        .route("/api/entries-delete", post(entries_delete))
         .route("/api/dir-flatten", post(dir_flatten))
         .route("/api/dir-mask", post(dir_mask))
         .route("/api/file-rule", post(file_rule))
@@ -259,6 +260,49 @@ fn copy_tree(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()
         std::fs::File::options().write(true).open(to)?.set_modified(meta.modified()?)?;
     }
     Ok(())
+}
+
+/// 刪除資料夾（或 zip）。body：`{ "paths": [...], "recursive"?: bool }`。
+/// 預設只刪**空資料夾**（`remove_dir`）；有任何一個不是空的就整批不動，回 409 與 `{ "not_empty": [路徑…] }`，
+/// 由前端問過使用者後帶 `recursive: true` 再送一次（連同內容刪除，不跟著符號連結）。zip 檔直接刪。
+/// 不能刪根資料夾或它的上層。回 `{ "count": N }`。
+async fn entries_delete(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body): Json<serde_json::Value>) -> Response {
+    respond(async {
+        crate::assoc::guard_with(&shared, &headers, true, REMOTE_MSG).map_err(|(c, m)| (c, m.to_string()))?;
+        let recursive = body.get("recursive").and_then(|v| v.as_bool()).unwrap_or(false);
+        let root = shared.root();
+        let inputs: Vec<String> = body.get("paths").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+        if inputs.is_empty() {
+            return Err(bad("沒有項目"));
+        }
+        let mut targets: Vec<(String, PathBuf)> = Vec::new();
+        let mut not_empty: Vec<String> = Vec::new();
+        for i in &inputs {
+            let r = resolve_ex(&root, i, &AtomicBool::new(false), shared.local_only()).map_err(|(c, m)| (c, m.to_string()))?;
+            let p = r.real;
+            let is_zip = p.is_file() && p.file_name().is_some_and(|n| crate::zipfs::is_zip_name(&n.to_string_lossy()));
+            if r.in_zip || !(p.is_dir() || is_zip) {
+                return Err(bad("只能刪除磁碟上的資料夾或 .zip 檔"));
+            }
+            if p.parent().is_none() || root.starts_with(&p) {
+                return Err(bad("不能刪除根資料夾（或它的上層）"));
+            }
+            if p.is_dir() && !recursive && std::fs::read_dir(&p).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?.next().is_some() {
+                not_empty.push(i.clone());
+            }
+            targets.push((i.clone(), p));
+        }
+        if !not_empty.is_empty() {
+            let list = not_empty.iter().map(|s| json_string(s)).collect::<Vec<_>>().join(",");
+            return Err((StatusCode::CONFLICT, format!("{{\"not_empty\":[{list}]}}")));
+        }
+        for (_, p) in &targets {
+            let r = if p.is_dir() { if recursive { std::fs::remove_dir_all(p) } else { std::fs::remove_dir(p) } } else { std::fs::remove_file(p) };
+            r.map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("{}: {e}", p.display())))?;
+        }
+        Ok(format!("{{\"count\":{}}}", targets.len()))
+    }
+    .await)
 }
 
 /// 搬移：同一個檔案系統用 rename；跨磁碟（rename 失敗並回報 CrossesDevices）改成複製（保留時間）再刪除來源。

@@ -59,6 +59,8 @@ function applySel(): void {
   }
   // 目前就在某個 zip 裡面時，裡面的 zip / 資料夾是快取副本，不能操作
   zipActionsEl.hidden = !(selDir && isZip && !inZip());
+  document.getElementById('sel-actions')!.hidden = !(selSet.size > 0 && !inZip());
+  document.getElementById('sel-count')!.textContent = selSet.size > 1 ? t().selCount(selSet.size) : '';
   document.getElementById('file-actions')!.hidden = inZip();
   document.getElementById('zip-sel')!.textContent = selDir ? selDir.split('/').pop()! : '';
   dirActionsEl.hidden = !(selDir && !isZip && !inZip());
@@ -147,9 +149,34 @@ async function pasteClip(): Promise<void> {
   await browse(curDir);
   infoEl.textContent = (mode === 'move' ? t().clipMoved : t().clipPasted)(paths.length);
 }
+/** 刪除所選：先只刪空資料夾；有不是空的就列出來問，同意才連同內容刪除。 */
+async function deleteSel(): Promise<void> {
+  if (!selSet.size || inZip()) return;
+  const paths = [...selSet];
+  let r = await post('/api/entries-delete', { paths });
+  if (r.status === 409) {
+    const ne = ((await r.json()) as { not_empty: string[] }).not_empty;
+    const names = ne.slice(0, 10).map((p) => p.split('/').pop()).join('\n');
+    if (!confirm(`${t().delNotEmpty(ne.length)}\n${names}${ne.length > 10 ? '\n…' : ''}`)) return;
+    r = await post('/api/entries-delete', { paths, recursive: true });
+  }
+  if (!r.ok) {
+    infoEl.textContent = t().failed(await r.text());
+    return;
+  }
+  clip = null;
+  await browse(curDir);
+  infoEl.textContent = t().delDone(paths.length);
+}
+document.getElementById('sel-del')!.addEventListener('click', () => void deleteSel());
 document.addEventListener('keydown', (e) => {
   const tag = (e.target as HTMLElement | null)?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.querySelector('dialog[open]')) return; // 輸入文字時維持原本的剪貼
+  if (e.key === 'Delete' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    void deleteSel();
+    e.preventDefault();
+    return;
+  }
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'x') setClip('move');

@@ -94,3 +94,6 @@ One entry per session log. Paths are relative to this file.
   Keywords: stat, download, Blob, buildCsv, 1.18.3
 - [2026/s4/261127d_organize_cut_copy_paste_v1221.md](2026/s4/261127d_organize_cut_copy_paste_v1221.md) — 1.22.1: organize page multi-select + Ctrl+X/C/V via `POST /api/entries-paste`; move keeps attributes (rename, or copy+delete across disks preserving mtime).
   Keywords: cut, copy, paste, multi-select, entries-paste, CrossesDevices, cross-disk move, mtime, organize, 1.22.1
+
+- [2026/s4/261130a_organize_delete_v1222.md](2026/s4/261130a_organize_delete_v1222.md) — 1.22.2: organize page Delete (button + Delete key) via `POST /api/entries-delete`; empty folders go directly, non-empty need confirmation.
+  Keywords: delete, entries-delete, remove_dir, not_empty, organize, 1.22.2
