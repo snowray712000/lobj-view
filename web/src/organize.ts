@@ -101,6 +101,7 @@ async function browse(path: string): Promise<void> {
     anchor = null;
     order = [];
     (document.getElementById('zip-dir') as HTMLButtonElement).disabled = inZip() || !curDir;
+    (document.getElementById('dir-new') as HTMLButtonElement).disabled = inZip();
     (document.getElementById('l2-up') as HTMLButtonElement).disabled = !l.parent;
     upTo = l.up ?? (curDir.includes('/') ? curDir.slice(0, curDir.lastIndexOf('/')) : '');
     const zips = new Set(l.zips ?? []);
@@ -216,6 +217,19 @@ document.getElementById('dir-rename')!.addEventListener('click', async () => {
     return;
   }
   await browse(curDir);
+});
+
+// 在目前資料夾底下新增子資料夾
+document.getElementById('dir-new')!.addEventListener('click', async () => {
+  const name = prompt(t().dirNewPrompt)?.trim();
+  if (!name) return;
+  const r = await post('/api/dir-create', { path: curDir, name });
+  if (!r.ok) {
+    infoEl.textContent = t().failed(await r.text());
+    return;
+  }
+  await browse(curDir);
+  infoEl.textContent = t().dirNewDone(name);
 });
 
 interface FlatPreview {

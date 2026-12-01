@@ -73,6 +73,7 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .route("/api/zip-sync", post(zip_sync))
         .route("/api/zip-delete", post(zip_delete))
         .route("/api/dir-rename", post(dir_rename))
+        .route("/api/dir-create", post(dir_create))
         .route("/api/entries-paste", post(entries_paste))
         .route("/api/entries-delete", post(entries_delete))
         .route("/api/dir-flatten", post(dir_flatten))
@@ -237,6 +238,26 @@ async fn dir_rename(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(
             return Err((StatusCode::CONFLICT, format!("{name} 已存在")));
         }
         std::fs::rename(&dir, &to).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        Ok(format!("{{\"path\":{}}}", json_string(&to.to_string_lossy())))
+    }
+    .await)
+}
+
+/// 在 `path`（磁碟上的資料夾，可以是根資料夾）底下新增子資料夾。body：`{ "path": 父資料夾, "name": 名稱 }`；已存在回 409。
+/// 回 `{ "path": 新的完整路徑 }`。
+async fn dir_create(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body): Json<serde_json::Value>) -> Response {
+    respond(async {
+        crate::assoc::guard_with(&shared, &headers, true, REMOTE_MSG).map_err(|(c, m)| (c, m.to_string()))?;
+        let parent = any_dir(&shared, &str_of(&body, "path"))?;
+        let name = str_of(&body, "name");
+        if !valid_dir_name(&name) {
+            return Err(bad("名稱不正確（不可空白、含 / \\ : * ? \" < > |，或以 . 空白結尾）"));
+        }
+        let to = parent.join(&name);
+        if to.exists() {
+            return Err((StatusCode::CONFLICT, format!("{name} 已存在")));
+        }
+        std::fs::create_dir(&to).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         Ok(format!("{{\"path\":{}}}", json_string(&to.to_string_lossy())))
     }
     .await)
