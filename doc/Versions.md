@@ -4,7 +4,7 @@
 
 ### 1.24.6
 - 新功能: 整理頁標題列尾巴新增紫色（Apple purple）的「?」按鈕，點開說明視窗：這一頁是什麼、什麼時候用、基本操作（選取 / 搬移 / 拖放 / 刪除）、處理檔名 / 資料夾名的規則怎麼用，以及用括號 capture（`$1`、`${1}`、`$$`）的範例表
-- 工程師筆記: 說明內容是 `i18n.ts` 的 `orgHelpBody`（寫死的 HTML 字串，中 / 英 / 越；切換語言時重填），`organize.ts` 以 `<dialog id="help-dlg">` 顯示，點灰幕或 ✕ 關閉；樣式 `.intro-help` 參考 bible.fhl.net/NUI 的 `intro-help`。字串裡的 regex 反斜線在 template literal 要寫 `\\d`。尚未在瀏覽器實測 #org-help
+- 工程師筆記: 說明內容是 `i18n.ts` 的 `orgHelpBody`（寫死的 HTML 字串，中 / 英 / 越；切換語言時重填），`organize.ts` 以 `<dialog id="help-dlg">` 顯示，點灰幕或 ✕ 關閉；樣式 `.intro-help` 參考 bible.fhl.net/NUI 的 `intro-help`。字串裡的 regex 反斜線在 template literal 要寫 `\\d`。使用者已在瀏覽器實測 #org-help
 
 ### 1.24.5
 - 新功能: 整理頁可用滑鼠拖放移動：選好資料夾 / zip（單個或複選）後，拖到旁邊的資料夾上放開＝移動；也可拖到清單最上方新增的「..」或「↑ 上一層」按鈕＝移到上一層。按住 Ctrl 拖＝複製。拖的是沒選取的項目時，就只拖那一個
