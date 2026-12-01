@@ -4,6 +4,7 @@ import './style.css';
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { fetchLobj, labelCounts, listLobj, type LobjData } from './lobj';
+import { initSortControls, sortListing } from './sort';
 import { applyProps, curvatureColoring, defaultProps, PALETTE, pickAutoColor, resolveCssColor, type ObjProps } from './props';
 import { DEFAULT_CLIP, gradientCss, type CurvMode } from './curvature';
 import { applyStatic, getLang, LANGS, onLangChange, setLang, t } from './i18n';
@@ -1094,7 +1095,7 @@ async function browse(path: string): Promise<void> {
   browseCtl?.abort(); // 新的瀏覽取代還沒完成的舊瀏覽
   const mine = (browseCtl = new AbortController());
   try {
-    const l = await withBusy(path, (signal) => listLobj(path, signal), mine);
+    const l = sortListing(await withBusy(path, (signal) => listLobj(path, signal), mine));
     curDir = l.path;
     recordRecent(curDir);
     pathEl.value = l.path ? (l.path.endsWith('/') ? l.path : `${l.path}/`) : '';
@@ -1791,7 +1792,9 @@ themeEl.addEventListener('change', () => {
 })();
 
 // 切換語言：applyStatic 已換掉 HTML 上的字，這裡重繪 JS 產生的部分（已顯示過的一次性訊息維持原語言）
+const repaintSort = initSortControls(() => void browse(curDir), () => t().sortAscTip, () => t().sortDescTip);
 onLangChange(() => {
+  repaintSort();
   renderBackend();
   setJawReTitle();
   renderPanel(); // 卡片整張重建（屬性存在 propsOf，不受影響），內含 renderInfo / updateJawBadges

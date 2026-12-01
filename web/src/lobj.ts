@@ -97,6 +97,8 @@ export interface LobjListing {
   /** dirs 之中其實是 .zip 檔的名稱（後端偷偷解壓，看起來像資料夾） */
   zips: string[];
   files: LobjFileInfo[];
+  /** 各項目（資料夾 / zip / 檔案）的最後修改時間（Unix 毫秒），依名稱查 */
+  mtimes?: Record<string, number>;
   /** 輸入的路徑若指到檔案，這裡是該檔名 */
   selected: string | null;
 }

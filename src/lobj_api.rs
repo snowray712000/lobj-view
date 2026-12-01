@@ -348,6 +348,8 @@ struct Listing {
     /// dirs 之中其實是 .zip 檔的名稱
     zips: Vec<String>,
     files: Vec<(String, u64)>,
+    /// 各項目（資料夾 / zip / 檔案）的最後修改時間，Unix 毫秒；前端用來依日期排序
+    mtimes: Vec<(String, i64)>,
     selected: Option<String>,
     /// 「..」要去的路徑；`None` 表示沒有上一層
     up: Option<String>,
@@ -379,6 +381,7 @@ fn list_dir_ex(root: &Path, input: &str, cancel: &AtomicBool, unrestricted: bool
     let mut dirs = Vec::new();
     let mut zips = Vec::new();
     let mut files = Vec::new();
+    let mut mtimes = Vec::new();
     for entry in std::fs::read_dir(&dir).map_err(io)? {
         let Ok(entry) = entry else { continue };
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -387,13 +390,28 @@ fn list_dir_ex(root: &Path, input: &str, cancel: &AtomicBool, unrestricted: bool
         if !real.starts_with(&r.base) {
             continue;
         }
+        let meta = real.metadata().ok();
+        let mut push_mtime = |n: &str| {
+            let ms = meta
+                .as_ref()
+                .and_then(|m| m.modified().ok())
+                .map(|t| match t.duration_since(std::time::UNIX_EPOCH) {
+                    Ok(d) => d.as_millis() as i64,
+                    Err(e) => -(e.duration().as_millis() as i64),
+                })
+                .unwrap_or(0);
+            mtimes.push((n.to_owned(), ms));
+        };
         if real.is_dir() {
+            push_mtime(&name);
             dirs.push(name);
         } else if zipfs::is_zip_name(&name) {
+            push_mtime(&name);
             zips.push(name.clone());
             dirs.push(name);
         } else if all || is_lobj_name(&name) {
-            files.push((name, real.metadata().map(|m| m.len()).unwrap_or(0)));
+            push_mtime(&name);
+            files.push((name, meta.as_ref().map(|m| m.len()).unwrap_or(0)));
         }
     }
     dirs.sort_by_key(|n| n.to_lowercase());
@@ -404,7 +422,7 @@ fn list_dir_ex(root: &Path, input: &str, cancel: &AtomicBool, unrestricted: bool
         None if unrestricted && !r.in_zip => dir.parent().map(|p| virt_of(root, p)),
         None => None,
     };
-    Ok(Listing { path: dir_virt, dirs, zips, files, selected, up })
+    Ok(Listing { path: dir_virt, dirs, zips, files, mtimes, selected, up })
 }
 
 async fn list(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<String, String>>) -> Response {
@@ -426,10 +444,11 @@ async fn list(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<String,
                 .collect::<Vec<_>>()
                 .join(",");
             let selected = l.selected.as_deref().map(json_string).unwrap_or_else(|| "null".into());
+            let mtimes = l.mtimes.iter().map(|(n, t)| format!("{}:{t}", json_string(n))).collect::<Vec<_>>().join(",");
             (
                 [(header::CONTENT_TYPE, "application/json")],
                 format!(
-                    "{{\"path\":{},\"parent\":{},\"up\":{},\"dirs\":[{dirs}],\"zips\":[{zips}],\"files\":[{files}],\"selected\":{selected}}}",
+                    "{{\"path\":{},\"parent\":{},\"up\":{},\"dirs\":[{dirs}],\"zips\":[{zips}],\"files\":[{files}],\"mtimes\":{{{mtimes}}},\"selected\":{selected}}}",
                     json_string(&l.path),
                     l.up.is_some(),
                     l.up.as_deref().map(json_string).unwrap_or_else(|| "null".into())

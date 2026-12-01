@@ -7,6 +7,7 @@ import './style.css';
 import './to-lobj2.css';
 import './organize.css';
 import { listLobj, type LobjListing } from './lobj';
+import { initSortControls, sortListing } from './sort';
 import { applyStatic, onLangChange, t } from './i18n';
 import { currentDir, initPicker, recordRecent } from './picker';
 
@@ -92,7 +93,7 @@ async function browse(path: string): Promise<void> {
   browseCtl?.abort();
   const mine = (browseCtl = new AbortController());
   try {
-    const l: LobjListing = await listLobj(path, mine.signal, allEl.checked);
+    const l: LobjListing = sortListing(await listLobj(path, mine.signal, allEl.checked));
     curDir = l.path;
     recordRecent(curDir);
     pathEl.value = l.path ? (l.path.endsWith('/') ? l.path : `${l.path}/`) : '';
@@ -964,5 +965,9 @@ document.getElementById('zip-del')!.addEventListener('click', async () => {
   await browse(curDir);
 });
 
-onLangChange(() => applyStatic());
+const repaintSort = initSortControls(() => void browse(curDir), () => t().sortAscTip, () => t().sortDescTip);
+onLangChange(() => {
+  applyStatic();
+  repaintSort();
+});
 void browse(currentDir());

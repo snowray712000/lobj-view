@@ -100,3 +100,6 @@ One entry per session log. Paths are relative to this file.
 
 - [2026/s4/261201a_preserve_mtime_on_rename_v1261.md](2026/s4/261201a_preserve_mtime_on_rename_v1261.md) — 1.26.1: renaming files/folders (rule, mask, dir rename) restores affected folders' mtime.
   Keywords: mtime, lastwritetime, rename, set_modified, snapshot_dir_times, organize, 1.26.1
+
+- [2026/s4/261201b_sort_by_name_or_mtime_v1262.md](2026/s4/261201b_sort_by_name_or_mtime_v1262.md) — 1.26.2: view/organize file list sortable by name or modified date, asc/desc; `/api/lobj` returns `mtimes`.
+  Keywords: sort, mtime, name, asc, desc, mtimes, sort.ts, organize, view, 1.26.2
