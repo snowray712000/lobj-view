@@ -68,3 +68,11 @@
 #dir-actions [hidden],
 #zip-actions [hidden] { display: none !important; }
 .ops-label { opacity: 0.6; margin-right: 4px; }
+
+/* 拖放：目標資料夾（含「..」、「↑ 上一層」）高亮 */
+#files li.drop-on,
+#l2-up.drop-on {
+  outline: 2px dashed var(--ios-blue, #0a84ff);
+  outline-offset: -2px;
+}
+#files li.up { opacity: 0.8; }

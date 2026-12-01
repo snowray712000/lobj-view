@@ -105,6 +105,16 @@ async function browse(path: string): Promise<void> {
     (document.getElementById('l2-up') as HTMLButtonElement).disabled = !l.parent;
     upTo = l.up ?? (curDir.includes('/') ? curDir.slice(0, curDir.lastIndexOf('/')) : '');
     const zips = new Set(l.zips ?? []);
+    if (l.parent && !inZip()) {
+      // 「..」：雙擊回上一層，也是拖放目標（把選取的項目拖進上一層）
+      const up = document.createElement('li');
+      up.className = 'dir up';
+      up.textContent = '📁 ..';
+      up.title = t().dragUpTip;
+      up.addEventListener('dblclick', () => void browse(upTo));
+      makeDropTarget(up, () => upTo);
+      filesEl.appendChild(up);
+    }
     for (const d of l.dirs) {
       const full = join(curDir, d);
       const li = document.createElement('li');
@@ -112,6 +122,25 @@ async function browse(path: string): Promise<void> {
       li.textContent = `${zips.has(d) ? '📦' : '📁'} ${d}`;
       li.dataset.dir = full;
       order.push({ full, isZip: zips.has(d) });
+      if (!inZip()) {
+        li.draggable = true;
+        li.addEventListener('dragstart', (e) => {
+          // 拖的是沒選的項目就改成只選它（跟檔案總管一樣）；拖的是已選的就整批一起拖
+          if (!selSet.has(full)) {
+            selSet = new Set([full]);
+            anchor = full;
+            applySel();
+          }
+          e.dataTransfer!.effectAllowed = 'copyMove';
+          e.dataTransfer!.setData('text/plain', [...selSet].join('\n'));
+          dragging = [...selSet];
+        });
+        li.addEventListener('dragend', () => {
+          dragging = null;
+          clearDropMarks();
+        });
+        if (!zips.has(d)) makeDropTarget(li, () => full);
+      }
       li.addEventListener('click', (e) => {
         if (e.detail <= 1) clickDir(full, e);
       });
@@ -131,6 +160,41 @@ async function browse(path: string): Promise<void> {
   }
 }
 let upTo = '';
+
+// --- 拖放：把選取的資料夾 / zip 拖到旁邊的資料夾（或「..」、「↑ 上一層」）＝移動；按住 Ctrl 拖＝複製 ---
+let dragging: string[] | null = null;
+function clearDropMarks(): void {
+  for (const x of document.querySelectorAll('.drop-on')) x.classList.remove('drop-on');
+}
+/** 這個目標放得下目前拖的東西嗎（不能放進自己，也不能放進自己的子孫）。 */
+const canDrop = (dest: string) => !!dragging && !dragging.some((p) => dest === p || dest.startsWith(`${p}/`));
+function makeDropTarget(el: HTMLElement, dest: () => string): void {
+  el.addEventListener('dragover', (e) => {
+    if (!canDrop(dest())) return;
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = e.ctrlKey ? 'copy' : 'move';
+    el.classList.add('drop-on');
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('drop-on'));
+  el.addEventListener('drop', (e) => {
+    e.preventDefault();
+    clearDropMarks();
+    if (canDrop(dest())) void dropTo(dragging!, dest(), e.ctrlKey ? 'copy' : 'move');
+    dragging = null;
+  });
+}
+async function dropTo(paths: string[], dest: string, mode: 'move' | 'copy'): Promise<void> {
+  infoEl.textContent = '…';
+  const r = await post('/api/entries-paste', { paths, dest, mode });
+  if (!r.ok) {
+    infoEl.textContent = t().failed(await r.text());
+    return;
+  }
+  if (mode === 'move') clip = null;
+  await browse(curDir);
+  infoEl.textContent = (mode === 'move' ? t().clipMoved : t().clipPasted)(paths.length);
+}
+makeDropTarget(document.getElementById('l2-up')!, () => upTo);
 
 // --- 剪下 / 複製 / 貼上（Ctrl+X / Ctrl+C / Ctrl+V）：貼到目前所在的資料夾；移動只是 rename，檔案的時間等屬性不變 ---
 function setClip(mode: 'move' | 'copy'): void {
