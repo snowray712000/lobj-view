@@ -12,7 +12,6 @@ applyStatic(); // 靜態 HTML 先換成目前語言（預設中文）
 
 const container = document.getElementById('viewport')!;
 const backendEl = document.getElementById('backend')!;
-const healthEl = document.getElementById('health')!;
 
 // --- renderer：WebGPU 優先，不可用時自動退回 WebGL2 ---
 // 注意：WebGPURenderer 不支援 GLSL ShaderMaterial，自訂 shader 請用 TSL（three/tsl）。
@@ -1274,20 +1273,6 @@ lightEl.addEventListener('change', () => {
   }
 });
 
-// --- 後端連線檢查 ---
-let healthErr: unknown = null; // 連不上時記住原因，切換語言時重組訊息
-fetch('/api/health')
-  .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
-  .then((text) => {
-    healthEl.textContent = text;
-    healthEl.className = 'ok';
-  })
-  .catch((e) => {
-    healthErr = e;
-    healthEl.textContent = t().healthErr(e);
-    healthEl.className = 'err';
-  });
-
 // --- 伺服器狀態列：幾人幾個分頁、CPU、記憶體、GPU（後端每 3 秒取樣並快取，這裡約每 5 秒讀一次）---
 interface ServerStats {
   people: number;
@@ -1808,7 +1793,6 @@ themeEl.addEventListener('change', () => {
 // 切換語言：applyStatic 已換掉 HTML 上的字，這裡重繪 JS 產生的部分（已顯示過的一次性訊息維持原語言）
 onLangChange(() => {
   renderBackend();
-  if (healthErr !== null) healthEl.textContent = t().healthErr(healthErr);
   setJawReTitle();
   renderPanel(); // 卡片整張重建（屬性存在 propsOf，不受影響），內含 renderInfo / updateJawBadges
   updateJawBadges();

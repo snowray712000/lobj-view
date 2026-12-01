@@ -122,7 +122,6 @@ const zh = {
 
   // --- renderer / server ---
   notSecure: ' — 非 secure context，請改用 localhost / ssh -L',
-  healthErr: (e: unknown) => `無法連線 (${e})`,
 
   // --- 上 / 下顎標記 ---
   jawSrcManual: '個別指定',
@@ -469,7 +468,6 @@ const en: Dict = {
   updateTitle: 'Update lobj-view',
 
   notSecure: ' — not a secure context; use localhost / ssh -L',
-  healthErr: (e) => `unreachable (${e})`,
 
   jawSrcManual: 'set per file',
   jawSrcRegex: 'by regex',
@@ -808,7 +806,6 @@ const vi: Dict = {
   updateTitle: 'Cập nhật lobj-view',
 
   notSecure: ' — không phải secure context, hãy dùng localhost / ssh -L',
-  healthErr: (e) => `không kết nối được (${e})`,
 
   jawSrcManual: 'chỉ định riêng',
   jawSrcRegex: 'theo regex',
