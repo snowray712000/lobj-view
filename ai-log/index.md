@@ -97,3 +97,6 @@ One entry per session log. Paths are relative to this file.
 
 - [2026/s4/261130a_organize_delete_v1222.md](2026/s4/261130a_organize_delete_v1222.md) — 1.22.2: organize page Delete (button + Delete key) via `POST /api/entries-delete`; empty folders go directly, non-empty need confirmation.
   Keywords: delete, entries-delete, remove_dir, not_empty, organize, 1.22.2
+
+- [2026/s4/261201a_preserve_mtime_on_rename_v1261.md](2026/s4/261201a_preserve_mtime_on_rename_v1261.md) — 1.26.1: renaming files/folders (rule, mask, dir rename) restores affected folders' mtime.
+  Keywords: mtime, lastwritetime, rename, set_modified, snapshot_dir_times, organize, 1.26.1

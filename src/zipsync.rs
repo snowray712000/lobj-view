@@ -237,7 +237,10 @@ async fn dir_rename(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(
         if to.exists() {
             return Err((StatusCode::CONFLICT, format!("{name} 已存在")));
         }
+        let snap = snapshot_dir_times([dir.clone()].into_iter().chain(dir.parent().map(|p| p.to_path_buf())));
         std::fs::rename(&dir, &to).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let renames = std::collections::HashMap::from([(dir.clone(), to.file_name().unwrap_or_default().to_owned())]);
+        restore_dir_times(&snap, &renames);
         Ok(format!("{{\"path\":{}}}", json_string(&to.to_string_lossy())))
     }
     .await)
@@ -261,6 +264,30 @@ async fn dir_create(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(
         Ok(format!("{{\"path\":{}}}", json_string(&to.to_string_lossy())))
     }
     .await)
+}
+
+/// 改名（檔名 / 資料夾名）只動名稱、不動內容，所以不該改變任何修改時間。
+/// 檔案本身 rename 後 mtime 不變，但「所在資料夾」的 mtime 會被系統更新；這裡改名前先記下，改完還原。
+fn snapshot_dir_times<I: IntoIterator<Item = PathBuf>>(dirs: I) -> Vec<(PathBuf, std::time::SystemTime)> {
+    let set: std::collections::BTreeSet<PathBuf> = dirs.into_iter().collect();
+    set.into_iter().filter_map(|d| std::fs::metadata(&d).and_then(|m| m.modified()).ok().map(|t| (d, t))).collect()
+}
+
+/// 還原 `snapshot_dir_times` 記下的時間。`renames`：原路徑 → 新名稱（本次有被改名的資料夾），
+/// 用來把記下的原路徑換算成改名後的路徑。失敗（例如該資料夾已不存在）就略過。
+fn restore_dir_times(snap: &[(PathBuf, std::time::SystemTime)], renames: &std::collections::HashMap<PathBuf, std::ffi::OsString>) {
+    for (orig, t) in snap {
+        let mut cur_orig = PathBuf::new();
+        let mut cur = PathBuf::new();
+        for c in orig.components() {
+            cur_orig.push(c);
+            match renames.get(&cur_orig) {
+                Some(n) => cur.push(n),
+                None => cur.push(c),
+            }
+        }
+        let _ = std::fs::File::open(&cur).and_then(|f| f.set_modified(*t));
+    }
 }
 
 /// 遞迴複製（資料夾或檔案），保留修改時間（檔案與資料夾都是）。符號連結略過。
@@ -545,6 +572,14 @@ async fn dir_mask(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bo
         if let Some(m) = &plan.conflict {
             return Err((StatusCode::CONFLICT, format!("{m}，未做任何變更")));
         }
+        // 改名不該改變修改時間：先記下所有受影響資料夾的時間，改完還原
+        let snap = snapshot_dir_times(
+            std::iter::once(plan.top.clone())
+                .chain(plan.dirs.iter().map(|(o, _)| o.clone()))
+                .chain(plan.files.iter().filter(|f| f.from != f.to).filter_map(|f| f.from.parent().map(|p| p.to_path_buf()))),
+        );
+        let renames: std::collections::HashMap<PathBuf, std::ffi::OsString> =
+            plan.dirs.iter().map(|(o, n)| (o.clone(), n.file_name().unwrap_or_default().to_owned())).collect();
         // 先改檔名（此時資料夾還在原路徑），再改資料夾名稱
         let mut nfiles = 0;
         for f in plan.files.iter().filter(|f| f.from != f.to) {
@@ -561,6 +596,7 @@ async fn dir_mask(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bo
         for (tmp, new) in &stage {
             std::fs::rename(tmp, new).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         }
+        restore_dir_times(&snap, &renames);
         Ok(format!("{{\"count\":{},\"files\":{nfiles}}}", plan.dirs.len()))
     }
     .await)
@@ -640,11 +676,24 @@ async fn file_rule(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(b
         if let Some(m) = &plan.conflict {
             return Err((StatusCode::CONFLICT, format!("{m}，未做任何變更")));
         }
+        let snap = snapshot_dir_times(
+            std::iter::once(plan.top.clone()).chain(plan.files.iter().filter(|f| f.from != f.to).flat_map(|f| {
+                let parent = f.from.parent().map(|p| p.to_path_buf());
+                // 改資料夾名時，被改名的資料夾本身也記下來
+                parent.into_iter().chain(dirs_mode.then(|| f.from.clone()))
+            })),
+        );
+        let renames: std::collections::HashMap<PathBuf, std::ffi::OsString> = if dirs_mode {
+            plan.files.iter().filter(|f| f.from != f.to).map(|f| (f.from.clone(), f.to.file_name().unwrap_or_default().to_owned())).collect()
+        } else {
+            Default::default()
+        };
         let mut n = 0;
         for f in plan.files.iter().filter(|f| f.from != f.to) {
             std::fs::rename(&f.from, &f.to).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
             n += 1;
         }
+        restore_dir_times(&snap, &renames);
         Ok(format!("{{\"files\":{n}}}"))
     }
     .await)
