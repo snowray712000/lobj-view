@@ -66,7 +66,7 @@ function applySel(): void {
   const dirs = [...selSet].filter((p) => !order.find((o) => o.full === p)?.isZip);
   const single = !!selDir && !isZip && !inZip();
   dirActionsEl.hidden = !(dirs.length > 0 && !inZip());
-  for (const b of dirActionsEl.querySelectorAll<HTMLElement>('button:not(#sel-del), label')) b.hidden = !single;
+  for (const b of dirActionsEl.querySelectorAll<HTMLElement>('button:not(#sel-del), label, select')) b.hidden = !single;
   document.getElementById('dir-sel')!.textContent = selSet.size > 1 ? t().selCount(selSet.size) : single ? selDir!.split('/').pop()! : '';
 }
 
@@ -381,6 +381,22 @@ document.getElementById('dir-flatten')!.addEventListener('click', async () => {
   const res = (await r.json()) as { moved: number; folders: number };
   await browse(curDir);
   infoEl.textContent = level === 0 ? t().dirFlattenDone(res.moved) : t().dirFlattenDoneN(res.moved, res.folders);
+});
+
+// 校正資料夾修改日期：由最裡層往外，資料夾日期＝裡面最後（或最早）的修改日期
+document.getElementById('dir-times')!.addEventListener('click', async () => {
+  if (!selDir) return;
+  const mode = (document.getElementById('dir-times-mode') as HTMLSelectElement).value === 'earliest' ? 'earliest' : 'latest';
+  const word = mode === 'earliest' ? t().timeEarliestWord : t().timeLatestWord;
+  if (!confirm(t().dirTimesConfirm(selDir.split('/').pop()!, word))) return;
+  const r = await post('/api/dir-times', { path: selDir, mode });
+  if (!r.ok) {
+    infoEl.textContent = t().failed(await r.text());
+    return;
+  }
+  const res = (await r.json()) as { folders: number };
+  await browse(curDir);
+  infoEl.textContent = t().dirTimesDone(res.folders);
 });
 
 // 遮蔽 / 還原第一層子資料夾名稱（演算法與 no_user_info.py 相容）。密碼只在這個對話框的輸入欄，送出後立刻清掉。

@@ -103,3 +103,6 @@ One entry per session log. Paths are relative to this file.
 
 - [2026/s4/261201b_sort_by_name_or_mtime_v1262.md](2026/s4/261201b_sort_by_name_or_mtime_v1262.md) — 1.26.2: view/organize file list sortable by name or modified date, asc/desc; `/api/lobj` returns `mtimes`.
   Keywords: sort, mtime, name, asc, desc, mtimes, sort.ts, organize, view, 1.26.2
+
+- [2026/s4/261201c_dir_times_v1263.md](2026/s4/261201c_dir_times_v1263.md) — 1.26.3: organize page "fix dates": recompute folder mtime from contents (latest/earliest), innermost first, via `POST /api/dir-times`.
+  Keywords: dir-times, fix_dir_times, mtime, latest, earliest, set_dir_mtime, organize, 1.26.3

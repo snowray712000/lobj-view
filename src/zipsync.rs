@@ -78,6 +78,7 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .route("/api/entries-delete", post(entries_delete))
         .route("/api/dir-flatten", post(dir_flatten))
         .route("/api/dir-mask", post(dir_mask))
+        .route("/api/dir-times", post(dir_times))
         .route("/api/file-rule", post(file_rule))
         .route("/api/sync-jobs", get(sync_jobs))
         .route("/api/sync-job-stop", post(sync_job_stop))
@@ -286,8 +287,84 @@ fn restore_dir_times(snap: &[(PathBuf, std::time::SystemTime)], renames: &std::c
                 None => cur.push(c),
             }
         }
-        let _ = std::fs::File::open(&cur).and_then(|f| f.set_modified(*t));
+        let _ = set_dir_mtime(&cur, *t);
     }
+}
+
+/// 設定資料夾的修改時間（Windows 開資料夾要 FILE_FLAG_BACKUP_SEMANTICS）。
+fn set_dir_mtime(dir: &std::path::Path, t: std::time::SystemTime) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new().write(true).custom_flags(0x0200_0000).open(dir)?.set_modified(t)
+    }
+    #[cfg(not(windows))]
+    {
+        std::fs::File::open(dir)?.set_modified(t)
+    }
+}
+
+/// 由最裡層往外：資料夾的修改時間 ＝ 裡面所有檔案與子資料夾（子資料夾用它算好的時間）中最晚（`latest`）或最早的。
+/// 沒有任何檔案的資料夾（含只有空資料夾的）不動、也不參與上層的計算。回傳這個資料夾算出的時間；`changed` 累計實際改過的資料夾數。
+/// 符號連結略過。`apply` 為 false 時只算不改（預覽 / 計數用）。
+fn fix_dir_times(dir: &std::path::Path, latest: bool, apply: bool, changed: &mut usize) -> std::io::Result<Option<std::time::SystemTime>> {
+    let mut acc: Option<std::time::SystemTime> = None;
+    let mut take = |t: std::time::SystemTime| {
+        acc = Some(match acc {
+            None => t,
+            Some(a) => if latest { a.max(t) } else { a.min(t) },
+        });
+    };
+    for e in std::fs::read_dir(dir)?.filter_map(Result::ok) {
+        let Ok(ft) = e.file_type() else { continue };
+        if ft.is_symlink() {
+            continue;
+        }
+        if ft.is_dir() {
+            if let Some(t) = fix_dir_times(&e.path(), latest, apply, changed)? {
+                take(t);
+            }
+        } else if ft.is_file() {
+            if let Ok(t) = e.metadata().and_then(|m| m.modified()) {
+                take(t);
+            }
+        }
+    }
+    if let Some(t) = acc {
+        let cur = std::fs::metadata(dir).and_then(|m| m.modified()).ok();
+        if cur != Some(t) {
+            if apply {
+                set_dir_mtime(dir, t)?;
+            }
+            *changed += 1;
+        }
+    }
+    Ok(acc)
+}
+
+/// 依裡面的內容校正資料夾的修改時間（遞迴，從最裡層開始）。body：`{ "path": 資料夾, "mode"?: "latest" | "earliest" }`，預設 `latest`。
+/// `latest`：資料夾時間＝裡面最晚的修改時間；`earliest`：最早的。所選資料夾本身與底下所有子資料夾都會處理。
+/// `dry_run: true` 只計算不修改。回 `{ "folders": 會改 / 改了幾個資料夾 }`。
+async fn dir_times(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body): Json<serde_json::Value>) -> Response {
+    respond(async {
+        crate::assoc::guard_with(&shared, &headers, true, REMOTE_MSG).map_err(|(c, m)| (c, m.to_string()))?;
+        let latest = match str_of(&body, "mode").as_str() {
+            "" | "latest" => true,
+            "earliest" => false,
+            _ => return Err(bad("mode 只能是 latest 或 earliest")),
+        };
+        let apply = !body.get("dry_run").and_then(|v| v.as_bool()).unwrap_or(false);
+        let dir = real_dir(&shared, &str_of(&body, "path"))?;
+        let n = tokio::task::spawn_blocking(move || {
+            let mut changed = 0usize;
+            fix_dir_times(&dir, latest, apply, &mut changed).map(|_| changed)
+        })
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        Ok(format!("{{\"folders\":{n}}}"))
+    }
+    .await)
 }
 
 /// 遞迴複製（資料夾或檔案），保留修改時間（檔案與資料夾都是）。符號連結略過。
