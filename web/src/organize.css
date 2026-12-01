@@ -76,3 +76,78 @@
   outline-offset: -2px;
 }
 #files li.up { opacity: 0.8; }
+
+/* 標題列：標題 + 說明 ? 按鈕（apple purple） */
+#l2 .title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#l2 .title-row h1 {
+  margin: 0 0 4px;
+}
+.intro-help {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--systemPurple);
+  background: transparent;
+  color: var(--systemPurple);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.intro-help:hover {
+  background: var(--systemPurple);
+  color: #fff;
+}
+#help-dlg {
+  background: var(--secondarySystemBackground);
+  color: var(--label);
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  padding: 14px 18px;
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+}
+#help-dlg::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+#help-dlg .help-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+#help-dlg h3 {
+  color: var(--systemPurple);
+  font-size: 14px;
+  margin: 12px 0 4px;
+}
+#help-dlg p,
+#help-dlg li {
+  line-height: 1.55;
+}
+#help-dlg ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+#help-dlg code {
+  background: var(--tertiarySystemFill);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+#help-dlg table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+#help-dlg th,
+#help-dlg td {
+  border: 1px solid var(--separator);
+  padding: 3px 6px;
+  text-align: left;
+}

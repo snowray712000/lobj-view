@@ -9,7 +9,10 @@
   <body>
     <main id="l2" class="org">
       <nav class="topnav" data-i18n-title="navTip" title="切換頁面"><a href="/" data-i18n="navView">檢視</a><a href="/organize" aria-current="page" data-i18n="navOrganize">整理</a><a href="/to-lobj2" data-i18n="navToLobj2">轉 lobj2</a><a href="/stat" data-i18n="navStat">統計</a></nav>
-      <h1 data-i18n="orgTitle">整理資料夾</h1>
+      <div class="title-row">
+        <h1 data-i18n="orgTitle">整理資料夾</h1>
+        <button type="button" id="org-help" class="intro-help" data-i18n-title="orgHelpTip" title="這一頁怎麼用？">?</button>
+      </div>
       <p class="hint" data-i18n="orgHint"></p>
       <div class="row">
         <button id="l2-up" type="button" data-i18n="l2Up">↑ 上一層</button>
@@ -44,6 +47,10 @@
       <div id="info"></div>
       <ul id="files"></ul>
     </main>
+    <dialog id="help-dlg">
+      <div class="help-head"><b id="help-title"></b><button type="button" id="help-close">✕</button></div>
+      <div id="help-body"></div>
+    </dialog>
     <dialog id="flat-dlg">
       <div id="flat-title"></div>
       <div id="flat-body"></div>

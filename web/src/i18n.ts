@@ -49,6 +49,42 @@ const zh = {
   dirNewPrompt: '新資料夾的名稱：',
   dirNewDone: (n: string) => `已新增資料夾「${n}」`,
   dragUpTip: '把選取的項目拖到這裡＝移到上一層（按住 Ctrl 拖＝複製）',
+  orgHelpTip: '這一頁怎麼用？',
+  orgHelpTitle: '整理頁說明',
+  orgHelpBody: `
+<h3>這是什麼</h3>
+<p>整理資料集用的工具頁：不看 3D，只處理磁碟上的資料夾、zip 與檔名。要看模型請回「檢視」頁。</p>
+<h3>什麼時候用</h3>
+<ul>
+<li>資料夾 / 檔名裡有病患姓名，要遮蔽或刪掉。</li>
+<li>要把一批資料夾搬到別處、整層拿掉、改名、新增或刪除。</li>
+<li>要壓縮成 zip 傳到另一台電腦，或解壓縮收到的 zip。</li>
+</ul>
+<h3>基本操作</h3>
+<ul>
+<li>單擊選取資料夾 / zip（Ctrl 加減、Shift 選範圍、Ctrl+A 全選），雙擊進入；「↑ 上一層」或雙擊「..」回上一層。</li>
+<li>搬移：Ctrl+X → 進入目的地 → Ctrl+V（Ctrl+C 是複製）；目標就在旁邊時，直接拖到資料夾、「..」或「↑ 上一層」上放開（按住 Ctrl 拖＝複製）。</li>
+<li>Delete 鍵或「刪除」：空資料夾直接刪，非空會先確認。</li>
+<li>切換頁面時會沿用目前所在的資料夾。</li>
+</ul>
+<h3>處理檔名 / 處理資料夾名</h3>
+<p>用規則（regex，不分大小寫）批次改名；「層」＝要處理到第幾層（1＝目前資料夾裡，0＝全部）。副檔名一律保留。<b>一定要先按「預覽」</b>，被刪掉的名字無法還原；有衝突時整批不動。</p>
+<ul>
+<li><b>取代</b>：符合的部分換成指定文字，空白＝刪除。</li>
+<li><b>保留</b>：只留第一個符合的部分。</li>
+<li>規則可命名儲存，下次直接選。</li>
+</ul>
+<h3>用括號留下一部分（capture）</h3>
+<p>在規則裡用 <code>( )</code> 圈起想留的部分，依左括號順序編成 1、2、3…，在「取代成」用 <code>$1</code>、<code>$2</code> 放回去。規則要涵蓋整個檔名，沒符合到的部分會原樣留下。</p>
+<table>
+<tr><th>目的</th><th>規則</th><th>取代成</th><th>結果</th></tr>
+<tr><td>只留編號</td><td><code>^.*_(\\d+A)_.*$</code></td><td><code>$1</code></td><td>BCom_123A_王小明 → 123A</td></tr>
+<tr><td>對調兩段</td><td><code>^(\\d+)_(.+)$</code></td><td><code>$2_$1</code></td><td>123_abc → abc_123</td></tr>
+<tr><td>只換掉名字</td><td><code>^(.*_\\d+A_).*$</code></td><td><code>\${1}X</code></td><td>BCom_123A_王小明 → BCom_123A_X</td></tr>
+</table>
+<p>注意：<code>$1</code> 後面緊接字母或數字時要寫成 <code>\${1}</code>；要輸出真正的 $ 寫 <code>$$</code>；不支援 lookaround。</p>
+<h3>其他</h3>
+<p>遮蔽 / 還原名稱：用密碼把資料夾名稱編碼（與 no_user_info.py 相容）。拿掉這層：把資料夾裡的東西移到上一層並刪掉空的資料夾。這些整理操作只在伺服器監聽本機位址（或用 --admin）時可用。</p>`,
   dirRename: '重新命名',
   dirRenameTip: '重新命名所選的資料夾',
   dirRenamePrompt: (n: string) => `「${n}」的新名稱：`,
@@ -401,6 +437,42 @@ const en: Dict = {
   dirNewPrompt: 'Name of the new folder:',
   dirNewDone: (n) => `Created folder "${n}"`,
   dragUpTip: 'Drop the selected items here to move them up one level (hold Ctrl to copy)',
+  orgHelpTip: 'How does this page work?',
+  orgHelpTitle: 'Organize page help',
+  orgHelpBody: `
+<h3>What is it</h3>
+<p>A housekeeping page for datasets: no 3D, just folders, zips and file names on disk. Go back to "View" to look at models.</p>
+<h3>When to use it</h3>
+<ul>
+<li>Folder / file names contain patient names that must be masked or removed.</li>
+<li>You want to move, flatten, rename, create or delete folders in bulk.</li>
+<li>You want to zip a folder for another computer, or unzip one you received.</li>
+</ul>
+<h3>Basics</h3>
+<ul>
+<li>Click to select folders / zips (Ctrl toggles, Shift selects a range, Ctrl+A selects all); double-click to enter; "↑ Up" or double-click ".." goes up.</li>
+<li>Move: Ctrl+X, go to the destination, Ctrl+V (Ctrl+C copies). For a nearby target, drag onto a folder, ".." or "↑ Up" (hold Ctrl to copy).</li>
+<li>Delete key or "Delete": empty folders are removed directly, non-empty ones ask first.</li>
+<li>Switching pages keeps the current folder.</li>
+</ul>
+<h3>File names / folder names</h3>
+<p>Rename in bulk with a rule (regex, case-insensitive); "Level" = how deep to go (1 = inside the current folder, 0 = everything). The extension is always kept. <b>Always preview first</b>: deleted text cannot be restored, and on any clash nothing is renamed.</p>
+<ul>
+<li><b>Replace</b>: matched text becomes the given text; empty = delete.</li>
+<li><b>Keep</b>: only the first match is kept.</li>
+<li>Rules can be saved by name and reused.</li>
+</ul>
+<h3>Keeping part of a name (capture)</h3>
+<p>Wrap the part you want in <code>( )</code>; groups are numbered 1, 2, 3… by their opening parenthesis. Put them back in "Replace with" using <code>$1</code>, <code>$2</code>. The rule must cover the whole name, otherwise unmatched text stays as it is.</p>
+<table>
+<tr><th>Goal</th><th>Pattern</th><th>Replace with</th><th>Result</th></tr>
+<tr><td>Keep the ID only</td><td><code>^.*_(\\d+A)_.*$</code></td><td><code>$1</code></td><td>BCom_123A_John → 123A</td></tr>
+<tr><td>Swap two parts</td><td><code>^(\\d+)_(.+)$</code></td><td><code>$2_$1</code></td><td>123_abc → abc_123</td></tr>
+<tr><td>Replace only the name</td><td><code>^(.*_\\d+A_).*$</code></td><td><code>\${1}X</code></td><td>BCom_123A_John → BCom_123A_X</td></tr>
+</table>
+<p>Notes: write <code>\${1}</code> when a letter or digit follows the group; write <code>$$</code> for a literal $; lookaround is not supported.</p>
+<h3>More</h3>
+<p>Mask / unmask names encodes folder names with a password (compatible with no_user_info.py). Flatten moves a folder's contents up one level and removes the empty folder. These operations are only available when the server listens on a local address (or with --admin).</p>`,
   dirRename: 'Rename',
   dirRenameTip: 'Rename the selected folder',
   dirRenamePrompt: (n) => `New name for "${n}":`,
@@ -744,6 +816,42 @@ const vi: Dict = {
   dirNewPrompt: 'Tên thư mục mới:',
   dirNewDone: (n) => `Đã tạo thư mục "${n}"`,
   dragUpTip: 'Thả mục đã chọn vào đây để chuyển lên một cấp (giữ Ctrl để sao chép)',
+  orgHelpTip: 'Trang này dùng thế nào?',
+  orgHelpTitle: 'Hướng dẫn trang Sắp xếp',
+  orgHelpBody: `
+<h3>Đây là gì</h3>
+<p>Trang dọn dẹp bộ dữ liệu: chỉ xử lý thư mục, zip và tên tệp trên đĩa, không xem 3D. Muốn xem mô hình hãy quay lại trang "Xem".</p>
+<h3>Khi nào dùng</h3>
+<ul>
+<li>Tên thư mục / tệp chứa tên bệnh nhân cần che hoặc xóa.</li>
+<li>Cần di chuyển, đổi tên, tạo hoặc xóa hàng loạt thư mục.</li>
+<li>Cần nén zip để chuyển sang máy khác, hoặc giải nén zip nhận được.</li>
+</ul>
+<h3>Thao tác cơ bản</h3>
+<ul>
+<li>Nhấp để chọn thư mục / zip (Ctrl thêm/bớt, Shift chọn dải, Ctrl+A chọn tất cả); nhấp đúp để vào; "↑ Lên" hoặc nhấp đúp ".." để lên một cấp.</li>
+<li>Di chuyển: Ctrl+X, vào nơi đích, Ctrl+V (Ctrl+C là sao chép); nếu đích ở ngay bên cạnh, kéo thả vào thư mục, ".." hoặc "↑ Lên" (giữ Ctrl để sao chép).</li>
+<li>Phím Delete hoặc "Xóa": thư mục rỗng xóa ngay, thư mục không rỗng sẽ hỏi trước.</li>
+<li>Khi chuyển trang, thư mục hiện tại được giữ nguyên.</li>
+</ul>
+<h3>Tên tệp / tên thư mục</h3>
+<p>Đổi tên hàng loạt bằng quy tắc (regex, không phân biệt hoa thường); "Cấp" = đi sâu tới đâu (1 = trong thư mục hiện tại, 0 = tất cả). Phần mở rộng luôn được giữ. <b>Luôn xem trước</b>: phần đã xóa không khôi phục được, nếu có xung đột thì không đổi gì cả.</p>
+<ul>
+<li><b>Thay thế</b>: phần khớp được thay bằng văn bản đã cho; trống = xóa.</li>
+<li><b>Giữ lại</b>: chỉ giữ phần khớp đầu tiên.</li>
+<li>Quy tắc có thể lưu theo tên để dùng lại.</li>
+</ul>
+<h3>Giữ một phần của tên (capture)</h3>
+<p>Đặt phần muốn giữ trong <code>( )</code>; các nhóm được đánh số 1, 2, 3… theo dấu ngoặc mở. Dùng <code>$1</code>, <code>$2</code> trong ô "Thay bằng". Quy tắc phải bao trọn tên, nếu không phần không khớp vẫn còn nguyên.</p>
+<table>
+<tr><th>Mục đích</th><th>Quy tắc</th><th>Thay bằng</th><th>Kết quả</th></tr>
+<tr><td>Chỉ giữ mã số</td><td><code>^.*_(\\d+A)_.*$</code></td><td><code>$1</code></td><td>BCom_123A_John → 123A</td></tr>
+<tr><td>Đổi chỗ hai phần</td><td><code>^(\\d+)_(.+)$</code></td><td><code>$2_$1</code></td><td>123_abc → abc_123</td></tr>
+<tr><td>Chỉ thay tên</td><td><code>^(.*_\\d+A_).*$</code></td><td><code>\${1}X</code></td><td>BCom_123A_John → BCom_123A_X</td></tr>
+</table>
+<p>Lưu ý: viết <code>\${1}</code> khi sau nhóm là chữ hoặc số; viết <code>$$</code> cho dấu $ thật; không hỗ trợ lookaround.</p>
+<h3>Khác</h3>
+<p>Che / khôi phục tên: mã hóa tên thư mục bằng mật khẩu (tương thích no_user_info.py). Gỡ một cấp: chuyển nội dung thư mục lên cấp trên và xóa thư mục rỗng. Các thao tác này chỉ dùng được khi máy chủ lắng nghe địa chỉ cục bộ (hoặc có --admin).</p>`,
   dirRename: 'Đổi tên',
   dirRenameTip: 'Đổi tên thư mục đã chọn',
   dirRenamePrompt: (n) => `Tên mới cho "${n}":`,

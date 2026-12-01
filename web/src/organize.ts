@@ -283,6 +283,19 @@ document.getElementById('dir-rename')!.addEventListener('click', async () => {
   await browse(curDir);
 });
 
+// 說明視窗（右上角的 ?）：內容是 i18n 裡寫死的 HTML，切換語言時重填
+const byId = (id: string) => document.getElementById(id)!;
+const helpDlg = byId('help-dlg') as HTMLDialogElement;
+const fillHelp = () => {
+  byId('help-title').textContent = t().orgHelpTitle;
+  byId('help-body').innerHTML = t().orgHelpBody;
+};
+fillHelp();
+onLangChange(fillHelp);
+byId('org-help').addEventListener('click', () => helpDlg.showModal());
+byId('help-close').addEventListener('click', () => helpDlg.close());
+helpDlg.addEventListener('click', (e) => e.target === helpDlg && helpDlg.close()); // 點視窗外的灰幕也關閉
+
 // 在目前資料夾底下新增子資料夾
 document.getElementById('dir-new')!.addEventListener('click', async () => {
   const name = prompt(t().dirNewPrompt)?.trim();
