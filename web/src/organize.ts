@@ -519,9 +519,12 @@ const ruleDlg = el<HTMLDialogElement>('rule-dlg');
 const ruleEditor = mountRuleEditor(el('rule-box'));
 const depthOf = () => Math.max(0, Math.min(8, Math.floor(Number(el<HTMLInputElement>('file-depth').value) || 0)));
 /** 處理檔名的對象：有選資料夾就是它，否則是目前正在看的資料夾（看著清單寫規則）。 */
-const ruleTarget = () => selDir ?? curDir;
+let ruleDir = '';
+const ruleTarget = () => ruleDir;
 function openRule(kind: 'files' | 'dirs'): void {
   ruleKind = kind;
+  // 開啟時就固定對象：執行後清單重新整理會清掉選取，但對話框仍要作用在同一個資料夾
+  ruleDir = selDir ?? curDir;
   const n = ruleTarget().split('/').pop() || '/';
   el('rule-title').textContent = kind === 'files' ? t().fileRuleTitle(n) : t().folderRuleTitle(n);
   el('rule-preview').textContent = '';
@@ -543,7 +546,9 @@ el('rule-preview-btn').addEventListener('click', async () => {
   }
   showPreview(box, (await r.json()) as RulePreview, ruleKind === 'dirs');
 });
-el('rule-form').addEventListener('submit', async () => {
+el('rule-form').addEventListener('submit', async (ev) => {
+  // 不自動關閉：同一組設定可接著改規則再執行（用「取消」關閉）
+  ev.preventDefault();
   infoEl.textContent = '…';
   const r = await post('/api/file-rule', { path: ruleTarget(), rule: ruleEditor.rule(), depth: depthOf(), target: ruleKind });
   if (!r.ok) {
@@ -553,6 +558,7 @@ el('rule-form').addEventListener('submit', async () => {
   saveLast(ruleEditor.rule(), depthOf());
   const res = (await r.json()) as { files: number };
   await browse(curDir);
+  el('rule-preview').textContent = '';
   infoEl.textContent = ruleKind === 'dirs' ? t().folderRuleDone(res.files) : t().fileRuleDone(res.files);
 });
 
