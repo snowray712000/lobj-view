@@ -4,7 +4,7 @@
 
 ### 1.24.3
 - 優化: 切換分頁（檢視 / 整理 / 轉 lobj2 / 統計）時，沿用目前所在的資料夾，不再每次回到根資料夾
-- 工程師筆記: `picker.ts` 的 `recordRecent()`（四頁每次瀏覽成功都會呼叫）同時把路徑存進 sessionStorage（`lobj-view-cur-dir`，每個瀏覽器分頁各自一份），新增 `currentDir()`；各頁初次瀏覽改用它（統計 / 轉 lobj2 的 `?path=` 仍優先；檢視頁若是 `lobj-view <檔案>` 指定開檔則以指定的為準）。尚未在瀏覽器實測 #cur-dir-sync
+- 工程師筆記: `picker.ts` 的 `recordRecent()`（四頁每次瀏覽成功都會呼叫）同時把路徑存進 sessionStorage（`lobj-view-cur-dir`，每個瀏覽器分頁各自一份），新增 `currentDir()`；各頁初次瀏覽改用它（統計 / 轉 lobj2 的 `?path=` 仍優先；檢視頁若是 `lobj-view <檔案>` 指定開檔則以指定的為準）。使用者已在瀏覽器實測 #cur-dir-sync
 
 ### 1.24.2
 - 優化: 檢視頁左上角的 4 個分頁（檢視 / 整理 / 轉 lobj2 / 統計）獨立成第 1 列，「lobj-view @ccu-cadcam、版本、檢查更新、lang、renderer」移到第 2 列
