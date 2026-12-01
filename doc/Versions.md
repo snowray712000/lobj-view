@@ -5,7 +5,7 @@
 ### 1.24.2
 - 優化: 檢視頁左上角的 4 個分頁（檢視 / 整理 / 轉 lobj2 / 統計）獨立成第 1 列，「lobj-view @ccu-cadcam、版本、檢查更新、lang、renderer」移到第 2 列
 - 優化: 拿掉狀態列的「server: ok」（連不上時整個頁面本來就載不進來，這個欄位沒有資訊量）
-- 工程師筆記: `index.html` 以 `#status1` 包住第 2 列；`main.ts` 移除 `/api/health` 的前端呼叫與 `healthErr`（i18n 三語字串一併刪除），後端 `/api/health` 路由保留。瀏覽器內尚未實測版面 #status-rows
+- 工程師筆記: `index.html` 以 `#status1` 包住第 2 列；`main.ts` 移除 `/api/health` 的前端呼叫與 `healthErr`（i18n 三語字串一併刪除），後端 `/api/health` 路由保留。使用者已在瀏覽器實測版面 #status-rows
 
 ### 1.24.1
 - 優化: 整理頁「處理檔名」/「處理資料夾名」按「執行」後對話框不再自動關閉，可對同一組設定接著換規則再執行；原本的「取消」改名為「關閉」
