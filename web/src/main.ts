@@ -1,4 +1,4 @@
-import { initPicker, recordRecent } from './picker';
+import { currentDir, initPicker, recordRecent } from './picker';
 import './apple-color-ios.css';
 import './style.css';
 import * as THREE from 'three/webgpu';
@@ -1184,14 +1184,14 @@ events.onmessage = (ev) => {
   if (seq === lastOpenSeq) return; // 斷線重連後同一個事件不重複處理
   lastOpenSeq = seq;
   initialized = true;
-  if (seq === 0) void browse('');
+  if (seq === 0) void browse(currentDir());
   else void openFromServer(path);
 };
 // 事件通道連不上（例如被代理擋掉）時，仍照舊瀏覽根目錄
 setTimeout(() => {
   if (!initialized) {
     initialized = true;
-    void browse('');
+    void browse(currentDir());
   }
 }, 2000);
 

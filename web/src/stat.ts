@@ -7,7 +7,7 @@ import './to-lobj2.css';
 import './stat.css';
 import { listLobj, type LobjListing } from './lobj';
 import { applyStatic, onLangChange, t } from './i18n';
-import { initPicker, recordRecent } from './picker';
+import { currentDir, initPicker, recordRecent } from './picker';
 
 interface CaseRow {
   name: string;
@@ -309,4 +309,4 @@ $('l2-path').addEventListener('keydown', (e) => {
 $('l2-up').addEventListener('click', () => cur.parent && void browse(cur.up ?? ''));
 
 onLangChange(render);
-void browse(new URLSearchParams(location.search).get('path') ?? '');
+void browse(new URLSearchParams(location.search).get('path') ?? currentDir());

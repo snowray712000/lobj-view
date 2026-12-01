@@ -50,7 +50,22 @@ let pins = load(PINS_KEY);
 let recent = load(RECENT_KEY);
 
 /** 主畫面成功進入資料夾時呼叫：記進「最近」（根資料夾不記）。 */
+const CUR_KEY = 'lobj-view-cur-dir';
+/** 各頁（檢視 / 整理 / 轉 lobj2 / 統計）共用的「目前資料夾」：存在 sessionStorage（每個瀏覽器分頁各自一份），切換頁面時接續。 */
+export function currentDir(): string {
+  try {
+    return sessionStorage.getItem(CUR_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export function recordRecent(path: string): void {
+  try {
+    sessionStorage.setItem(CUR_KEY, path);
+  } catch {
+    /* 不可用就不接續 */
+  }
   if (!path) return;
   recent = [path, ...recent.filter((p) => p !== path)].slice(0, RECENT_MAX);
   save(RECENT_KEY, recent);

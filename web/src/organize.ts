@@ -8,7 +8,7 @@ import './to-lobj2.css';
 import './organize.css';
 import { listLobj, type LobjListing } from './lobj';
 import { applyStatic, onLangChange, t } from './i18n';
-import { initPicker, recordRecent } from './picker';
+import { currentDir, initPicker, recordRecent } from './picker';
 
 const infoEl = document.getElementById('info')!;
 const pathEl = document.getElementById('path') as HTMLInputElement;
@@ -874,4 +874,4 @@ document.getElementById('zip-del')!.addEventListener('click', async () => {
 });
 
 onLangChange(() => applyStatic());
-void browse('');
+void browse(currentDir());

@@ -6,7 +6,7 @@ import './style.css';
 import './to-lobj2.css';
 import { listLobj, type LobjListing } from './lobj';
 import { applyStatic, onLangChange, t } from './i18n';
-import { initPicker, recordRecent } from './picker';
+import { currentDir, initPicker, recordRecent } from './picker';
 
 type Jaw = 'upper' | 'lower' | '';
 interface Row {
@@ -284,4 +284,4 @@ $('l2-delold').addEventListener('click', async () => {
 });
 
 onLangChange(render);
-void browse(new URLSearchParams(location.search).get('path') ?? '');
+void browse(new URLSearchParams(location.search).get('path') ?? currentDir());
