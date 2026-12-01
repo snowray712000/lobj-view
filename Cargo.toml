@@ -31,7 +31,7 @@ mime_guess = "2.0.5"
 rcgen = "0.14.10"
 rust-embed = "8.14.0"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-time = "0.3"
+time = { version = "0.3", features = ["local-offset"] }
 tokio = { version = "1.54.1", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 open = "5"

@@ -821,6 +821,44 @@ fn dir_bytes(dir: &Path) -> u64 {
         .sum()
 }
 
+/// 壓縮 / 解壓縮用的修改時間處理。
+/// 寫入：同時寫 DOS 時間（本機時區的牆上時間；取不到時區就用 UTC）與 Extended Timestamp（0x5455，UTC 秒數，準確）。
+/// 讀取：優先用 Extended Timestamp；沒有才用 DOS 時間；DOS 時間為 1980-01-01 00:00:00（舊版本壓縮的預設值＝其實沒記）視為未知。
+fn zip_local_offset() -> time::UtcOffset {
+    time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC)
+}
+
+fn zip_entry_opt(base: zip::write::SimpleFileOptions, mtime: Option<std::time::SystemTime>) -> zip::write::FullFileOptions<'static, 'static> {
+    let secs = mtime.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).and_then(|d| u32::try_from(d.as_secs()).ok());
+    let Some(secs) = secs else { return base.into_full_options() };
+    let mut o = base;
+    if let Ok(dt) = time::OffsetDateTime::from_unix_timestamp(secs as i64).map(|d| d.to_offset(zip_local_offset())) {
+        if let Ok(d) = zip::DateTime::from_date_and_time(dt.year().clamp(0, u16::MAX as i32) as u16, dt.month() as u8, dt.day(), dt.hour(), dt.minute(), dt.second()) {
+            o = o.last_modified_time(d);
+        }
+    }
+    o.with_extended_timestamp(Some(secs), None, None).unwrap_or_else(|_| base.into_full_options())
+}
+
+fn zip_entry_mtime<R: std::io::Read>(f: &zip::read::ZipFile<'_, R>) -> Option<std::time::SystemTime> {
+    use std::time::{Duration, UNIX_EPOCH};
+    for x in f.extra_data_fields() {
+        if let zip::ExtraField::ExtendedTimestamp(t) = x {
+            if let Some(s) = t.mod_time() {
+                return Some(UNIX_EPOCH + Duration::from_secs(s as u64));
+            }
+        }
+    }
+    let d = f.last_modified()?;
+    if (d.year(), d.month(), d.day(), d.hour(), d.minute(), d.second()) == (1980, 1, 1, 0, 0, 0) {
+        return None;
+    }
+    let date = time::Date::from_calendar_date(d.year() as i32, time::Month::try_from(d.month()).ok()?, d.day()).ok()?;
+    let tm = time::Time::from_hms(d.hour(), d.minute(), d.second()).ok()?;
+    let secs = time::PrimitiveDateTime::new(date, tm).assume_offset(zip_local_offset()).unix_timestamp();
+    u64::try_from(secs).ok().map(|s| UNIX_EPOCH + Duration::from_secs(s))
+}
+
 /// 遞迴把 `dir` 寫進 zip，entry 名稱是相對 `base` 的 `/` 路徑（含最上層資料夾名）；略過符號連結。
 fn zip_add_dir<W: std::io::Write + std::io::Seek>(
     zw: &mut zip::ZipWriter<W>,
@@ -841,12 +879,14 @@ fn zip_add_dir<W: std::io::Write + std::io::Seek>(
         }
         let name = path.strip_prefix(base)?.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
         if ft.is_dir() {
-            zw.add_directory(format!("{name}/"), opt)?;
+            zw.add_directory(format!("{name}/"), zip_entry_opt(opt, e.metadata().ok().and_then(|m| m.modified().ok())))?;
             zip_add_dir(zw, base, &path, opt, count, prog)?;
         } else if ft.is_file() {
             // 檔案被占用 / 無權限就略過，不讓整包失敗
             let Ok(mut f) = std::fs::File::open(&path) else { continue };
-            zw.start_file(name, opt.large_file(e.metadata().map(|m| m.len() > u32::MAX as u64).unwrap_or(false)))?;
+            let meta = e.metadata().ok();
+            let big = meta.as_ref().map(|m| m.len() > u32::MAX as u64).unwrap_or(false);
+            zw.start_file(name, zip_entry_opt(opt.large_file(big), meta.and_then(|m| m.modified().ok())))?;
             let mut buf = vec![0u8; 256 * 1024];
             loop {
                 let n = f.read(&mut buf)?;
@@ -913,7 +953,7 @@ async fn zip_dir(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bod
             let file = std::fs::File::create(&plan.tmp)?;
             let mut zw = zip::ZipWriter::new(std::io::BufWriter::new(file));
             let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-            zw.add_directory(format!("{}/", plan.name), opt)?;
+            zw.add_directory(format!("{}/", plan.name), zip_entry_opt(opt, std::fs::metadata(&plan.dir).and_then(|m| m.modified()).ok()))?;
             let mut count = 0usize;
             let mut prog = ZipProgress { tx: &tx, done: 0, total: plan.total, last_pct: 0, last: std::time::Instant::now() };
             zip_add_dir(&mut zw, &plan.base, &plan.dir, opt, &mut count, &mut prog)?;
@@ -1012,12 +1052,16 @@ async fn zip_extract(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json
             let mut za = zip::ZipArchive::new(std::io::BufReader::new(std::fs::File::open(&plan.zip)?))?;
             let mut prog = ZipProgress { tx: &tx, done: 0, total: plan.total, last_pct: 0, last: std::time::Instant::now() };
             let (mut count, mut size) = (0usize, 0u64);
+            // 資料夾的修改時間要等裡面都寫完才設（寫入子項目會再更新它），所以先收集起來
+            let mut dir_times: Vec<(PathBuf, std::time::SystemTime)> = Vec::new();
             for i in 0..za.len() {
                 let mut f = za.by_index(i)?;
                 let Some(rel) = f.enclosed_name() else { continue };
                 let out = plan.into.join(rel);
+                let mtime = zip_entry_mtime(&f);
                 if f.is_dir() {
                     std::fs::create_dir_all(&out)?;
+                    dir_times.extend(mtime.map(|t| (out, t)));
                     continue;
                 }
                 if let Some(parent) = out.parent() {
@@ -1033,8 +1077,18 @@ async fn zip_extract(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json
                     std::io::Write::write_all(&mut w, &buf[..n])?;
                     prog.add(n as u64)?;
                 }
+                drop(w);
+                if let Some(t) = mtime {
+                    // 還原 zip 裡記的修改時間；失敗（例如檔案系統不支援）不影響解壓結果
+                    let _ = std::fs::File::options().write(true).open(&out).and_then(|h| h.set_modified(t));
+                }
                 count += 1;
                 size += f.size();
+            }
+            // 由深到淺設資料夾時間
+            dir_times.sort_by(|a, b| b.0.components().count().cmp(&a.0.components().count()));
+            for (d, t) in &dir_times {
+                let _ = std::fs::File::open(d).and_then(|h| h.set_modified(*t));
             }
             Ok((size, count))
         };
