@@ -720,11 +720,11 @@ function showHelp(content: () => [string, string]): void {
   fillHelp();
   dlg.showModal();
 }
-/** 紫色圓形「?」按鈕；放在 summary / label 內時不觸發展開或聚焦。 */
+/** 紫色圓形小「?」按鈕（downsample、curv 共用）；放在 summary / label 內時不觸發展開或聚焦。 */
 function helpBtn(tip: string, content: () => [string, string]): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'intro-help ds-help';
+  b.className = 'intro-help mini-help';
   b.textContent = '?';
   b.title = tip;
   b.addEventListener('click', (e) => {
@@ -985,7 +985,7 @@ function buildSettings(): HTMLElement {
     updateAll();
     refreshCurv();
   });
-  curvRow.append(curvName, curvBox, curvSel);
+  curvRow.append(curvName, curvBox, curvSel, helpBtn(t().curvHelpTip, () => [t().curvHelpTitle, t().curvHelpBody]));
   const legend = document.createElement('div');
   legend.className = 'curv-legend';
   legend.dataset.path = activeFile();

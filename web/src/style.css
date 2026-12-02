@@ -1015,7 +1015,7 @@ body {
 .card .ds input[type='number'] {
   width: 7em;
 }
-.card .ds .ds-help {
+.card .mini-help {
   width: 18px;
   height: 18px;
   margin-left: 6px;

@@ -2,6 +2,10 @@
 
 版本號規則：第 1 碼為大變動；第 2 碼為小變動，偶數 = 開發中、奇數 = 發佈（例如 1.1.1 發佈，之後小修為 1.1.2；繼續開發為 1.2.x，告一段落發佈 1.3.1）。介面預設只顯示「概要」（x.奇數.1），可切換成顯示全部細節。
 
+### 1.30.7
+- 新功能: 右側設定的 curv 旁新增紫色「?」說明：曲率公式 κ = (Δn·e)/|e|² 與意義（1/mm、曲率半徑）、來源（AppLabelTooth Python 版；Rusinkiewicz 2004、Taubin 1995、Meyer et al. 2003）、凸凹 / max / min 三種模式、平滑、截斷百分位與看圖建議（中 / English / Tiếng Việt）
+- 工程師筆記: 共用 downsample 的 `helpBtn` / `#help-dlg`，CSS class 改名為通用的 `.mini-help`；內容濃縮自 doc/curvature.md。tsc、vite build 通過；尚未在瀏覽器實測 #curvature
+
 ### 1.30.6
 - 新功能: downsample 標題旁新增紫色「?」說明：各方法適用的情境（對照組、資料增強、對齊 PointNet++、一般推薦、最佳 blue noise）、參數怎麼設、結果怎麼看（CV = √變異數 ÷ 平均）與實測比較表
 - 新功能: 「方法」選單旁新增「?」，介紹目前所選演算法：來源論文與年代（Osada 2002、Eldar 1997 / PointNet++ 2017、Yuksel 2015 等）、原理、什麼時候用、怎麼設參數、缺點（中 / English / Tiếng Việt）

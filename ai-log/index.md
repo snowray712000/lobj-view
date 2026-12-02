@@ -132,3 +132,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: downsample, downsamples.csv, download, clear, DELETE, blob, renderPanel, activeFile, first load, 1.30.5
 - [2026/s4/261202k_ds_help_v1306.md](2026/s4/261202k_ds_help_v1306.md) — 1.30.6: downsample help icons (method scenarios overview + per-algorithm sources / usage), zh / en / vi.
   Keywords: downsample, help, intro-help, help-dlg, Osada, FPS, PointNet++, Yuksel, Poisson disk, Open3D, 1.30.6
+- [2026/s4/261202l_curv_help_v1307.md](2026/s4/261202l_curv_help_v1307.md) — 1.30.7: curv help icon (formula, sources, modes, smoothing, clip), zh / en / vi.
+  Keywords: curvature, curv, help, normal variation, Rusinkiewicz, Taubin, Meyer, mini-help, 1.30.7

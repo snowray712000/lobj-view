@@ -418,6 +418,53 @@ const zh = {
   smooth: '平滑',
   smoothTip: '算曲率前先把法向量與相鄰頂點平均幾次（頂點位置不動），壓掉掃描雜訊、保留較大尺度的凹凸；只影響曲率顏色。0 = 不平滑',
   smoothOff: '關',
+  curvHelpTip: '曲率怎麼算、怎麼看？',
+  curvHelpTitle: 'curv 說明：曲率的計算與看法',
+  curvHelpBody: `
+<h3>一句話</h3>
+<p>沿著每一條三角形的邊，看「法向量轉了多少」除以「邊有多長」。轉得越快，表面越彎：平坦處接近 0，牙尖、牙齒邊緣、牙齦線很大。</p>
+<h3>公式（Normal Variation，沿 edge）</h3>
+<p>對每條邊 v₁ → v₂：<code>e = v₂ − v₁</code>、<code>Δn = n₂ − n₁</code>（單位法向量差），<code>κ_edge = (Δn · e) / |e|²</code>。</p>
+<p>這是邊方向上<b>法曲率</b>的離散估計：沿 e 走 |e|，法向量約轉 κ·|e|，投影回 e 再除以 |e|² 就得到 κ。驗算：半徑 R 的球每條邊都剛好得到 1/R。</p>
+<p>單位是 1/模型長度（牙齒模型通常 mm → <b>1/mm</b>）；倒數是曲率半徑，κ = 0.5 表示彎得像半徑 2 mm 的圓。滑鼠移到圖例上會顯示曲率半徑。</p>
+<h3>來源</h3>
+<ul>
+<li>程式移植自 AppLabelTooth 的 <code>compute_vertex_curvature_normal_variation_edge.py</code>（AI 前處理用）。</li>
+<li>「用邊上法向量的差估計曲率」是三角網格曲率估計的經典做法：Rusinkiewicz, <i>Estimating Curvatures and Their Derivatives on Triangle Meshes</i>, 3DPVT 2004 用的正是每條邊的 Δn 與 e（再擬合成曲率張量）。相關的還有 Taubin, ICCV 1995（沿邊的方向法曲率）與 Meyer et al., 2003（cotangent 離散微分算子）。</li>
+<li>這裡不擬合張量、不求主曲率，直接把邊上的值合成頂點值，簡單快速，適合上色檢視。</li>
+</ul>
+<h3>三種模式</h3>
+<table>
+<tr><th>模式</th><th>每個頂點取</th><th>適合看</th></tr>
+<tr><td>凸凹（預設）</td><td>相鄰邊 κ 的平均（帶正負號，近似平均曲率）；紅 = 凸、藍 = 凹、灰 = 平</td><td>牙尖、牙脊（凸）與牙齦線、窩溝、牙間（凹）</td></tr>
+<tr><td>max |κ|</td><td>相鄰邊 |κ| 的最大值</td><td>稜線、邊緣：只要一個方向很彎就亮</td></tr>
+<tr><td>min |κ|</td><td>相鄰邊 |κ| 的最小值</td><td>各方向都彎的點（例如牙尖頂）</td></tr>
+</table>
+<ul>
+<li>凸凹的紅藍假設法向量朝外；某檔法向量朝內時紅藍會整個顛倒。</li>
+<li>min |κ| 不等於最小主曲率：馬鞍形處總有某方向不彎，會接近 0。max / min 用來和 Python 版結果對照。</li>
+</ul>
+<h3>平滑（關、×1–×20）</h3>
+<p>掃描雜訊會讓法向量在小範圍亂跳，曲率圖滿是紅藍斑點。平滑會在計算<b>之前</b>，把每個頂點的法向量換成「自己 + 相鄰頂點」的平均，重複 N 次。</p>
+<ul>
+<li>只平滑法向量、不動頂點位置（移動頂點會讓三角形變細長、|e| 變小，κ 反而爆大）。</li>
+<li>×1–×3 去掉細碎雜訊；×10 以上只剩牙齦線、牙尖等大結構。球面平滑後仍是 1/R。</li>
+</ul>
+<h3>截斷（p50–p100）</h3>
+<p>曲率的分布尾巴很長（中位數約 0.36，最大 1% 超過 6），用最小～最大當色階會幾乎整片同色，所以先截斷，超出的當端點顏色。</p>
+<ul>
+<li>凸凹：±（|κ| 的第 p 百分位），預設 p90。max / min：第 min(1, 100−p) ～ 第 p 百分位，預設 p95。</li>
+<li>越小對比越強；越大越接近原始範圍。雙擊滑桿回預設。</li>
+</ul>
+<h3>看圖建議</h3>
+<ol>
+<li>先用預設（凸凹、平滑關、p90）看整體。</li>
+<li>斑點太多 → 平滑 ×3–×5。</li>
+<li>想看細微起伏 → 截斷往左（例如 p70）；被少數極值洗白 → 往右。</li>
+<li>和 Python 前處理對照 → max 或 min、截斷 p99.5、平滑關。</li>
+</ol>
+<p>第一次勾選才計算並快取（18 萬頂點約 0.2 秒，平滑 ×5 約 0.8 秒）。完整說明見 <code>doc/curvature.md</code>。</p>
+`,
   mix: '疊加',
   origShort: '原',
   origTip: '原色（不設定）',
@@ -1039,6 +1086,53 @@ const en: Dict = {
   smooth: 'smooth',
   smoothTip: 'Average normals with neighbouring vertices this many times before computing curvature (vertices do not move); removes scan noise and keeps larger features. Affects curvature colors only. 0 = off',
   smoothOff: 'off',
+  curvHelpTip: 'How is curvature computed and read?',
+  curvHelpTitle: 'curv help: computing and reading curvature',
+  curvHelpBody: `
+<h3>In one sentence</h3>
+<p>Along every triangle edge, look at how much the normal turns divided by how long the edge is. The faster it turns, the more curved the surface: near 0 on flat areas, large on cusps, tooth edges and the gum line.</p>
+<h3>Formula (normal variation along edges)</h3>
+<p>For each edge v₁ → v₂: <code>e = v₂ − v₁</code>, <code>Δn = n₂ − n₁</code> (difference of unit normals), <code>κ_edge = (Δn · e) / |e|²</code>.</p>
+<p>This is a discrete estimate of the <b>normal curvature</b> in the edge direction: walking |e| along e turns the normal by about κ·|e|; projecting onto e and dividing by |e|² leaves κ. Check: on a sphere of radius R every edge gives exactly 1/R.</p>
+<p>Units are 1 / model length (tooth models are usually mm → <b>1/mm</b>); the reciprocal is the radius of curvature, so κ = 0.5 bends like a circle of radius 2 mm. Hover the legend to see the radius.</p>
+<h3>Source</h3>
+<ul>
+<li>Ported from AppLabelTooth’s <code>compute_vertex_curvature_normal_variation_edge.py</code> (AI preprocessing).</li>
+<li>Estimating curvature from normal differences along edges is a classic triangle-mesh technique: Rusinkiewicz, <i>Estimating Curvatures and Their Derivatives on Triangle Meshes</i>, 3DPVT 2004 uses exactly the per-edge Δn and e (then fits a curvature tensor). Related: Taubin, ICCV 1995 (directional normal curvature along edges) and Meyer et al., 2003 (cotangent discrete operators).</li>
+<li>Here no tensor is fitted and no principal curvatures are solved; edge values are combined per vertex directly, which is simple and fast for coloring.</li>
+</ul>
+<h3>Three modes</h3>
+<table>
+<tr><th>Mode</th><th>Per vertex</th><th>Good for</th></tr>
+<tr><td>convex/concave (default)</td><td>mean of adjacent edge κ (signed, ≈ mean curvature); red = convex, blue = concave, gray = flat</td><td>cusps, ridges (convex) vs gum line, fissures, interdental areas (concave)</td></tr>
+<tr><td>max |κ|</td><td>largest adjacent |κ|</td><td>ridges and edges: lights up if any direction bends strongly</td></tr>
+<tr><td>min |κ|</td><td>smallest adjacent |κ|</td><td>points curved in every direction (e.g. cusp tips)</td></tr>
+</table>
+<ul>
+<li>Red/blue assumes outward normals; if a file’s normals point inward the colors flip.</li>
+<li>min |κ| is not the minimum principal curvature: at saddles some direction does not bend, so it is near 0. max / min exist for comparison with the Python version.</li>
+</ul>
+<h3>smooth (off, ×1–×20)</h3>
+<p>Scan noise makes normals jitter locally, covering the map with red/blue speckles. Smoothing replaces each vertex normal with the average of itself and its neighbors, N times, <b>before</b> computing.</p>
+<ul>
+<li>Only normals are smoothed, never positions (moving vertices makes thin triangles, smaller |e|, and κ blows up).</li>
+<li>×1–×3 removes fine noise; ×10+ keeps only large structures such as the gum line and cusps. A sphere still gives 1/R after smoothing.</li>
+</ul>
+<h3>clip (p50–p100)</h3>
+<p>Curvature has a very long tail (median ≈ 0.36, top 1% above 6); a min–max color range would paint almost everything one color, so values are clipped and outliers take the end colors.</p>
+<ul>
+<li>Convex/concave: ±(p-th percentile of |κ|), default p90. max / min: min(1, 100−p)-th to p-th percentile, default p95.</li>
+<li>Lower = more contrast; higher = closer to the raw range. Double-click the slider to reset.</li>
+</ul>
+<h3>Suggested workflow</h3>
+<ol>
+<li>Start with defaults (convex/concave, smoothing off, p90).</li>
+<li>Too speckled → smoothing ×3–×5.</li>
+<li>Want finer relief → move clip left (e.g. p70); washed out by a few extremes → move right.</li>
+<li>Compare with Python preprocessing → max or min, clip p99.5, smoothing off.</li>
+</ol>
+<p>Computed and cached on first check (180k vertices ≈ 0.2 s, smoothing ×5 ≈ 0.8 s). Full notes in <code>doc/curvature.md</code>.</p>
+`,
   mix: 'mix',
   origShort: '∅',
   origTip: 'Original color (unset)',
@@ -1655,6 +1749,53 @@ const vi: Dict = {
   smooth: 'làm mịn',
   smoothTip: 'Trước khi tính độ cong, lấy trung bình pháp tuyến với các đỉnh kề bấy nhiêu lần (đỉnh không di chuyển) để khử nhiễu quét, giữ lồi lõm ở tỉ lệ lớn; chỉ ảnh hưởng màu độ cong. 0 = tắt',
   smoothOff: 'tắt',
+  curvHelpTip: 'Độ cong được tính và đọc thế nào?',
+  curvHelpTitle: 'Hướng dẫn curv: tính và đọc độ cong',
+  curvHelpBody: `
+<h3>Một câu</h3>
+<p>Dọc theo mỗi cạnh tam giác, xem pháp tuyến xoay bao nhiêu chia cho độ dài cạnh. Xoay càng nhanh, bề mặt càng cong: gần 0 ở vùng phẳng, lớn ở núm răng, cạnh răng và đường viền nướu.</p>
+<h3>Công thức (biến thiên pháp tuyến dọc cạnh)</h3>
+<p>Với mỗi cạnh v₁ → v₂: <code>e = v₂ − v₁</code>, <code>Δn = n₂ − n₁</code> (hiệu pháp tuyến đơn vị), <code>κ_edge = (Δn · e) / |e|²</code>.</p>
+<p>Đây là ước lượng rời rạc của <b>độ cong pháp</b> theo hướng cạnh: đi |e| dọc e thì pháp tuyến xoay khoảng κ·|e|; chiếu lên e rồi chia |e|² còn lại κ. Kiểm tra: trên mặt cầu bán kính R mọi cạnh đều cho đúng 1/R.</p>
+<p>Đơn vị là 1 / độ dài mô hình (mô hình răng thường là mm → <b>1/mm</b>); nghịch đảo là bán kính cong, κ = 0.5 nghĩa là cong như đường tròn bán kính 2 mm. Rê chuột lên chú giải để xem bán kính.</p>
+<h3>Nguồn gốc</h3>
+<ul>
+<li>Chuyển từ <code>compute_vertex_curvature_normal_variation_edge.py</code> của AppLabelTooth (tiền xử lý AI).</li>
+<li>Ước lượng độ cong từ hiệu pháp tuyến dọc cạnh là kỹ thuật kinh điển trên lưới tam giác: Rusinkiewicz, <i>Estimating Curvatures and Their Derivatives on Triangle Meshes</i>, 3DPVT 2004 dùng chính Δn và e của từng cạnh (rồi khớp tensor độ cong). Liên quan: Taubin, ICCV 1995 (độ cong pháp theo hướng cạnh) và Meyer et al., 2003 (toán tử rời rạc cotangent).</li>
+<li>Ở đây không khớp tensor, không tính độ cong chính; giá trị trên cạnh được gộp thẳng vào đỉnh, đơn giản và nhanh cho việc tô màu.</li>
+</ul>
+<h3>Ba chế độ</h3>
+<table>
+<tr><th>Chế độ</th><th>Mỗi đỉnh lấy</th><th>Phù hợp để xem</th></tr>
+<tr><td>lồi/lõm (mặc định)</td><td>trung bình κ các cạnh kề (có dấu, ≈ độ cong trung bình); đỏ = lồi, xanh = lõm, xám = phẳng</td><td>núm răng, gờ (lồi) và viền nướu, rãnh, kẽ răng (lõm)</td></tr>
+<tr><td>max |κ|</td><td>|κ| lớn nhất của các cạnh kề</td><td>gờ, cạnh: sáng nếu có một hướng cong mạnh</td></tr>
+<tr><td>min |κ|</td><td>|κ| nhỏ nhất của các cạnh kề</td><td>điểm cong theo mọi hướng (ví dụ đỉnh núm răng)</td></tr>
+</table>
+<ul>
+<li>Đỏ/xanh giả định pháp tuyến hướng ra ngoài; nếu pháp tuyến của tệp hướng vào trong thì màu bị đảo.</li>
+<li>min |κ| không phải độ cong chính nhỏ nhất: ở điểm yên ngựa luôn có hướng không cong nên gần 0. max / min dùng để đối chiếu với bản Python.</li>
+</ul>
+<h3>Làm mịn (tắt, ×1–×20)</h3>
+<p>Nhiễu quét làm pháp tuyến dao động cục bộ, bản đồ đầy đốm đỏ xanh. Làm mịn thay pháp tuyến mỗi đỉnh bằng trung bình của chính nó và các đỉnh kề, lặp N lần, <b>trước khi</b> tính.</p>
+<ul>
+<li>Chỉ làm mịn pháp tuyến, không di chuyển đỉnh (di chuyển đỉnh làm tam giác mảnh, |e| nhỏ, κ tăng vọt).</li>
+<li>×1–×3 bỏ nhiễu nhỏ; ×10 trở lên chỉ còn cấu trúc lớn như viền nướu, núm răng. Mặt cầu vẫn cho 1/R sau khi làm mịn.</li>
+</ul>
+<h3>cắt (p50–p100)</h3>
+<p>Phân bố độ cong có đuôi rất dài (trung vị ≈ 0.36, 1% lớn nhất trên 6); dùng min–max làm thang màu thì gần như cả mô hình cùng một màu, nên giá trị được cắt và giá trị ngoài ngưỡng lấy màu đầu mút.</p>
+<ul>
+<li>Lồi/lõm: ±(phân vị thứ p của |κ|), mặc định p90. max / min: phân vị min(1, 100−p) đến p, mặc định p95.</li>
+<li>Nhỏ hơn = tương phản mạnh hơn; lớn hơn = gần phạm vi gốc hơn. Nhấp đúp thanh trượt để đặt lại.</li>
+</ul>
+<h3>Gợi ý</h3>
+<ol>
+<li>Bắt đầu với mặc định (lồi/lõm, tắt làm mịn, p90).</li>
+<li>Quá nhiều đốm → làm mịn ×3–×5.</li>
+<li>Muốn thấy chi tiết nhỏ → kéo thanh cắt sang trái (ví dụ p70); bị vài cực trị làm nhạt → kéo sang phải.</li>
+<li>Đối chiếu với tiền xử lý Python → max hoặc min, cắt p99.5, tắt làm mịn.</li>
+</ol>
+<p>Chỉ tính và lưu đệm khi bật lần đầu (180k đỉnh ≈ 0.2 s, làm mịn ×5 ≈ 0.8 s). Chi tiết đầy đủ trong <code>doc/curvature.md</code>.</p>
+`,
   mix: 'trộn',
   origShort: '∅',
   origTip: 'Màu gốc (không đặt)',
