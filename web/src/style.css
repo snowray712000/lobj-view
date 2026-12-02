@@ -1003,3 +1003,25 @@ body {
   background: var(--systemBlue, #0a84ff);
   color: #fff;
 }
+
+/* downsample（採樣試作）區塊 */
+.card .ds {
+  margin-top: 6px;
+}
+.card .ds summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.card .ds input[type='number'] {
+  width: 7em;
+}
+.card .ds .ds-run {
+  margin-top: 4px;
+}
+.card .ds .ds-msg {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 0.85em;
+  opacity: 0.8;
+  margin-top: 4px;
+}

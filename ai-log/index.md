@@ -118,3 +118,5 @@ One entry per session log. Paths are relative to this file.
 
 - [2026/s4/261202d_stat_help_v1284.md](2026/s4/261202d_stat_help_v1284.md) — 1.28.4: stat page gets a `?` help dialog (zh/en/vi); shared help CSS moved to `help.css`.
   Keywords: stat, help dialog, intro-help, help.css, i18n, stHelpBody, 1.28.4
+- [2026/s4/261202e_downsample_v1285.md](2026/s4/261202e_downsample_v1285.md) — 1.28.5: viewer right-panel downsample trial (random vertex) implemented in Rust `POST /api/downsample`, point-cloud object via InstancedMesh, results appended to `downsamples.csv`; plus discussion of mesh-based uniform sampling and label transfer.
+  Keywords: downsample, point cloud, random vertex, FPS, Poisson disk, Yuksel sample elimination, nearest neighbour, downsamples.csv, InstancedMesh, 1.28.5

@@ -162,6 +162,10 @@ interface Loaded {
   unlabeled: boolean;
   /** 檔案本身帶顏色（例如有頂點色的 .ply / .obj） */
   fileHasColors: boolean;
+  /** 每個頂點的 label（FDI）；downsample 時跟著點一起取 */
+  labels: Int8Array | null;
+  /** downsample 產生的點雲（不是從後端載入的檔案）；值為來源檔案 */
+  dsFrom?: string;
 }
 const loaded = new Map<string, Loaded>();
 // 各檔案的屬性（alpha / color）。取消選取後仍保留，再選回來時沿用。
@@ -361,7 +365,7 @@ function buildMesh(data: LobjData): Loaded {
   const counts = [...lc].map(([l, n]) => `${l}:${n}`).join(' ');
   const info = { verts: data.vertices.length / 3, tris: data.triangles.length / 3, counts, labelKinds: lc.size };
   const unlabeled = !data.labels || data.labels.every((l) => l < 0);
-  return { mesh, info, orig, unlabeled, fileHasColors: data.fileHasColors !== false, labelJaw: jawFromLabels(data.labels) };
+  return { mesh, info, orig, unlabeled, fileHasColors: data.fileHasColors !== false, labelJaw: jawFromLabels(data.labels), labels: data.labels };
 }
 
 // --- 右側物件面板：每個已選檔案一張卡片（alpha、color） ---
@@ -535,7 +539,160 @@ function buildDetail(card: HTMLElement): void {
     }
     card.appendChild(jawRow);
   }
+  if (loaded.has(f)) card.appendChild(buildDownsample(f));
+}
 
+// --- downsample（採樣試作）：後端（Rust，POST /api/downsample）採樣、算均勻度、附加到 downsamples.csv；
+// 前端只送參數，拿回頂點索引後從已載入的模型取出座標 / 顏色 / label，建立點雲物件 ---
+type DsMethod = 'random-vertex';
+interface DsParams {
+  method: DsMethod;
+  count: number;
+  seed: number;
+}
+/** 各來源檔上次用的參數（重建面板時沿用） */
+const dsParamsOf = new Map<string, DsParams>();
+let dsSeq = 0;
+
+function buildDownsample(f: string): HTMLElement {
+  const l = loaded.get(f)!;
+  const p = dsParamsOf.get(f) ?? { method: 'random-vertex' as DsMethod, count: Math.min(10000, l.info.verts), seed: 1 };
+  dsParamsOf.set(f, p);
+  const box = document.createElement('details');
+  box.className = 'ds';
+  box.open = dsOpen;
+  box.addEventListener('toggle', () => (dsOpen = box.open));
+  const sum = document.createElement('summary');
+  sum.textContent = 'downsample';
+  sum.title = t().dsTip;
+  box.appendChild(sum);
+
+  const row = (label: string, el: HTMLElement, tip = '') => {
+    const r = document.createElement('label');
+    r.className = 'row';
+    r.title = tip;
+    const n = document.createElement('span');
+    n.textContent = label;
+    r.append(n, el);
+    box.appendChild(r);
+  };
+  const method = document.createElement('select');
+  for (const [v, text] of [['random-vertex', t().dsRandomVertex]] as const) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = text;
+    method.appendChild(o);
+  }
+  method.value = p.method;
+  method.addEventListener('change', () => (p.method = method.value as DsMethod));
+  row(t().dsMethod, method);
+  const num = (value: number, min: number, onChange: (v: number) => void) => {
+    const i = document.createElement('input');
+    i.type = 'number';
+    i.min = String(min);
+    i.step = '1';
+    i.value = String(value);
+    i.addEventListener('change', () => {
+      const v = Math.max(min, Math.floor(Number(i.value) || 0));
+      i.value = String(v);
+      onChange(v);
+    });
+    return i;
+  };
+  row(t().dsCount, num(p.count, 1, (v) => (p.count = v)), t().dsCountTip(l.info.verts));
+  row('seed', num(p.seed, 0, (v) => (p.seed = v)), t().dsSeedTip);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ds-run';
+  btn.textContent = t().dsRun;
+  const msg = document.createElement('div');
+  msg.className = 'ds-msg';
+  msg.textContent = dsMsgOf.get(f) ?? '';
+  btn.addEventListener('click', () => void runDs(f, { ...p }, btn, msg));
+  box.append(btn, msg);
+  return box;
+}
+let dsOpen = false;
+/** 各來源檔最後一次 downsample 的結果訊息 */
+const dsMsgOf = new Map<string, string>();
+
+async function runDs(f: string, p: DsParams, btn: HTMLButtonElement, msg: HTMLElement): Promise<void> {
+  const src = loaded.get(f);
+  if (!src) return;
+  btn.disabled = true;
+  msg.textContent = t().dsRunning;
+  let res: { indices: number[]; ms: number; nn_mean: number; nn_var: number; csv: string };
+  try {
+    const r = await fetch('/api/downsample', {
+      method: 'POST',
+      headers: { 'X-Lobj-Requested': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: f, jaw: src.jaw ?? null, ...p }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    res = await r.json();
+  } catch (e) {
+    dsMsgOf.set(f, t().dsFail(e instanceof Error ? e.message : String(e)));
+    btn.disabled = false;
+    msg.textContent = dsMsgOf.get(f)!;
+    return;
+  }
+  if (loaded.get(f) !== src) return; // 期間來源被卸載 / 重載
+  const pos = (src.mesh.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array;
+  const n = res.indices.length;
+  const pts = new Float32Array(n * 3);
+  const cols = new Float32Array(n * 3);
+  const labels = src.labels ? new Int8Array(n) : null;
+  for (let i = 0; i < n; i++) {
+    const v = res.indices[i];
+    pts.set(pos.subarray(v * 3, v * 3 + 3), i * 3);
+    cols.set(src.orig.subarray(v * 3, v * 3 + 3), i * 3);
+    if (labels) labels[i] = src.labels![v];
+  }
+  const key = `${f}#ds${++dsSeq}:${p.method}:${n}`;
+  const built = buildPoints(pts, cols, labels, res.nn_mean);
+  built.dsFrom = f;
+  active = activeFile(); // 固定作用中物件：新物件加入後，面板仍停在原本選的物件
+  selected.add(key);
+  loaded.set(key, built);
+  const sp = getProps(f); // 沿用來源的顏色設定
+  Object.assign(getProps(key), { color: sp.color, mix: sp.mix });
+  scene.add(built.mesh);
+  updateProps(key);
+  dsMsgOf.set(f, `${t().dsDone(n, res.ms.toFixed(2), fmtK(res.nn_mean), fmtK(res.nn_var))}\n→ ${res.csv}`);
+  renderPanel();
+}
+
+/** 點雲：每點一顆小八面體（WebGPU 的 point primitive 只能 1px），半徑取最近鄰平均距離的 0.3 倍。 */
+function buildPoints(pts: Float32Array, cols: Float32Array, labels: Int8Array | null, nnMean: number): Loaded {
+  const n = pts.length / 3;
+  const r = Math.max(nnMean * 0.3, 1e-6);
+  const mesh = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(r, 1),
+    new THREE.MeshStandardMaterial({ roughness: 0.6, side: meshSide() }),
+    n,
+  );
+  const m = new THREE.Matrix4();
+  const c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    m.makeTranslation(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, c.setRGB(cols[i * 3], cols[i * 3 + 1], cols[i * 3 + 2]));
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingBox();
+  mesh.computeBoundingSphere();
+  mesh.userData.points = pts;
+  const lc = labelCounts(labels);
+  const counts = [...lc].map(([l, k]) => `${l}:${k}`).join(' ');
+  return {
+    mesh,
+    info: { verts: n, tris: 0, counts, labelKinds: lc.size },
+    orig: cols,
+    unlabeled: !labels || labels.every((x) => x < 0),
+    fileHasColors: true,
+    labels,
+  };
 }
 
 function buildSettings(): HTMLElement {
@@ -794,6 +951,7 @@ function disposeMesh(mesh: THREE.Mesh): void {
   }
   mesh.geometry.dispose();
   (mesh.material as THREE.Material).dispose();
+  if ((mesh as THREE.InstancedMesh).isInstancedMesh) (mesh as THREE.InstancedMesh).dispose();
 }
 
 /** 相機對準所有已顯示的模型。 */
@@ -901,7 +1059,7 @@ function renderInfo(): void {
       el.textContent = failed.has(f) ? t().loadFailed(failed.get(f)!) : t().loading;
       continue;
     }
-    el.textContent = t().meshInfo(l.info.verts, l.info.tris) + lobj2JawNote(f, l);
+    el.textContent = l.dsFrom ? t().pointInfo(l.info.verts) : t().meshInfo(l.info.verts, l.info.tris) + lobj2JawNote(f, l);
     if (l.info.counts) {
       // labels 清單很長：預設收合，摘要只顯示有幾種 label（展開狀態在重繪時保留）
       const det = document.createElement('details');

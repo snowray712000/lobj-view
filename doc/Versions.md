@@ -2,6 +2,11 @@
 
 版本號規則：第 1 碼為大變動；第 2 碼為小變動，偶數 = 開發中、奇數 = 發佈（例如 1.1.1 發佈，之後小修為 1.1.2；繼續開發為 1.2.x，告一段落發佈 1.3.1）。介面預設只顯示「概要」（x.奇數.1），可切換成顯示全部細節。
 
+### 1.28.5
+- 新功能: 檢視頁右側面板（作用中物件）新增「downsample」採樣試作：方法（目前「隨機頂點」）、點數、seed；按「採樣」產生新的點雲物件（點保留原頂點的顏色與 label，可 h / s、調 alpha / color），作用中物件維持不變
+- 新功能: 每次採樣附加一列到病例資料夾上一層的 `downsamples.csv`（沒有就建立）：case、filename、vertices、triangles、target_points、time_ms、nn_mean、nn_var（最近鄰距平均 / 變異數）、method、param1–3
+- 工程師筆記: 後端新模組 `src/downsample.rs`，`POST /api/downsample`（只限本機或 `--admin`，需 `X-Lobj-Requested`）回傳頂點索引與統計；最近鄰用均勻格子。前端點雲以 InstancedMesh 八面體繪製（WebGPU 的 point 只有 1px），`applyProps` 對 InstancedMesh 只套 alpha / color。使用者在瀏覽器實測 OK #downsample
+
 ### 1.28.4
 - 新功能: 統計頁標題旁新增紫色「?」說明按鈕，說明視窗（中 / English / Tiếng Việt）介紹操作、表格各項目（含檔案數 ≠ 病例數）、segment 與矯正 case 的判斷、彙整多個資料集、備註與 CSV 欄位
 - 優化: 統計頁副標與「重新產生」提示改為符合「統計完自動輸出」的說明

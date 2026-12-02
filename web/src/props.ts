@@ -117,6 +117,14 @@ export function applyProps(mesh: THREE.Mesh, orig: Float32Array, p: ObjProps): v
   mat.opacity = p.alpha;
   mat.depthWrite = !transparent; // 半透明時不寫深度，才看得到後面的模型
 
+  // 點雲（downsample 結果）：每點一顆小球（InstancedMesh），只套 alpha 與 color；wire / normal / curv 不適用
+  if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
+    const ic = (mesh as THREE.InstancedMesh).instanceColor!;
+    mixColors(ic.array as Float32Array, orig, p);
+    ic.needsUpdate = true;
+    return;
+  }
+
   // 邊線：第一次勾選才建立（所有三角形的邊，黑色），掛在 mesh 底下跟著動；alpha 一併套用
   let wire = mesh.userData.wire as THREE.LineSegments | undefined;
   if (p.wire && !wire) {
@@ -160,16 +168,23 @@ export function applyProps(mesh: THREE.Mesh, orig: Float32Array, p: ObjProps): v
   const arr = attr.array as Float32Array;
   if (p.curv) {
     arr.set(curvatureColoring(mesh, p.curvMode, p.curvClip[p.curvMode], p.curvSmooth).colors);
-  } else if (!p.color) {
-    arr.set(orig);
   } else {
-    const t = resolveCssColor(p.color);
-    const k = p.mix;
-    for (let i = 0; i < arr.length; i += 3) {
-      arr[i] = orig[i] * (1 - k) + t.r * k;
-      arr[i + 1] = orig[i + 1] * (1 - k) + t.g * k;
-      arr[i + 2] = orig[i + 2] * (1 - k) + t.b * k;
-    }
+    mixColors(arr, orig, p);
   }
   attr.needsUpdate = true;
+}
+
+/** 沒設 color → 還原 orig；設了 → 依 mix 混合。 */
+function mixColors(arr: Float32Array, orig: Float32Array, p: ObjProps): void {
+  if (!p.color) {
+    arr.set(orig);
+    return;
+  }
+  const t = resolveCssColor(p.color);
+  const k = p.mix;
+  for (let i = 0; i < arr.length; i += 3) {
+    arr[i] = orig[i] * (1 - k) + t.r * k;
+    arr[i + 1] = orig[i + 1] * (1 - k) + t.g * k;
+    arr[i + 2] = orig[i + 2] * (1 - k) + t.b * k;
+  }
 }

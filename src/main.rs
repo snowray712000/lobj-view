@@ -1,6 +1,7 @@
 mod assoc;
 mod convert_dir;
 mod dataset_stat;
+mod downsample;
 mod instance;
 mod lobj_api;
 mod stats;
@@ -260,6 +261,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/trust", get(trust_page))
         .merge(lobj_api::router(shared.clone()))
         .merge(dataset_stat::router(shared.clone()))
+        .merge(downsample::router(shared.clone()))
         .merge(assoc::router(shared.clone()))
         .merge(update::router(shared.clone()))
         .merge(zipsync::router(shared.clone()));
