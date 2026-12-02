@@ -112,3 +112,6 @@ One entry per session log. Paths are relative to this file.
 
 - [2026/s4/261202b_stat_file_counts_v1282.md](2026/s4/261202b_stat_file_counts_v1282.md) — 1.28.2: `/stat` counts files (upper_files / lower_files, in table and CSV after `lower`) and hides primary-tooth FDI rows with 0 cases.
   Keywords: stat, file count, upper_files, lower_files, primary teeth, [5-8][1-8], hide zero, csv column order, 1.28.2
+
+- [2026/s4/261202c_stat_merge_v1283.md](2026/s4/261202c_stat_merge_v1283.md) — 1.28.3: `/stat` merges sub-folders' existing stat.csv (per-row dataset_name, multi-level), and the manual save button is removed.
+  Keywords: stat, merge, stat.csv, dataset_name, loadCsv, remove save button, 1.28.3

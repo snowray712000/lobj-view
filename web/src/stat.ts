@@ -17,6 +17,8 @@ interface CaseRow {
   remark: string;
   /** 矯正 case（只讀每顎第一個檔） */
   ortho: boolean;
+  /** 所屬資料集名稱（彙整多個資料集時各列不同；沒有就用輸入框的名稱） */
+  ds?: string;
   /** 檔案數（上顎 / 下顎） */
   upperFiles: number;
   lowerFiles: number;
@@ -43,8 +45,6 @@ let cur: LobjListing = { path: '', parent: false, up: null, dirs: [], zips: [], 
 let rows: CaseRow[] = [];
 /** 目前資料夾已有 stat.csv（顯示的是它的內容，按鈕變成「重新產生」） */
 let hasCsv = false;
-/** rows 是剛統計出來、尚未輸出的結果（才允許輸出 stat.csv） */
-let fresh = false;
 let transposed = false;
 try {
   transposed = localStorage.getItem('lobj-view-stat-transposed') === '1';
@@ -110,7 +110,6 @@ function render(): void {
   run.textContent = hasCsv ? tt.stRerun : tt.stRun;
   run.title = hasCsv ? tt.stRerunTip : '';
   run.disabled = busy;
-  $<HTMLButtonElement>('st-save').disabled = busy || !fresh || !rows.length;
   $<HTMLButtonElement>('st-tr').disabled = !rows.length;
   $<HTMLButtonElement>('st-dl').disabled = !rows.length;
 }
@@ -147,7 +146,7 @@ function parseCsv(text: string): string[][] {
 }
 
 /** 讀取資料夾裡既有的 stat.csv；沒有就回 null */
-async function loadCsv(path: string): Promise<{ name: string; rows: CaseRow[] } | null> {
+async function loadCsv(path: string): Promise<CaseRow[] | null> {
   const res = await fetch(`/api/stat-csv?path=${encodeURIComponent(path)}`);
   if (!res.ok) return null;
   const tbl = parseCsv(await res.text());
@@ -170,12 +169,13 @@ async function loadCsv(path: string): Promise<{ name: string; rows: CaseRow[] } 
     upper: flag(r, 'upper'),
     lower: flag(r, 'lower'),
     fdi: new Set(FDI.filter((f) => flag(r, f))),
+    ds: di === undefined ? undefined : (r[di] ?? ''),
     remark: ri === undefined ? '' : (r[ri] ?? ''),
     ortho: flag(r, 'ortho'),
     upperFiles: num(r, 'upper_files'),
     lowerFiles: num(r, 'lower_files'),
   }));
-  return { name: (di !== undefined && tbl[1]?.[di]) || '', rows: data };
+  return data;
 }
 
 async function browse(path: string): Promise<void> {
@@ -196,7 +196,6 @@ async function browse(path: string): Promise<void> {
   $<HTMLInputElement>('st-name').value = defaultName(cur.path);
   rows = [];
   msg = '';
-  fresh = false;
   hasCsv = false;
   render();
   // 這個資料夾已有 stat.csv → 直接載入，不必重算
@@ -205,8 +204,10 @@ async function browse(path: string): Promise<void> {
     if (gen !== browseGen) return;
     if (c) {
       hasCsv = true;
-      rows = c.rows;
-      if (c.name) $<HTMLInputElement>('st-name').value = c.name;
+      rows = c;
+      // 各列資料集名稱都相同才填進輸入框；彙整多個資料集時維持預設
+      const names = new Set(c.map((x) => x.ds ?? ''));
+      if (names.size === 1 && [...names][0]) $<HTMLInputElement>('st-name').value = [...names][0];
       msg = t().stLoaded(rows.length);
     }
   } catch {
@@ -233,7 +234,7 @@ function buildCsv(): string {
   const lines = [['dataset_name', 'case name', 'upper', 'lower', 'upper_files', 'lower_files', ...FDI.map(String), 'remark', 'ortho'].join(',')];
   for (const r of rows) {
     lines.push(
-      [csvCell(ds), csvCell(r.name), r.upper ? 1 : 0, r.lower ? 1 : 0, r.upperFiles, r.lowerFiles, ...FDI.map((f) => (r.fdi.has(f) ? 1 : 0)), csvCell(r.remark), r.ortho ? 1 : 0].join(','),
+      [csvCell(r.ds || ds), csvCell(r.name), r.upper ? 1 : 0, r.lower ? 1 : 0, r.upperFiles, r.lowerFiles, ...FDI.map((f) => (r.fdi.has(f) ? 1 : 0)), csvCell(r.remark), r.ortho ? 1 : 0].join(','),
     );
   }
   return lines.join('\n') + '\n';
@@ -262,6 +263,13 @@ $('st-run').addEventListener('click', async () => {
     $('l2-msg').textContent = msg;
     let row: CaseRow;
     try {
+      // 子資料夾自己已有 stat.csv（是一個統計過的資料集）→ 直接把它的各列併進來，不必重算
+      const sub = await loadCsv(join(dir, c)).catch(() => null);
+      if (sub) {
+        out.push(...sub.map((x) => ({ ...x, ds: x.ds || c })));
+        bar.value = i + 1;
+        continue;
+      }
       const res = await fetch(`/api/stat-case?path=${encodeURIComponent(join(dir, c))}`);
       if (!res.ok) throw new Error(await res.text());
       const j = (await res.json()) as { upper: boolean; lower: boolean; fdi: number[]; remark: string; ortho?: boolean; upper_files?: number; lower_files?: number };
@@ -273,7 +281,6 @@ $('st-run').addEventListener('click', async () => {
     bar.value = i + 1;
   }
   rows = out;
-  fresh = true;
   busy = false;
   bar.hidden = true;
   msg = t().stSummary(rows.length, rows.filter((r) => r.upper).length, rows.filter((r) => r.lower).length, rows.filter((r) => r.remark).length);
@@ -319,18 +326,11 @@ async function saveCsv(): Promise<string | null> {
     if (!res.ok) throw new Error(await res.text());
     msg = t().stSaved(((await res.json()) as { path: string }).path);
     hasCsv = true;
-    fresh = false;
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);
   }
 }
-
-$('st-save').addEventListener('click', async () => {
-  const err = await saveCsv();
-  if (err) msg = err;
-  render();
-});
 
 $('l2-go').addEventListener('click', () => void browse($<HTMLInputElement>('l2-path').value.trim()));
 $('l2-path').addEventListener('keydown', (e) => {
