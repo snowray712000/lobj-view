@@ -543,8 +543,8 @@ function buildDetail(card: HTMLElement): void {
 }
 
 // --- downsample（採樣試作）：後端（Rust，POST /api/downsample）採樣、算均勻度、附加到 downsamples.csv；
-// 前端只送參數，拿回頂點索引後從已載入的模型取出座標 / 顏色 / label，建立點雲物件 ---
-type DsMethod = 'random-vertex';
+// 前端只送參數，拿回頂點索引後從已載入的模型取出顏色 / label（座標：有 points 用 points，否則取頂點），建立點雲物件 ---
+type DsMethod = 'random-vertex' | 'area-random';
 interface DsParams {
   method: DsMethod;
   count: number;
@@ -577,13 +577,14 @@ function buildDownsample(f: string): HTMLElement {
     box.appendChild(r);
   };
   const method = document.createElement('select');
-  for (const [v, text] of [['random-vertex', t().dsRandomVertex]] as const) {
+  for (const [v, text] of [['random-vertex', t().dsRandomVertex], ['area-random', t().dsAreaRandom]] as const) {
     const o = document.createElement('option');
     o.value = v;
     o.textContent = text;
     method.appendChild(o);
   }
   method.value = p.method;
+  method.title = t().dsMethodTip;
   method.addEventListener('change', () => (p.method = method.value as DsMethod));
   row(t().dsMethod, method);
   const num = (value: number, min: number, onChange: (v: number) => void) => {
@@ -622,7 +623,7 @@ async function runDs(f: string, p: DsParams, btn: HTMLButtonElement, msg: HTMLEl
   if (!src) return;
   btn.disabled = true;
   msg.textContent = t().dsRunning;
-  let res: { indices: number[]; ms: number; nn_mean: number; nn_var: number; csv: string };
+  let res: { indices: number[]; points?: number[]; ms: number; nn_mean: number; nn_var: number; csv: string };
   try {
     const r = await fetch('/api/downsample', {
       method: 'POST',
@@ -645,10 +646,11 @@ async function runDs(f: string, p: DsParams, btn: HTMLButtonElement, msg: HTMLEl
   const labels = src.labels ? new Int8Array(n) : null;
   for (let i = 0; i < n; i++) {
     const v = res.indices[i];
-    pts.set(pos.subarray(v * 3, v * 3 + 3), i * 3);
+    if (!res.points) pts.set(pos.subarray(v * 3, v * 3 + 3), i * 3);
     cols.set(src.orig.subarray(v * 3, v * 3 + 3), i * 3);
     if (labels) labels[i] = src.labels![v];
   }
+  if (res.points) pts.set(res.points);
   const key = `${f}#ds${++dsSeq}:${p.method}:${n}`;
   const built = buildPoints(pts, cols, labels, res.nn_mean);
   built.dsFrom = f;

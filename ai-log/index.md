@@ -120,3 +120,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: stat, help dialog, intro-help, help.css, i18n, stHelpBody, 1.28.4
 - [2026/s4/261202e_downsample_v1285.md](2026/s4/261202e_downsample_v1285.md) — 1.28.5: viewer right-panel downsample trial (random vertex) implemented in Rust `POST /api/downsample`, point-cloud object via InstancedMesh, results appended to `downsamples.csv`; plus discussion of mesh-based uniform sampling and label transfer.
   Keywords: downsample, point cloud, random vertex, FPS, Poisson disk, Yuksel sample elimination, nearest neighbour, downsamples.csv, InstancedMesh, 1.28.5
+- [2026/s4/261202f_area_random_v1301.md](2026/s4/261202f_area_random_v1301.md) — 1.30.1: downsample method "area + random" (area-weighted triangle pick, uniform point in triangle, label from max-barycentric vertex of own triangle); API returns points/faces.
+  Keywords: downsample, area-random, area-weighted, barycentric, Osada, label transfer, Samples, points, faces, 1.30.1
