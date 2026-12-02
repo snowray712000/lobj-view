@@ -294,7 +294,10 @@ pub(crate) fn resolve_ex(root: &Path, input: &str, cancel: &AtomicBool, unrestri
 
     let mut outside = false;
     for c in candidates {
-        if let Ok(real) = std::fs::canonicalize(&c) {
+        // 先照原樣 canonicalize（保留符號連結後接 `..` 的語意）；失敗再試字串層面處理過 `..` 的路徑：
+        // Linux 上「檔案/..」（例如 `pack.zip/m/..`）會因 ENOTDIR 失敗，Windows 則會自行化簡
+        let n = lexical_normalize(&c);
+        if let Ok(real) = std::fs::canonicalize(&c).or_else(|e| if n != c { std::fs::canonicalize(&n) } else { Err(e) }) {
             if unrestricted {
                 let virt = virt_of(root, &real);
                 return Ok(Resolved { real, virt, base: PathBuf::new(), in_zip: false });
@@ -307,7 +310,6 @@ pub(crate) fn resolve_ex(root: &Path, input: &str, cancel: &AtomicBool, unrestri
             continue;
         }
         // 磁碟上不存在：也許路徑穿過了某個 .zip
-        let n = lexical_normalize(&c);
         for anc in n.ancestors().skip(1) {
             if !anc.file_name().is_some_and(|f| zipfs::is_zip_name(&f.to_string_lossy())) || !anc.is_file() {
                 continue;

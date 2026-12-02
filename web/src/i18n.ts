@@ -206,7 +206,16 @@ const zh = {
   dsMethod: '方法',
   dsRandomVertex: '隨機頂點',
   dsAreaRandom: '面積+隨機',
-  dsMethodTip: '隨機頂點：從原始頂點抽（受頂點密度影響）。面積+隨機：依三角形面積比例選三角形，在三角形內均勻取點；label 取所在三角形 3 頂點中重心座標最大者',
+  dsMethodTip:
+    '隨機頂點：從原始頂點抽（受頂點密度影響）。面積+隨機：依三角形面積比例選三角形，在三角形內均勻取點；label 取所在三角形 3 頂點中重心座標最大者。頂點 FPS：在原始頂點上做最遠點採樣（頂點稀疏處點也少）。面積+FPS：先面積加權過採樣，再做最遠點採樣；label 規則同面積+隨機。面積+Yuksel：先面積加權過採樣，再用 Yuksel 2015 加權樣本淘汰（Poisson-disk / blue noise），點數精確',
+  dsFps: '頂點 FPS',
+  dsAreaFps: '面積+FPS',
+  dsAreaYuksel: '面積+Yuksel',
+  dsNormal: '法向角',
+  dsNormalTip:
+    '法向量條件（度）：兩點法向量夾角 ≥ 此角度時互不排擠，避免牙縫兩側、咬合面等「靠很近但面對面」的曲面互相擠掉採樣點。0 = 不使用；預設 90。頂點 FPS 用頂點法向量，其餘用所在三角形法向量',
+  dsOversample: '過採樣',
+  dsOversampleTip: '面積+FPS / 面積+Yuksel：先在三角形上取「點數 × 過採樣」個點，再用 FPS 或樣本淘汰縮減到目標點數（1–100，越大越均勻、越慢）',
   dsCount: '點數',
   dsCountTip: (v: number) => `目標點數（此模型頂點 ${v}，超過則全取）`,
   dsSeedTip: '亂數種子：同種子得到同樣的結果',
@@ -214,6 +223,179 @@ const zh = {
   dsRunning: '採樣中…',
   dsDone: (n: number, ms: string, mean: string, v: string) => `${n} 點，${ms} ms，最近鄰距 平均 ${mean}、變異數 ${v}`,
   dsFail: (m: string) => `採樣失敗：${m}`,
+  dsCsvDl: '下載 CSV',
+  dsCsvDlTip: '下載此病例資料夾上一層的 downsamples.csv（所有採樣測試結果）',
+  dsCsvClear: '清空結果',
+  dsCsvClearTip: '刪除此病例資料夾上一層的 downsamples.csv；下次採樣會重新建立',
+  dsCsvClearConfirm: '確定要清空 downsamples.csv 的所有測試結果？（無法復原）',
+  dsCsvCleared: (p: string) => `已清空 ${p}`,
+  dsCsvNone: '還沒有 downsamples.csv',
+  dsHelpTip: '各採樣方法該什麼時候用？',
+  dsHelpTitle: 'downsample 說明：該選哪個方法',
+  dsHelpBody: `
+<h3>這是什麼</h3>
+<p>從目前模型取出固定點數的點雲（例如訓練 point cloud 分割網路用的 1 萬點），並量測點的分布有多均勻。每次採樣都會附加一列到病例資料夾上一層的 <code>downsamples.csv</code>，方便比較不同方法與參數。</p>
+<h3>依情境挑方法</h3>
+<table>
+<tr><th>情境</th><th>建議方法</th></tr>
+<tr><td>只想要一個對照組，看「什麼都不做」的結果</td><td>隨機頂點</td></tr>
+<tr><td>訓練時每個 epoch 重新抽點當資料增強，要快、不在意局部成團</td><td>面積+隨機</td></tr>
+<tr><td>要跟 PointNet++ 等論文的前處理一致，且模型頂點很密、目標點數遠少於頂點數</td><td>頂點 FPS</td></tr>
+<tr><td>一般用途：要均勻、不受掃描頂點疏密影響，速度也要好（<b>預設首選</b>）</td><td>面積+FPS</td></tr>
+<tr><td>要最好的 blue-noise 分布（點距最一致、不規則排列），可以多花一點時間</td><td>面積+Yuksel</td></tr>
+</table>
+<h3>為什麼要「面積」類方法</h3>
+<p>口掃模型的頂點不是均勻的：牙尖、邊緣頂點密，牙齦平坦處頂點稀。直接從頂點取點（隨機或 FPS）會繼承這個疏密。面積類方法先在三角形<b>表面</b>上依面積均勻取點，再縮減，所以不受頂點密度影響。</p>
+<p>表面上取出的點沒有自己的 label，一律取<b>所在三角形 3 個頂點中重心座標最大者</b>的 label，不做空間最近鄰：兩顆牙靠得很近但網格不相連時，不會被判成對方的牙。</p>
+<h3>參數</h3>
+<ul>
+<li><b>點數</b>：目標點數。</li>
+<li><b>seed</b>：亂數種子，同 seed 結果相同；做多次比較時換 seed。</li>
+<li><b>過採樣</b>（面積+FPS / 面積+Yuksel）：先在表面取「點數 × 過採樣」個候選點。5–10 通常夠；越大越均勻但越慢（Yuksel 約與過採樣² 成正比）。</li>
+<li><b>法向角</b>（FPS 類 / Yuksel）：兩點法向量夾角 ≥ 此角度時互不排擠。牙縫兩側、上下咬合面靠很近但面對面，不開的話會互相擠掉點；建議 90，0 = 不使用。</li>
+</ul>
+<h3>怎麼看結果</h3>
+<p>結果顯示「最近鄰距」的平均與變異數（CSV 的 <code>nn_mean</code>、<code>nn_var</code>）。比較均勻度時看變異係數 CV = √變異數 ÷ 平均，越小越均勻。參考實測（18 萬頂點下顎、1 萬點）：</p>
+<table>
+<tr><th>方法</th><th>CV</th><th>耗時</th></tr>
+<tr><td>隨機頂點</td><td>0.60</td><td>極快</td></tr>
+<tr><td>面積+隨機</td><td>0.52</td><td>極快</td></tr>
+<tr><td>頂點 FPS</td><td>0.10</td><td>約 160 ms</td></tr>
+<tr><td>面積+FPS ×10</td><td>0.11</td><td>約 90 ms</td></tr>
+<tr><td>面積+Yuksel ×10</td><td>0.11</td><td>約 170 ms</td></tr>
+</table>
+<p>注意：開啟法向角後，牙縫兩側的點在 3D 上會靠很近，CV 會變大（約 0.17–0.21），這是預期的，不要拿來跟沒開的直接比。</p>
+<p>選了方法後，「方法」右邊的 <b>?</b> 有該演算法的來源論文與細節。</p>
+`,
+  dsAlgoTip: '這個演算法的來源與用法',
+  dsAlgo: {
+    'random-vertex': {
+      title: '隨機頂點（random vertex subsampling）',
+      body: `
+<h3>原理</h3>
+<p>從原始頂點中不重複地隨機抽出 N 個。沒有特定的出處，是最基本的做法。</p>
+<h3>在文獻中</h3>
+<p>許多牙齒分割網路的前處理會先把 mesh 簡化，再從頂點或三角形（cell）中隨機抽固定數量當輸入，例如 MeshSegNet（Lian et al., IEEE TMI 2020）在訓練時從簡化後的 mesh 隨機抽取 cells。</p>
+<h3>什麼時候用</h3>
+<ul>
+<li>當作<b>對照組</b>，量出「不做均勻化」的基準。</li>
+<li>每個 epoch 重新抽一次當資料增強（需要的是隨機性，而不是均勻）。</li>
+</ul>
+<h3>缺點</h3>
+<ul>
+<li>完全繼承頂點密度：牙尖點多、牙齦平坦處點少。</li>
+<li>隨機抽樣會局部成團、局部留洞（實測 CV 約 0.6，最高）。</li>
+</ul>
+<h3>怎麼用</h3>
+<p>只需要「點數」與 seed。點就是原始頂點，label 與顏色直接沿用。</p>
+`,
+    },
+    'area-random': {
+      title: '面積+隨機（area-weighted random surface sampling）',
+      body: `
+<h3>來源與年代</h3>
+<ul>
+<li>依面積在三角形 mesh 上取隨機點的做法在 1990 年代已普遍使用（例如 Turk, <i>Re-Tiling Polygonal Surfaces</i>, SIGGRAPH 1992）。</li>
+<li>三角形內均勻取點的公式常引用 Osada, Funkhouser, Chazelle, Dobkin, <i>Shape Distributions</i>, ACM TOG 2002：<code>p = (1-√r1)A + √r1(1-r2)B + √r1·r2·C</code>。</li>
+<li>PointNet（Qi et al., CVPR 2017）的 ModelNet40 點雲就是「依面積在 mesh 表面均勻取點」產生的，之後的 point cloud 論文大多沿用。</li>
+</ul>
+<h3>原理</h3>
+<ol>
+<li>依三角形面積比例抽出 N 個三角形（大三角形較常被抽中，可重複）。</li>
+<li>在每個三角形內用上面的公式均勻取一點。</li>
+<li>label：所在三角形 3 個頂點中重心座標最大者。</li>
+</ol>
+<h3>什麼時候用</h3>
+<ul>
+<li>想要「期望上」均勻、不受頂點疏密影響，但不在意局部成團。</li>
+<li>訓練時每個 epoch 重抽當資料增強（很快）。</li>
+<li>它也是面積+FPS、面積+Yuksel 的第一步。</li>
+</ul>
+<h3>缺點</h3>
+<p>整體密度均勻，但純隨機仍會成團與留洞（實測 CV 約 0.52）。</p>
+`,
+    },
+    fps: {
+      title: '頂點 FPS（farthest point sampling）',
+      body: `
+<h3>來源與年代</h3>
+<ul>
+<li>貪婪的「每次取離已選點最遠的點」源自 k-center 問題的 2-近似演算法（Gonzalez, 1985）。</li>
+<li>在取樣領域的命名與推廣：Eldar, Lindenbaum, Porat, Zeevi, <i>The Farthest Point Strategy for Progressive Image Sampling</i>, IEEE TIP 1997。</li>
+<li>PointNet++（Qi et al., NeurIPS 2017）把 FPS 用在 set abstraction 層，之後成為點雲深度學習的標準降採樣，許多牙齒分割網路（如 TSegNet, 2021）也用 FPS。</li>
+</ul>
+<h3>原理</h3>
+<p>由 seed 選起點，之後每一步都選「到已選點集合最近距離最大」的頂點，直到 N 個。本實作用格子加速，結果與樸素 O(n·N) 版本完全相同。</p>
+<h3>什麼時候用</h3>
+<ul>
+<li>要跟 PointNet++ 類論文的前處理一致。</li>
+<li>頂點遠比目標點數密時效果很好（實測 CV 約 0.10）。</li>
+</ul>
+<h3>缺點</h3>
+<ul>
+<li>只能從頂點中選：目標點距接近頂點間距時（例如牙齦平坦區頂點稀），那裡的點會偏少，分布跟著頂點密度走。</li>
+<li>容易選到邊界、尖角等「最遠」的離群點。</li>
+</ul>
+<h3>怎麼用</h3>
+<p>點數、seed（決定起點），法向角建議 90（使用頂點法向量，避免牙縫兩側互相排擠）。</p>
+`,
+    },
+    'area-fps': {
+      title: '面積+FPS（area oversampling + FPS）',
+      body: `
+<h3>來源</h3>
+<p>兩階段組合，不是單一篇論文：先用「面積+隨機」（Osada 2002 / PointNet 的做法）在表面取大量候選點，再用 FPS（Eldar 1997 / PointNet++ 2017）縮減。PyTorch3D 的 <code>sample_points_from_meshes</code> 接 FPS 就是這種常見流程。</p>
+<h3>原理</h3>
+<ol>
+<li>在三角形表面依面積均勻取「點數 × 過採樣」個候選點（各自帶著所在三角形與 label）。</li>
+<li>在候選點上做 FPS 選出 N 個。</li>
+</ol>
+<p>候選點的密度已經均勻，所以 FPS「受頂點密度影響」的缺點不再存在。</p>
+<h3>什麼時候用</h3>
+<ul>
+<li><b>一般推薦的預設</b>：均勻（實測 CV 約 0.11）、點數精確、速度快（1 萬點約 90 ms）。</li>
+<li>掃描模型頂點疏密差很多（牙尖密、牙齦稀）時。</li>
+</ul>
+<h3>怎麼用</h3>
+<ul>
+<li>過採樣：5–10 通常夠；越大越接近「在連續表面上做 FPS」，但越慢。</li>
+<li>法向角：建議 90（用所在三角形的法向量）。</li>
+</ul>
+<h3>缺點</h3>
+<p>FPS 的點排列較規則，邊界上的點略多；需要真正 blue-noise 分布時用面積+Yuksel。</p>
+`,
+    },
+    'area-yuksel': {
+      title: '面積+Yuksel（weighted sample elimination）',
+      body: `
+<h3>來源與年代</h3>
+<ul>
+<li>Cem Yuksel, <i>Sample Elimination for Generating Poisson Disk Sample Sets</i>, Computer Graphics Forum（Eurographics）2015。</li>
+<li>背景：Poisson-disk / blue-noise 取樣（任兩點不小於某距離、又不呈規則格狀）可追溯到 Cook, <i>Stochastic Sampling in Computer Graphics</i>, ACM TOG 1986；在 mesh 上的版本如 Corsini, Cignoni, Scopigno, TVCG 2012（MeshLab 的 Poisson-disk sampling）。</li>
+<li>Open3D 的 <code>sample_points_poisson_disk</code> 就是用 Yuksel 的方法（預設過採樣 5 倍）。</li>
+</ul>
+<h3>原理</h3>
+<ol>
+<li>在表面依面積取「點數 × 過採樣」個候選點。</li>
+<li>每個點依「半徑 r_max 內鄰居有多近」計算權重（越擠權重越大）。</li>
+<li>反覆刪掉權重最大的點並更新鄰居權重，直到剩下 N 個。</li>
+</ol>
+<p>不必猜 Poisson-disk 的半徑，點數精確；本實作用 r_max = √(A / (2√3·N))（A = 總面積）、權重 (1 − d / 2r_max)⁸，並使用論文中的 weight limiting。</p>
+<h3>什麼時候用</h3>
+<ul>
+<li>要最好的 blue-noise 分布：點距一致又沒有規則排列，邊界也不會特別多點。</li>
+<li>需要精確點數的 Poisson-disk 取樣。</li>
+</ul>
+<h3>怎麼用</h3>
+<ul>
+<li>過採樣：5–10 即可；成本約與過採樣² 成正比（×20 會明顯變慢）。</li>
+<li>法向角：建議 90（面對面的兩點權重為 0，不互相淘汰）。</li>
+</ul>
+<h3>缺點</h3>
+<p>比面積+FPS 慢約 2 倍（1 萬點 ×10 約 170 ms）；均勻度數值（CV）與面積+FPS 相近。</p>
+`,
+    },
+  },
   labelKinds: (n: number) => `${n} 種label`,
   cardJawTip: '這個檔案是上顎或下顎；「預設」= 依左側 regex 判定',
   jawDefault: '預設',
@@ -645,7 +827,16 @@ const en: Dict = {
   dsMethod: 'method',
   dsRandomVertex: 'random vertices',
   dsAreaRandom: 'area + random',
-  dsMethodTip: 'Random vertices: pick original vertices (biased by vertex density). Area + random: pick triangles in proportion to area and a uniform point inside; the label comes from the triangle vertex with the largest barycentric weight',
+  dsMethodTip:
+    'Random vertices: pick original vertices (biased by vertex density). Area + random: pick triangles in proportion to area and a uniform point inside; the label comes from the triangle vertex with the largest barycentric weight. Vertex FPS: farthest point sampling on the original vertices (sparse where vertices are sparse). Area + FPS: area-weighted oversampling, then farthest point sampling; labels as in area + random. Area + Yuksel: area-weighted oversampling, then Yuksel 2015 weighted sample elimination (Poisson disk / blue noise) with an exact point count',
+  dsFps: 'vertex FPS',
+  dsAreaFps: 'area + FPS',
+  dsAreaYuksel: 'area + Yuksel',
+  dsNormal: 'normal°',
+  dsNormalTip:
+    'Normal condition (degrees): two points whose normals differ by at least this angle do not suppress each other, so close but facing surfaces (both sides of an interdental gap, occlusal contacts) keep their samples. 0 = off; default 90. Vertex FPS uses vertex normals, the others use the normal of the triangle the point lies on',
+  dsOversample: 'oversample',
+  dsOversampleTip: 'Area + FPS / area + Yuksel: first sample “points × oversample” points on the triangles, then reduce to the target count with FPS or sample elimination (1–100; larger is more uniform but slower)',
   dsCount: 'points',
   dsCountTip: (v) => `Target point count (this model has ${v} vertices; all are taken if exceeded)`,
   dsSeedTip: 'Random seed: same seed gives the same result',
@@ -653,6 +844,179 @@ const en: Dict = {
   dsRunning: 'Sampling…',
   dsDone: (n, ms, mean, v) => `${n} points, ${ms} ms, NN distance mean ${mean}, variance ${v}`,
   dsFail: (m) => `Sampling failed: ${m}`,
+  dsCsvDl: 'Download CSV',
+  dsCsvDlTip: 'Download downsamples.csv one level above this case folder (all sampling results)',
+  dsCsvClear: 'Clear results',
+  dsCsvClearTip: 'Delete downsamples.csv one level above this case folder; the next sampling run recreates it',
+  dsCsvClearConfirm: 'Clear all test results in downsamples.csv? (cannot be undone)',
+  dsCsvCleared: (p) => `Cleared ${p}`,
+  dsCsvNone: 'No downsamples.csv yet',
+  dsHelpTip: 'When should each sampling method be used?',
+  dsHelpTitle: 'downsample help: choosing a method',
+  dsHelpBody: `
+<h3>What it is</h3>
+<p>Takes a fixed number of points from the current model (for example the 10k points used to train a point-cloud segmentation network) and measures how evenly they are spread. Each run appends a row to <code>downsamples.csv</code> one level above the case folder, so methods and parameters can be compared.</p>
+<h3>Pick by scenario</h3>
+<table>
+<tr><th>Scenario</th><th>Method</th></tr>
+<tr><td>You only want a baseline: what happens if nothing is done</td><td>random vertices</td></tr>
+<tr><td>Re-sample every training epoch as augmentation; speed matters, local clumping does not</td><td>area + random</td></tr>
+<tr><td>Match PointNet++-style preprocessing, and the mesh is much denser than the target count</td><td>vertex FPS</td></tr>
+<tr><td>General use: even spacing regardless of scan vertex density, and fast (<b>default choice</b>)</td><td>area + FPS</td></tr>
+<tr><td>Best blue-noise distribution (most consistent spacing, no regular pattern), a bit slower</td><td>area + Yuksel</td></tr>
+</table>
+<h3>Why the “area” methods</h3>
+<p>Intraoral scan vertices are not uniform: dense on cusps and edges, sparse on flat gums. Picking from vertices (random or FPS) inherits that density. Area methods first sample the triangle <b>surface</b> uniformly by area and then reduce, so vertex density does not matter.</p>
+<p>A surface point has no label of its own; it always takes the label of the <b>vertex with the largest barycentric coordinate in its own triangle</b>, never a spatial nearest neighbor, so two teeth that are close but not connected in the mesh are never confused.</p>
+<h3>Parameters</h3>
+<ul>
+<li><b>points</b>: target count.</li>
+<li><b>seed</b>: random seed; same seed, same result. Change it for repeated comparisons.</li>
+<li><b>oversample</b> (area + FPS / area + Yuksel): first take “points × oversample” candidates on the surface. 5–10 is usually enough; larger is more even but slower (Yuksel ≈ oversample²).</li>
+<li><b>normal°</b> (FPS methods / Yuksel): two points whose normals differ by at least this angle do not suppress each other. Interdental gaps and occlusal surfaces are close but face each other; without it they push each other’s points out. 90 recommended, 0 = off.</li>
+</ul>
+<h3>Reading the result</h3>
+<p>The result shows the mean and variance of nearest-neighbor distance (CSV <code>nn_mean</code>, <code>nn_var</code>). For evenness use the coefficient of variation CV = √variance ÷ mean; smaller is more even. Measured on a 180k-vertex lower jaw, 10k points:</p>
+<table>
+<tr><th>Method</th><th>CV</th><th>Time</th></tr>
+<tr><td>random vertices</td><td>0.60</td><td>instant</td></tr>
+<tr><td>area + random</td><td>0.52</td><td>instant</td></tr>
+<tr><td>vertex FPS</td><td>0.10</td><td>~160 ms</td></tr>
+<tr><td>area + FPS ×10</td><td>0.11</td><td>~90 ms</td></tr>
+<tr><td>area + Yuksel ×10</td><td>0.11</td><td>~170 ms</td></tr>
+</table>
+<p>Note: with the normal condition on, points on both sides of a gap sit close in 3D, so CV rises (about 0.17–0.21). This is expected; do not compare it directly with runs where it is off.</p>
+<p>After choosing a method, the <b>?</b> next to “method” explains that algorithm, its source papers and details.</p>
+`,
+  dsAlgoTip: 'Source and usage of this algorithm',
+  dsAlgo: {
+    'random-vertex': {
+      title: 'Random vertices (random vertex subsampling)',
+      body: `
+<h3>How it works</h3>
+<p>Draws N distinct vertices at random from the original mesh. No specific source; it is the most basic approach.</p>
+<h3>In the literature</h3>
+<p>Many tooth-segmentation pipelines simplify the mesh and then randomly draw a fixed number of vertices or cells as input; for example MeshSegNet (Lian et al., IEEE TMI 2020) randomly samples cells from the simplified mesh during training.</p>
+<h3>When to use</h3>
+<ul>
+<li>As a <b>baseline</b> to measure “no uniformization”.</li>
+<li>Re-drawing every epoch as augmentation (you want randomness, not evenness).</li>
+</ul>
+<h3>Drawbacks</h3>
+<ul>
+<li>Fully inherits vertex density: many points on cusps, few on flat gums.</li>
+<li>Random draws clump and leave holes (measured CV ≈ 0.6, the worst).</li>
+</ul>
+<h3>How to use</h3>
+<p>Only points and seed. Points are original vertices, so labels and colors are taken as-is.</p>
+`,
+    },
+    'area-random': {
+      title: 'Area + random (area-weighted random surface sampling)',
+      body: `
+<h3>Source and era</h3>
+<ul>
+<li>Random points on a triangle mesh in proportion to area were common by the 1990s (e.g. Turk, <i>Re-Tiling Polygonal Surfaces</i>, SIGGRAPH 1992).</li>
+<li>The uniform-in-triangle formula is usually cited from Osada, Funkhouser, Chazelle, Dobkin, <i>Shape Distributions</i>, ACM TOG 2002: <code>p = (1-√r1)A + √r1(1-r2)B + √r1·r2·C</code>.</li>
+<li>PointNet (Qi et al., CVPR 2017) built its ModelNet40 point clouds by sampling the mesh surface uniformly by area; most later point-cloud papers follow it.</li>
+</ul>
+<h3>How it works</h3>
+<ol>
+<li>Draw N triangles with probability proportional to area (large triangles more often, repeats allowed).</li>
+<li>Take one uniform point inside each with the formula above.</li>
+<li>Label: the vertex of that triangle with the largest barycentric coordinate.</li>
+</ol>
+<h3>When to use</h3>
+<ul>
+<li>You want density that is even in expectation and independent of vertex density, and local clumping is acceptable.</li>
+<li>Per-epoch re-sampling as augmentation (very fast).</li>
+<li>It is also the first stage of area + FPS and area + Yuksel.</li>
+</ul>
+<h3>Drawbacks</h3>
+<p>Overall density is even, but pure randomness still clumps and leaves holes (measured CV ≈ 0.52).</p>
+`,
+    },
+    fps: {
+      title: 'Vertex FPS (farthest point sampling)',
+      body: `
+<h3>Source and era</h3>
+<ul>
+<li>The greedy “always take the point farthest from those chosen” comes from the 2-approximation for the k-center problem (Gonzalez, 1985).</li>
+<li>Named and popularized for sampling by Eldar, Lindenbaum, Porat, Zeevi, <i>The Farthest Point Strategy for Progressive Image Sampling</i>, IEEE TIP 1997.</li>
+<li>PointNet++ (Qi et al., NeurIPS 2017) uses FPS in its set-abstraction layers; it became the standard downsampling for point-cloud deep learning and is used by many tooth-segmentation networks (e.g. TSegNet, 2021).</li>
+</ul>
+<h3>How it works</h3>
+<p>The seed picks the start; each step then takes the vertex whose distance to the chosen set is largest, until N. This implementation uses a grid for speed and gives exactly the same result as the naive O(n·N) version.</p>
+<h3>When to use</h3>
+<ul>
+<li>To match PointNet++-style preprocessing.</li>
+<li>Works very well when vertices are much denser than the target (measured CV ≈ 0.10).</li>
+</ul>
+<h3>Drawbacks</h3>
+<ul>
+<li>Can only pick vertices: when target spacing approaches vertex spacing (e.g. sparse flat gums) those areas get fewer points, so the result follows vertex density.</li>
+<li>Tends to pick boundary and sharp “farthest” outliers.</li>
+</ul>
+<h3>How to use</h3>
+<p>Points, seed (sets the start), normal° 90 recommended (uses vertex normals so both sides of a gap do not suppress each other).</p>
+`,
+    },
+    'area-fps': {
+      title: 'Area + FPS (area oversampling + FPS)',
+      body: `
+<h3>Source</h3>
+<p>A two-stage combination rather than one paper: first “area + random” (Osada 2002 / the PointNet approach) to get many surface candidates, then FPS (Eldar 1997 / PointNet++ 2017) to reduce them. PyTorch3D’s <code>sample_points_from_meshes</code> followed by FPS is this common pipeline.</p>
+<h3>How it works</h3>
+<ol>
+<li>Sample “points × oversample” candidates uniformly by area on the surface (each carries its triangle and label).</li>
+<li>Run FPS on the candidates to choose N.</li>
+</ol>
+<p>The candidates are already evenly dense, so FPS no longer depends on vertex density.</p>
+<h3>When to use</h3>
+<ul>
+<li><b>Recommended default</b>: even (measured CV ≈ 0.11), exact count, fast (~90 ms for 10k points).</li>
+<li>Scans whose vertex density varies a lot (dense cusps, sparse gums).</li>
+</ul>
+<h3>How to use</h3>
+<ul>
+<li>oversample: 5–10 is usually enough; larger approaches FPS on the continuous surface but is slower.</li>
+<li>normal°: 90 recommended (uses each point’s triangle normal).</li>
+</ul>
+<h3>Drawbacks</h3>
+<p>FPS points are somewhat regular and slightly denser on boundaries; use area + Yuksel for a true blue-noise distribution.</p>
+`,
+    },
+    'area-yuksel': {
+      title: 'Area + Yuksel (weighted sample elimination)',
+      body: `
+<h3>Source and era</h3>
+<ul>
+<li>Cem Yuksel, <i>Sample Elimination for Generating Poisson Disk Sample Sets</i>, Computer Graphics Forum (Eurographics) 2015.</li>
+<li>Background: Poisson-disk / blue-noise sampling (no two points closer than a distance, yet no regular grid) goes back to Cook, <i>Stochastic Sampling in Computer Graphics</i>, ACM TOG 1986; a mesh version is Corsini, Cignoni, Scopigno, TVCG 2012 (MeshLab’s Poisson-disk sampling).</li>
+<li>Open3D’s <code>sample_points_poisson_disk</code> uses Yuksel’s method (default oversample 5).</li>
+</ul>
+<h3>How it works</h3>
+<ol>
+<li>Sample “points × oversample” candidates on the surface by area.</li>
+<li>Give each point a weight from how close its neighbors within r_max are (more crowded = heavier).</li>
+<li>Repeatedly remove the heaviest point and update its neighbors until N remain.</li>
+</ol>
+<p>No Poisson-disk radius to guess and the count is exact. This implementation uses r_max = √(A / (2√3·N)) (A = total area), weight (1 − d / 2r_max)⁸, and the paper’s weight limiting.</p>
+<h3>When to use</h3>
+<ul>
+<li>Best blue-noise distribution: consistent spacing without a regular pattern and no extra points on boundaries.</li>
+<li>Poisson-disk sampling with an exact point count.</li>
+</ul>
+<h3>How to use</h3>
+<ul>
+<li>oversample: 5–10; cost grows about with oversample² (×20 is noticeably slower).</li>
+<li>normal°: 90 recommended (facing points get weight 0 and do not eliminate each other).</li>
+</ul>
+<h3>Drawbacks</h3>
+<p>About 2× slower than area + FPS (~170 ms for 10k points ×10); the evenness number (CV) is similar to area + FPS.</p>
+`,
+    },
+  },
   labelKinds: (n) => `${n} ${n === 1 ? 'label' : 'labels'}`,
   cardJawTip: 'Is this file the upper or lower jaw? "Default" = by the regex on the left',
   jawDefault: 'Default',
@@ -1079,7 +1443,16 @@ const vi: Dict = {
   dsMethod: 'phương pháp',
   dsRandomVertex: 'đỉnh ngẫu nhiên',
   dsAreaRandom: 'diện tích + ngẫu nhiên',
-  dsMethodTip: 'Đỉnh ngẫu nhiên: lấy các đỉnh gốc (phụ thuộc mật độ đỉnh). Diện tích + ngẫu nhiên: chọn tam giác theo tỉ lệ diện tích rồi lấy một điểm đều bên trong; label lấy từ đỉnh của tam giác có trọng số tọa độ trọng tâm lớn nhất',
+  dsMethodTip:
+    'Đỉnh ngẫu nhiên: lấy các đỉnh gốc (phụ thuộc mật độ đỉnh). Diện tích + ngẫu nhiên: chọn tam giác theo tỉ lệ diện tích rồi lấy một điểm đều bên trong; label lấy từ đỉnh của tam giác có trọng số tọa độ trọng tâm lớn nhất. FPS đỉnh: lấy mẫu điểm xa nhất trên các đỉnh gốc (thưa nơi đỉnh thưa). Diện tích + FPS: lấy mẫu dày theo diện tích rồi lấy mẫu điểm xa nhất; label như diện tích + ngẫu nhiên. Diện tích + Yuksel: lấy mẫu dày theo diện tích rồi loại bỏ mẫu có trọng số của Yuksel 2015 (Poisson disk / blue noise), số điểm chính xác',
+  dsFps: 'FPS đỉnh',
+  dsAreaFps: 'diện tích + FPS',
+  dsAreaYuksel: 'diện tích + Yuksel',
+  dsNormal: 'góc pháp tuyến',
+  dsNormalTip:
+    'Điều kiện pháp tuyến (độ): hai điểm có pháp tuyến lệch nhau từ góc này trở lên sẽ không loại trừ nhau, để các bề mặt gần nhau nhưng đối diện (hai bên kẽ răng, mặt khớp cắn) giữ được điểm mẫu. 0 = không dùng; mặc định 90. FPS đỉnh dùng pháp tuyến đỉnh, các phương pháp khác dùng pháp tuyến của tam giác chứa điểm',
+  dsOversample: 'lấy dư',
+  dsOversampleTip: 'Diện tích + FPS / diện tích + Yuksel: trước tiên lấy “số điểm × lấy dư” điểm trên các tam giác, rồi giảm về số điểm mục tiêu bằng FPS hoặc loại bỏ mẫu (1–100; càng lớn càng đều nhưng càng chậm)',
   dsCount: 'số điểm',
   dsCountTip: (v) => `Số điểm mục tiêu (mô hình có ${v} đỉnh; vượt quá thì lấy hết)`,
   dsSeedTip: 'Hạt giống ngẫu nhiên: cùng hạt giống cho cùng kết quả',
@@ -1087,6 +1460,179 @@ const vi: Dict = {
   dsRunning: 'Đang lấy mẫu…',
   dsDone: (n, ms, mean, v) => `${n} điểm, ${ms} ms, khoảng cách lân cận gần nhất TB ${mean}, phương sai ${v}`,
   dsFail: (m) => `Lấy mẫu thất bại: ${m}`,
+  dsCsvDl: 'Tải CSV',
+  dsCsvDlTip: 'Tải downsamples.csv ở thư mục cha của ca này (tất cả kết quả lấy mẫu)',
+  dsCsvClear: 'Xóa kết quả',
+  dsCsvClearTip: 'Xóa downsamples.csv ở thư mục cha của ca này; lần lấy mẫu sau sẽ tạo lại',
+  dsCsvClearConfirm: 'Xóa tất cả kết quả thử nghiệm trong downsamples.csv? (không thể hoàn tác)',
+  dsCsvCleared: (p) => `Đã xóa ${p}`,
+  dsCsvNone: 'Chưa có downsamples.csv',
+  dsHelpTip: 'Khi nào nên dùng từng phương pháp lấy mẫu?',
+  dsHelpTitle: 'Hướng dẫn downsample: chọn phương pháp',
+  dsHelpBody: `
+<h3>Đây là gì</h3>
+<p>Lấy một số điểm cố định từ mô hình hiện tại (ví dụ 10k điểm để huấn luyện mạng phân đoạn point cloud) và đo mức độ phân bố đều của các điểm. Mỗi lần chạy sẽ ghi thêm một dòng vào <code>downsamples.csv</code> ở thư mục cha của ca, để so sánh các phương pháp và tham số.</p>
+<h3>Chọn theo tình huống</h3>
+<table>
+<tr><th>Tình huống</th><th>Phương pháp</th></tr>
+<tr><td>Chỉ cần nhóm đối chứng: kết quả khi không làm gì</td><td>đỉnh ngẫu nhiên</td></tr>
+<tr><td>Lấy mẫu lại mỗi epoch để tăng cường dữ liệu; cần nhanh, không ngại điểm bị cụm</td><td>diện tích + ngẫu nhiên</td></tr>
+<tr><td>Muốn giống tiền xử lý của PointNet++, và lưới dày hơn nhiều so với số điểm cần</td><td>FPS đỉnh</td></tr>
+<tr><td>Dùng chung: phân bố đều, không phụ thuộc mật độ đỉnh của bản quét, nhanh (<b>lựa chọn mặc định</b>)</td><td>diện tích + FPS</td></tr>
+<tr><td>Phân bố blue-noise tốt nhất (khoảng cách đều nhất, không theo lưới), chậm hơn một chút</td><td>diện tích + Yuksel</td></tr>
+</table>
+<h3>Vì sao dùng nhóm “diện tích”</h3>
+<p>Đỉnh của bản quét trong miệng không đều: dày ở núm răng và cạnh, thưa ở nướu phẳng. Lấy từ đỉnh (ngẫu nhiên hay FPS) sẽ thừa hưởng mật độ đó. Nhóm diện tích lấy mẫu đều trên <b>bề mặt</b> tam giác theo diện tích rồi mới rút gọn, nên không phụ thuộc mật độ đỉnh.</p>
+<p>Điểm trên bề mặt không có nhãn riêng; luôn lấy nhãn của <b>đỉnh có tọa độ trọng tâm lớn nhất trong chính tam giác của nó</b>, không dùng láng giềng gần nhất trong không gian, nên hai răng gần nhau nhưng không nối trong lưới sẽ không bị nhầm.</p>
+<h3>Tham số</h3>
+<ul>
+<li><b>số điểm</b>: số điểm mục tiêu.</li>
+<li><b>seed</b>: hạt giống ngẫu nhiên; cùng seed cho cùng kết quả. Đổi seed khi so sánh nhiều lần.</li>
+<li><b>lấy dư</b> (diện tích + FPS / diện tích + Yuksel): trước tiên lấy “số điểm × lấy dư” ứng viên trên bề mặt. 5–10 thường là đủ; lớn hơn thì đều hơn nhưng chậm hơn (Yuksel ≈ bình phương hệ số).</li>
+<li><b>góc pháp tuyến</b> (nhóm FPS / Yuksel): hai điểm có pháp tuyến lệch nhau ít nhất góc này sẽ không loại nhau. Kẽ răng và mặt khớp cắn gần nhau nhưng đối diện; nếu không bật, chúng sẽ đẩy mất điểm của nhau. Khuyên dùng 90, 0 = tắt.</li>
+</ul>
+<h3>Đọc kết quả</h3>
+<p>Kết quả hiển thị trung bình và phương sai của khoảng cách lân cận gần nhất (CSV <code>nn_mean</code>, <code>nn_var</code>). Để so độ đều, dùng hệ số biến thiên CV = √phương sai ÷ trung bình; càng nhỏ càng đều. Đo trên hàm dưới 180k đỉnh, 10k điểm:</p>
+<table>
+<tr><th>Phương pháp</th><th>CV</th><th>Thời gian</th></tr>
+<tr><td>đỉnh ngẫu nhiên</td><td>0.60</td><td>tức thì</td></tr>
+<tr><td>diện tích + ngẫu nhiên</td><td>0.52</td><td>tức thì</td></tr>
+<tr><td>FPS đỉnh</td><td>0.10</td><td>~160 ms</td></tr>
+<tr><td>diện tích + FPS ×10</td><td>0.11</td><td>~90 ms</td></tr>
+<tr><td>diện tích + Yuksel ×10</td><td>0.11</td><td>~170 ms</td></tr>
+</table>
+<p>Lưu ý: khi bật điều kiện pháp tuyến, điểm ở hai bên kẽ răng nằm gần nhau trong 3D nên CV tăng (khoảng 0.17–0.21). Đây là điều bình thường; đừng so trực tiếp với lần chạy tắt điều kiện.</p>
+<p>Sau khi chọn phương pháp, nút <b>?</b> cạnh “phương pháp” giải thích thuật toán đó, bài báo gốc và chi tiết.</p>
+`,
+  dsAlgoTip: 'Nguồn gốc và cách dùng thuật toán này',
+  dsAlgo: {
+    'random-vertex': {
+      title: 'Đỉnh ngẫu nhiên (random vertex subsampling)',
+      body: `
+<h3>Nguyên lý</h3>
+<p>Rút ngẫu nhiên N đỉnh không trùng từ lưới gốc. Không có nguồn cụ thể; đây là cách cơ bản nhất.</p>
+<h3>Trong tài liệu</h3>
+<p>Nhiều quy trình phân đoạn răng đơn giản hóa lưới rồi rút ngẫu nhiên một số đỉnh hoặc cell cố định làm đầu vào; ví dụ MeshSegNet (Lian et al., IEEE TMI 2020) lấy ngẫu nhiên các cell từ lưới đã đơn giản hóa khi huấn luyện.</p>
+<h3>Khi nào dùng</h3>
+<ul>
+<li>Làm <b>nhóm đối chứng</b> để đo trường hợp “không làm đều”.</li>
+<li>Rút lại mỗi epoch để tăng cường dữ liệu (cần tính ngẫu nhiên, không cần đều).</li>
+</ul>
+<h3>Nhược điểm</h3>
+<ul>
+<li>Thừa hưởng hoàn toàn mật độ đỉnh: nhiều điểm ở núm răng, ít ở nướu phẳng.</li>
+<li>Rút ngẫu nhiên tạo cụm và lỗ trống (CV đo được ≈ 0.6, tệ nhất).</li>
+</ul>
+<h3>Cách dùng</h3>
+<p>Chỉ cần số điểm và seed. Điểm là đỉnh gốc nên nhãn và màu giữ nguyên.</p>
+`,
+    },
+    'area-random': {
+      title: 'Diện tích + ngẫu nhiên (area-weighted random surface sampling)',
+      body: `
+<h3>Nguồn gốc và thời điểm</h3>
+<ul>
+<li>Lấy điểm ngẫu nhiên trên lưới tam giác theo tỉ lệ diện tích đã phổ biến từ thập niên 1990 (ví dụ Turk, <i>Re-Tiling Polygonal Surfaces</i>, SIGGRAPH 1992).</li>
+<li>Công thức lấy điểm đều trong tam giác thường được trích từ Osada, Funkhouser, Chazelle, Dobkin, <i>Shape Distributions</i>, ACM TOG 2002: <code>p = (1-√r1)A + √r1(1-r2)B + √r1·r2·C</code>.</li>
+<li>PointNet (Qi et al., CVPR 2017) tạo point cloud ModelNet40 bằng cách lấy mẫu đều trên bề mặt lưới theo diện tích; hầu hết các bài báo point cloud sau đó đều làm theo.</li>
+</ul>
+<h3>Nguyên lý</h3>
+<ol>
+<li>Rút N tam giác với xác suất tỉ lệ diện tích (tam giác lớn được chọn nhiều hơn, có thể trùng).</li>
+<li>Lấy một điểm đều trong mỗi tam giác bằng công thức trên.</li>
+<li>Nhãn: đỉnh của tam giác đó có tọa độ trọng tâm lớn nhất.</li>
+</ol>
+<h3>Khi nào dùng</h3>
+<ul>
+<li>Muốn mật độ đều theo kỳ vọng, không phụ thuộc mật độ đỉnh, và chấp nhận điểm bị cụm cục bộ.</li>
+<li>Lấy mẫu lại mỗi epoch để tăng cường dữ liệu (rất nhanh).</li>
+<li>Đây cũng là bước đầu của diện tích + FPS và diện tích + Yuksel.</li>
+</ul>
+<h3>Nhược điểm</h3>
+<p>Mật độ tổng thể đều, nhưng ngẫu nhiên thuần vẫn tạo cụm và lỗ (CV đo được ≈ 0.52).</p>
+`,
+    },
+    fps: {
+      title: 'FPS đỉnh (farthest point sampling)',
+      body: `
+<h3>Nguồn gốc và thời điểm</h3>
+<ul>
+<li>Chiến lược tham lam “luôn lấy điểm xa nhất so với các điểm đã chọn” xuất phát từ thuật toán xấp xỉ bậc 2 cho bài toán k-center (Gonzalez, 1985).</li>
+<li>Được đặt tên và phổ biến cho lấy mẫu bởi Eldar, Lindenbaum, Porat, Zeevi, <i>The Farthest Point Strategy for Progressive Image Sampling</i>, IEEE TIP 1997.</li>
+<li>PointNet++ (Qi et al., NeurIPS 2017) dùng FPS trong các lớp set abstraction; từ đó nó trở thành cách giảm mẫu chuẩn cho học sâu trên point cloud và được nhiều mạng phân đoạn răng dùng (ví dụ TSegNet, 2021).</li>
+</ul>
+<h3>Nguyên lý</h3>
+<p>Seed chọn điểm bắt đầu; mỗi bước lấy đỉnh có khoảng cách tới tập đã chọn lớn nhất, cho đến khi đủ N. Bản cài đặt này dùng lưới ô để tăng tốc và cho kết quả giống hệt bản O(n·N) đơn giản.</p>
+<h3>Khi nào dùng</h3>
+<ul>
+<li>Muốn giống tiền xử lý kiểu PointNet++.</li>
+<li>Rất tốt khi số đỉnh dày hơn nhiều so với số điểm cần (CV đo được ≈ 0.10).</li>
+</ul>
+<h3>Nhược điểm</h3>
+<ul>
+<li>Chỉ chọn được trong các đỉnh: khi khoảng cách mục tiêu gần bằng khoảng cách giữa các đỉnh (ví dụ nướu phẳng thưa đỉnh), vùng đó sẽ ít điểm hơn, kết quả theo mật độ đỉnh.</li>
+<li>Dễ chọn các điểm “xa nhất” ở biên và góc nhọn.</li>
+</ul>
+<h3>Cách dùng</h3>
+<p>Số điểm, seed (quyết định điểm bắt đầu), góc pháp tuyến khuyên dùng 90 (dùng pháp tuyến đỉnh để hai bên kẽ răng không loại nhau).</p>
+`,
+    },
+    'area-fps': {
+      title: 'Diện tích + FPS (lấy dư theo diện tích + FPS)',
+      body: `
+<h3>Nguồn gốc</h3>
+<p>Kết hợp hai bước chứ không phải một bài báo: trước dùng “diện tích + ngẫu nhiên” (Osada 2002 / cách của PointNet) để có nhiều ứng viên trên bề mặt, rồi dùng FPS (Eldar 1997 / PointNet++ 2017) để rút gọn. <code>sample_points_from_meshes</code> của PyTorch3D rồi FPS chính là quy trình phổ biến này.</p>
+<h3>Nguyên lý</h3>
+<ol>
+<li>Lấy “số điểm × lấy dư” ứng viên đều theo diện tích trên bề mặt (mỗi điểm mang theo tam giác và nhãn của nó).</li>
+<li>Chạy FPS trên các ứng viên để chọn N điểm.</li>
+</ol>
+<p>Ứng viên đã có mật độ đều nên FPS không còn phụ thuộc mật độ đỉnh.</p>
+<h3>Khi nào dùng</h3>
+<ul>
+<li><b>Mặc định được khuyên dùng</b>: đều (CV đo được ≈ 0.11), số điểm chính xác, nhanh (~90 ms cho 10k điểm).</li>
+<li>Bản quét có mật độ đỉnh chênh lệch nhiều (núm răng dày, nướu thưa).</li>
+</ul>
+<h3>Cách dùng</h3>
+<ul>
+<li>lấy dư: 5–10 thường là đủ; lớn hơn thì gần với FPS trên bề mặt liên tục nhưng chậm hơn.</li>
+<li>góc pháp tuyến: khuyên dùng 90 (dùng pháp tuyến tam giác của từng điểm).</li>
+</ul>
+<h3>Nhược điểm</h3>
+<p>Điểm FPS hơi đều đặn theo kiểu lưới và dày hơn một chút ở biên; cần phân bố blue-noise thật sự thì dùng diện tích + Yuksel.</p>
+`,
+    },
+    'area-yuksel': {
+      title: 'Diện tích + Yuksel (weighted sample elimination)',
+      body: `
+<h3>Nguồn gốc và thời điểm</h3>
+<ul>
+<li>Cem Yuksel, <i>Sample Elimination for Generating Poisson Disk Sample Sets</i>, Computer Graphics Forum (Eurographics) 2015.</li>
+<li>Bối cảnh: lấy mẫu Poisson-disk / blue-noise (không có hai điểm nào gần hơn một khoảng cách, nhưng cũng không thành lưới đều) bắt nguồn từ Cook, <i>Stochastic Sampling in Computer Graphics</i>, ACM TOG 1986; phiên bản trên lưới có Corsini, Cignoni, Scopigno, TVCG 2012 (Poisson-disk sampling của MeshLab).</li>
+<li><code>sample_points_poisson_disk</code> của Open3D dùng phương pháp của Yuksel (mặc định lấy dư 5).</li>
+</ul>
+<h3>Nguyên lý</h3>
+<ol>
+<li>Lấy “số điểm × lấy dư” ứng viên trên bề mặt theo diện tích.</li>
+<li>Mỗi điểm có trọng số theo độ gần của các láng giềng trong bán kính r_max (càng chen chúc càng nặng).</li>
+<li>Lặp lại: xóa điểm nặng nhất và cập nhật láng giềng, cho đến khi còn N điểm.</li>
+</ol>
+<p>Không cần đoán bán kính Poisson-disk và số điểm chính xác. Bản cài đặt này dùng r_max = √(A / (2√3·N)) (A = tổng diện tích), trọng số (1 − d / 2r_max)⁸, và weight limiting như trong bài báo.</p>
+<h3>Khi nào dùng</h3>
+<ul>
+<li>Phân bố blue-noise tốt nhất: khoảng cách đều, không theo lưới và không dồn thêm điểm ở biên.</li>
+<li>Lấy mẫu Poisson-disk với số điểm chính xác.</li>
+</ul>
+<h3>Cách dùng</h3>
+<ul>
+<li>lấy dư: 5–10; chi phí tăng khoảng theo bình phương hệ số (×20 chậm rõ rệt).</li>
+<li>góc pháp tuyến: khuyên dùng 90 (hai điểm đối diện có trọng số 0, không loại nhau).</li>
+</ul>
+<h3>Nhược điểm</h3>
+<p>Chậm hơn diện tích + FPS khoảng 2 lần (~170 ms cho 10k điểm ×10); chỉ số đều (CV) tương đương diện tích + FPS.</p>
+`,
+    },
+  },
   labelKinds: (n) => `${n} nhãn`,
   cardJawTip: 'Tệp này là hàm trên hay hàm dưới; "Mặc định" = theo regex bên trái',
   jawDefault: 'Mặc định',

@@ -2,6 +2,29 @@
 
 版本號規則：第 1 碼為大變動；第 2 碼為小變動，偶數 = 開發中、奇數 = 發佈（例如 1.1.1 發佈，之後小修為 1.1.2；繼續開發為 1.2.x，告一段落發佈 1.3.1）。介面預設只顯示「概要」（x.奇數.1），可切換成顯示全部細節。
 
+### 1.30.6
+- 新功能: downsample 標題旁新增紫色「?」說明：各方法適用的情境（對照組、資料增強、對齊 PointNet++、一般推薦、最佳 blue noise）、參數怎麼設、結果怎麼看（CV = √變異數 ÷ 平均）與實測比較表
+- 新功能: 「方法」選單旁新增「?」，介紹目前所選演算法：來源論文與年代（Osada 2002、Eldar 1997 / PointNet++ 2017、Yuksel 2015 等）、原理、什麼時候用、怎麼設參數、缺點（中 / English / Tiếng Việt）
+- 工程師筆記: main.ts 動態建立 `#help-dlg`（共用 help.css），切換語言時重新填入；i18n `dsHelp*`、`dsAlgo[method]`。tsc、vite build 通過；尚未在瀏覽器實測 #downsample
+
+### 1.30.5
+- 新功能: downsample 區塊新增「下載 CSV」（下載病例資料夾上一層的 downsamples.csv）與「清空結果」（確認後刪除該 CSV，下次採樣重新建立表頭）按鈕
+- 修正: 第一個模型載入完成時（等同被選為作用中物件），右側面板沒有出現 downsample 區塊，要再點一次檔名才會出現；現在載入完成就會顯示
+- 工程師筆記: `POST /api/downsample/csv`（下載，沒有則 404）、`DELETE /api/downsample/csv`（刪檔，回 `{cleared, csv}`），限制同 `/api/downsample`；前端在作用中物件載入完成後改為 `renderPanel()`（詳細區塊是載入前建立的）。cargo test、tsc、vite build、curl 實測（下載 / 清空 / 再清空 / 缺標頭 403 / 越界路徑）；尚未在瀏覽器實測 #downsample
+
+### 1.30.4
+- 新功能: downsample 的「頂點 FPS」「面積+FPS」「面積+Yuksel」新增「法向角」參數（預設 90°，0 = 不使用）：兩點法向量夾角 ≥ 此角度時互不排擠，避免牙縫兩側、咬合面等靠很近但面對面的曲面互相擠掉採樣點；CSV 記 `normal=`
+- 工程師筆記: `Gate`（頂點 FPS 用頂點法向量，面積類用所在三角形法向量）；FPS 不互相縮短距離、Yuksel 權重為 0。修正 FPS 的堆一開始要放入所有點（∞），否則與已選點都不相容的點永遠選不到。實測（上 / 下顎、1 萬點、×10；用 20 萬參考點量「到同側最近採樣點」距離）：p99.9 由 0.84–0.94 降到 0.57–0.62（2048 點：1.95–2.70 → 1.27–1.41），平均不變；但 3D 最近鄰 CV 由約 0.11 升到 0.17–0.21（牙縫兩側點靠得近、薄邊兩側各自採樣，屬預期），CSV 的 nn_var 開啟法向條件後不宜直接與關閉時比較。尚未在瀏覽器實測 #downsample
+
+### 1.30.3
+- 新功能: downsample 新增方法「面積+Yuksel」：先面積加權過採樣「點數 × 過採樣」個點，再用 Yuksel 2015 加權樣本淘汰（Poisson-disk / blue noise）留下精確的點數；label 規則同面積+隨機；共用「過採樣」參數
+- 工程師筆記: `yuksel_eliminate`：r_max = sqrt(A / (2√3·N))（A = mesh 總面積），w = (1 - d̂/2r_max)^8，weight limiting（r_min = r_max·(1-(N/M)^1.5)·0.65）；索引式最大堆（decrease-key，比 lazy BinaryHeap 快約 3 倍），點先依格子重排；FPS 改用共用的 `Grid`（結果仍與樸素 FPS 相同）。curl 實測 18 萬頂點下顎 1 萬點（nn CV / 耗時）：×5 0.112 / 62 ms、×10 0.113 / 171 ms、×20 0.124 / 548 ms（成本約 ∝ 過採樣²）；同條件面積+FPS ×10 為 0.108 / 92 ms。尚未在瀏覽器實測 #downsample
+- 修正: 在 Linux 上，zip 內路徑接 `..`（例如 `pack.zip/m/..`）會顯示「找不到路徑」：`resolve_ex` 照原樣 canonicalize 失敗時（Linux 對「檔案/..」回 ENOTDIR），改再試化簡過 `..` 的路徑（仍限 `--dir` 內）；`zip_as_folder` 測試恢復通過
+
+### 1.30.2
+- 新功能: downsample 新增方法「頂點 FPS」（在原始頂點上做最遠點採樣，seed 決定起點）與「面積+FPS」（先面積加權過採樣「點數 × 過採樣」個點，再 FPS 縮減；label 規則同面積+隨機）；選「面積+FPS」時多一個「過採樣」參數（1–100，預設 10），CSV 的 param2 記 `oversample=`
+- 工程師筆記: `fps()` 用均勻格子 + 最大堆（lazy deletion），每選一點只更新半徑 D（當下最大距離）內的點，結果與樸素 O(n·k) FPS 完全相同（有測試對照）。curl 實測 18 萬頂點下顎 1 萬點（nn 變異係數 CV）：隨機頂點 0.601、面積+隨機 0.519、頂點 FPS 0.104（162 ms）、面積+FPS ×5 0.122（48 ms）、×10 0.108（89 ms）、×20 0.099（193 ms）；尚未在瀏覽器實測 #downsample
+
 ### 1.30.1
 - 新功能: downsample 新增方法「面積+隨機」：依三角形面積比例選三角形、在三角形內均勻取點（Osada 2002），不受原始頂點密度影響；label / 顏色取所在三角形 3 頂點中重心座標最大者（不做空間最近鄰，避免相鄰但不相連的牙互相誤判）
 - 工程師筆記: `Method::AreaRandom`，`run` 改回傳 `Samples { indices, points?, faces? }`；API 有 `points` 時前端用它當座標、`indices` 取顏色 / label。cargo test、tsc、vite build、curl 實測（18 萬頂點下顎 1 萬點：隨機頂點 nn_var 0.0369 → 面積+隨機 0.0297）；尚未在瀏覽器實測 #downsample

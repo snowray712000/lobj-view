@@ -1,6 +1,7 @@
 import { currentDir, initPicker, recordRecent } from './picker';
 import './apple-color-ios.css';
 import './style.css';
+import './help.css';
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { fetchLobj, labelCounts, listLobj, type LobjData } from './lobj';
@@ -544,11 +545,15 @@ function buildDetail(card: HTMLElement): void {
 
 // --- downsample（採樣試作）：後端（Rust，POST /api/downsample）採樣、算均勻度、附加到 downsamples.csv；
 // 前端只送參數，拿回頂點索引後從已載入的模型取出顏色 / label（座標：有 points 用 points，否則取頂點），建立點雲物件 ---
-type DsMethod = 'random-vertex' | 'area-random';
+type DsMethod = 'random-vertex' | 'area-random' | 'fps' | 'area-fps' | 'area-yuksel';
 interface DsParams {
   method: DsMethod;
   count: number;
   seed: number;
+  /** area-fps / area-yuksel：過採樣倍數 */
+  oversample: number;
+  /** fps / area-fps / area-yuksel：法向量夾角 ≥ 此角度（度）的兩點互不排擠，0 = 不使用 */
+  normal: number;
 }
 /** 各來源檔上次用的參數（重建面板時沿用） */
 const dsParamsOf = new Map<string, DsParams>();
@@ -556,7 +561,7 @@ let dsSeq = 0;
 
 function buildDownsample(f: string): HTMLElement {
   const l = loaded.get(f)!;
-  const p = dsParamsOf.get(f) ?? { method: 'random-vertex' as DsMethod, count: Math.min(10000, l.info.verts), seed: 1 };
+  const p = dsParamsOf.get(f) ?? { method: 'random-vertex' as DsMethod, count: Math.min(10000, l.info.verts), seed: 1, oversample: 10, normal: 90 };
   dsParamsOf.set(f, p);
   const box = document.createElement('details');
   box.className = 'ds';
@@ -565,6 +570,7 @@ function buildDownsample(f: string): HTMLElement {
   const sum = document.createElement('summary');
   sum.textContent = 'downsample';
   sum.title = t().dsTip;
+  sum.appendChild(helpBtn(t().dsHelpTip, () => [t().dsHelpTitle, t().dsHelpBody]));
   box.appendChild(sum);
 
   const row = (label: string, el: HTMLElement, tip = '') => {
@@ -575,9 +581,16 @@ function buildDownsample(f: string): HTMLElement {
     n.textContent = label;
     r.append(n, el);
     box.appendChild(r);
+    return r;
   };
   const method = document.createElement('select');
-  for (const [v, text] of [['random-vertex', t().dsRandomVertex], ['area-random', t().dsAreaRandom]] as const) {
+  for (const [v, text] of [
+    ['random-vertex', t().dsRandomVertex],
+    ['area-random', t().dsAreaRandom],
+    ['fps', t().dsFps],
+    ['area-fps', t().dsAreaFps],
+    ['area-yuksel', t().dsAreaYuksel],
+  ] as const) {
     const o = document.createElement('option');
     o.value = v;
     o.textContent = text;
@@ -585,8 +598,7 @@ function buildDownsample(f: string): HTMLElement {
   }
   method.value = p.method;
   method.title = t().dsMethodTip;
-  method.addEventListener('change', () => (p.method = method.value as DsMethod));
-  row(t().dsMethod, method);
+  row(t().dsMethod, method).appendChild(helpBtn(t().dsAlgoTip, () => [t().dsAlgo[p.method].title, t().dsAlgo[p.method].body]));
   const num = (value: number, min: number, onChange: (v: number) => void) => {
     const i = document.createElement('input');
     i.type = 'number';
@@ -602,6 +614,21 @@ function buildDownsample(f: string): HTMLElement {
   };
   row(t().dsCount, num(p.count, 1, (v) => (p.count = v)), t().dsCountTip(l.info.verts));
   row('seed', num(p.seed, 0, (v) => (p.seed = v)), t().dsSeedTip);
+  const over = num(p.oversample, 1, (v) => (p.oversample = v));
+  over.max = '100';
+  const overRow = row(t().dsOversample, over, t().dsOversampleTip);
+  const normal = num(p.normal, 0, (v) => (p.normal = Math.min(180, v)));
+  normal.max = '180';
+  const normalRow = row(t().dsNormal, normal, t().dsNormalTip);
+  const syncRows = () => {
+    overRow.style.display = p.method === 'area-fps' || p.method === 'area-yuksel' ? '' : 'none';
+    normalRow.style.display = p.method === 'fps' || p.method === 'area-fps' || p.method === 'area-yuksel' ? '' : 'none';
+  };
+  syncRows();
+  method.addEventListener('change', () => {
+    p.method = method.value as DsMethod;
+    syncRows();
+  });
 
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -611,10 +638,102 @@ function buildDownsample(f: string): HTMLElement {
   msg.className = 'ds-msg';
   msg.textContent = dsMsgOf.get(f) ?? '';
   btn.addEventListener('click', () => void runDs(f, { ...p }, btn, msg));
-  box.append(btn, msg);
+  const dl = document.createElement('button');
+  dl.type = 'button';
+  dl.className = 'ds-run';
+  dl.textContent = t().dsCsvDl;
+  dl.title = t().dsCsvDlTip;
+  dl.addEventListener('click', () => void dsCsvDownload(f, msg));
+  const clr = document.createElement('button');
+  clr.type = 'button';
+  clr.className = 'ds-run';
+  clr.textContent = t().dsCsvClear;
+  clr.title = t().dsCsvClearTip;
+  clr.addEventListener('click', () => void dsCsvClear(f, msg));
+  const btns = document.createElement('div');
+  btns.className = 'ds-btns';
+  btns.append(btn, dl, clr);
+  box.append(btns, msg);
   return box;
 }
+
+/** downsamples.csv 的下載 / 清空（後端依模型路徑找到「病例資料夾上一層」的 CSV）。 */
+const dsCsvFetch = (f: string, method: 'POST' | 'DELETE') =>
+  fetch('/api/downsample/csv', {
+    method,
+    headers: { 'X-Lobj-Requested': '1', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: f }),
+  });
+function dsShow(f: string, msg: HTMLElement, text: string): void {
+  dsMsgOf.set(f, text);
+  msg.textContent = text;
+}
+async function dsCsvDownload(f: string, msg: HTMLElement): Promise<void> {
+  try {
+    const r = await dsCsvFetch(f, 'POST');
+    if (r.status === 404) return dsShow(f, msg, t().dsCsvNone);
+    if (!r.ok) throw new Error(await r.text());
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = 'downsamples.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch (e) {
+    dsShow(f, msg, t().dsFail(e instanceof Error ? e.message : String(e)));
+  }
+}
+async function dsCsvClear(f: string, msg: HTMLElement): Promise<void> {
+  if (!confirm(t().dsCsvClearConfirm)) return;
+  try {
+    const r = await dsCsvFetch(f, 'DELETE');
+    if (!r.ok) throw new Error(await r.text());
+    const res: { cleared: boolean; csv: string } = await r.json();
+    dsShow(f, msg, res.cleared ? t().dsCsvCleared(res.csv) : t().dsCsvNone);
+  } catch (e) {
+    dsShow(f, msg, t().dsFail(e instanceof Error ? e.message : String(e)));
+  }
+}
 let dsOpen = false;
+
+/** 說明視窗（共用 help.css 的 #help-dlg）；content 每次開啟與切換語言時重新取字串。 */
+let helpContent: (() => [string, string]) | null = null;
+function fillHelp(): void {
+  const dlg = document.getElementById('help-dlg');
+  if (!dlg || !helpContent) return;
+  const [title, body] = helpContent();
+  dlg.querySelector('#help-title')!.textContent = title;
+  dlg.querySelector('#help-body')!.innerHTML = body;
+}
+onLangChange(fillHelp);
+function showHelp(content: () => [string, string]): void {
+  let dlg = document.getElementById('help-dlg') as HTMLDialogElement | null;
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'help-dlg';
+    dlg.innerHTML = '<div class="help-head"><b id="help-title"></b><button type="button" id="help-close">✕</button></div><div id="help-body"></div>';
+    const d = dlg;
+    d.querySelector('#help-close')!.addEventListener('click', () => d.close());
+    d.addEventListener('click', (e) => e.target === d && d.close()); // 點視窗外的灰幕也關閉
+    document.body.appendChild(d);
+  }
+  helpContent = content;
+  fillHelp();
+  dlg.showModal();
+}
+/** 紫色圓形「?」按鈕；放在 summary / label 內時不觸發展開或聚焦。 */
+function helpBtn(tip: string, content: () => [string, string]): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'intro-help ds-help';
+  b.textContent = '?';
+  b.title = tip;
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    showHelp(content);
+  });
+  return b;
+}
 /** 各來源檔最後一次 downsample 的結果訊息 */
 const dsMsgOf = new Map<string, string>();
 
@@ -1127,6 +1246,11 @@ async function syncSelection(): Promise<void> {
         updateProps(f);
         failed.delete(f);
         scene.add(built.mesh);
+        // 作用中物件（例如第一個載入的檔案）的詳細區塊在載入前就建好了，當時還沒有 downsample；重建才會出現
+        if (f === activeFile()) {
+          renderPanel();
+          return;
+        }
       } catch (e) {
         if (isAbort(e)) {
           // 使用者按了取消：不載入，也取消選取

@@ -122,3 +122,13 @@ One entry per session log. Paths are relative to this file.
   Keywords: downsample, point cloud, random vertex, FPS, Poisson disk, Yuksel sample elimination, nearest neighbour, downsamples.csv, InstancedMesh, 1.28.5
 - [2026/s4/261202f_area_random_v1301.md](2026/s4/261202f_area_random_v1301.md) — 1.30.1: downsample method "area + random" (area-weighted triangle pick, uniform point in triangle, label from max-barycentric vertex of own triangle); API returns points/faces.
   Keywords: downsample, area-random, area-weighted, barycentric, Osada, label transfer, Samples, points, faces, 1.30.1
+- [2026/s4/261202g_fps_v1302.md](2026/s4/261202g_fps_v1302.md) — 1.30.2: downsample methods "vertex FPS" and "area + FPS" (exact grid+heap FPS, oversample param); measured NN CV on a 180k lower jaw.
+  Keywords: downsample, FPS, farthest point sampling, area-fps, oversample, BinaryHeap, lazy deletion, uniform grid, CSR, nn CV, 1.30.2
+- [2026/s4/261202h_yuksel_v1303.md](2026/s4/261202h_yuksel_v1303.md) — 1.30.3: downsample method "area + Yuksel" (weighted sample elimination on area-oversampled points, indexed max-heap); measured vs area-FPS.
+  Keywords: downsample, Yuksel, sample elimination, Poisson disk, blue noise, weight limiting, indexed heap, decrease-key, area-yuksel, oversample, 1.30.3
+- [2026/s4/261202i_normal_gate_v1304.md](2026/s4/261202i_normal_gate_v1304.md) — 1.30.4: downsample normal-angle condition so facing surfaces (interdental gaps) don't suppress each other in FPS / Yuksel; same-side coverage metric.
+  Keywords: downsample, normal gate, normal angle, interdental gap, FPS, Yuksel, vertex normals, face normal, coverage, p99.9, 1.30.4
+- [2026/s4/261202j_ds_csv_v1305.md](2026/s4/261202j_ds_csv_v1305.md) — 1.30.5: download / clear downsamples.csv buttons; downsample section appears when the first model finishes loading.
+  Keywords: downsample, downsamples.csv, download, clear, DELETE, blob, renderPanel, activeFile, first load, 1.30.5
+- [2026/s4/261202k_ds_help_v1306.md](2026/s4/261202k_ds_help_v1306.md) — 1.30.6: downsample help icons (method scenarios overview + per-algorithm sources / usage), zh / en / vi.
+  Keywords: downsample, help, intro-help, help-dlg, Osada, FPS, PointNet++, Yuksel, Poisson disk, Open3D, 1.30.6

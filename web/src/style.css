@@ -1015,6 +1015,18 @@ body {
 .card .ds input[type='number'] {
   width: 7em;
 }
+.card .ds .ds-help {
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.card .ds .ds-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .card .ds .ds-run {
   margin-top: 4px;
 }

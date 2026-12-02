@@ -32,7 +32,147 @@
 <p>注意：<code>$1</code> 後面緊接字母或數字時要寫成 <code>\${1}</code>；要輸出真正的 $ 寫 <code>$$</code>；不支援 lookaround。</p>
 <h3>其他</h3>
 <p>遮蔽 / 還原名稱：用密碼把資料夾名稱編碼（與 no_user_info.py 相容）。拿掉這層：把資料夾裡的東西移到上一層並刪掉空的資料夾。這些整理操作只在伺服器監聽本機位址（或用 --admin）時可用。</p>`,dirRename:`重新命名`,dirRenameTip:`重新命名所選的資料夾`,dirRenamePrompt:e=>`「${e}」的新名稱：`,dirLevel:`層`,dirLevelTip:`0＝所選資料夾本身；N＝所選資料夾底下第 N 層的每個資料夾（例如在 R 填 2，R/aa1/lobj、R/aa2/lobj 都被拿掉）`,dirFlattenLevelConfirm:(e,t)=>`把「${e}」底下第 ${t} 層的每個資料夾裡的項目移到上一層，並刪除這些資料夾？`,dirFlattenDoneN:(e,t)=>`已處理 ${t} 個資料夾，移出 ${e} 個項目`,flatTitle:(e,t)=>t===0?`拿掉「${e}」這層`:`拿掉「${e}」底下第 ${t} 層`,flatSummary:(e,t)=>`將處理 ${e} 個資料夾，移出 ${t} 個項目到上一層後刪除這些資料夾：`,flatItems:e=>`${e} 項`,flatClashHead:e=>`有 ${e} 個項目不符合（上一層已有同名項目），請先處理，目前不會變更任何東西：`,flatMore:`（只列出前 300 筆）`,dirMask:`遮蔽名稱`,dirMaskTip:`把所選資料夾底下第一層子資料夾的名稱遮蔽成 a-z2-7（可用密碼還原；用於病患姓名）`,dirUnmask:`還原名稱`,dirUnmaskTip:`用密碼把遮蔽過的子資料夾名稱還原`,maskPass:`密碼`,maskMaskTitle:e=>`遮蔽「${e}」底下的子資料夾名稱`,maskUnmaskTitle:e=>`還原「${e}」底下的子資料夾名稱`,maskHint:`只改第一層子資料夾；密碼不會儲存，請自行記住（忘記就無法還原）。這只是遮蔽，不是強加密。`,maskDone:e=>`已完成：${e} 個資料夾`,dirFlatten:`拿掉這層`,dirFlattenTip:`把所選資料夾裡的項目全部移到上一層，再刪除這個空資料夾`,dirTimes:`校正日期`,dirTimesTip:`把所選資料夾與底下所有子資料夾的修改日期，改成裡面內容的最後（或最早）修改日期，從最裡層開始算`,timeLatest:`最後的日期`,timeEarliest:`最早的日期`,dirTimesConfirm:(e,t)=>`把 ${e} 與底下所有子資料夾的修改日期，改成裡面${t}？`,timeLatestWord:`最後`,timeEarliestWord:`最早`,dirTimesDone:e=>`已更新 ${e} 個資料夾的修改日期`,dirFlattenConfirm:e=>`把「${e}」裡的項目移到上一層，並刪除「${e}」？`,dirFlattenDone:e=>`已移出 ${e} 個項目`,zipExtract:`解壓縮`,zipExtractTip:`把所選的 zip 解壓縮到同層（內容只有一個最上層資料夾就直接展開，否則放進「zip 檔名」資料夾）`,unzipping:`解壓縮中…`,unzipDone:(e,t,n)=>`已解壓縮 ${n} 個檔案（${(t/1048576).toFixed(1)} MB）：${e}`,zipDel:`刪除`,zipDelTip:`刪除所選的 zip 檔（無法復原）`,zipDelConfirm:e=>`確定刪除 ${e}？無法復原。`,syncTitle:`同步到另一台電腦`,syncConnect:`連線`,syncDirPh:`遠端資料夾（空白＝家目錄），Enter 列出`,syncGo:`同步到這個資料夾`,syncPassPh:`密碼（金鑰密碼或 ssh 登入密碼；有 ssh-agent / 免密碼金鑰可留空）`,syncPassHint:`請在上方「密碼」欄輸入金鑰密碼（金鑰有設密碼時）或 ssh 登入密碼（只用於這次連線，不會儲存）；若已輸入仍失敗，可能是密碼打錯，或這台主機沒有收這把金鑰。`,syncReadOnly:`這個資料夾沒有寫入權限，請選別的資料夾（例如你的家目錄底下）。`,syncBg:`背景執行（tmux）`,syncBgTip:`在本機的 tmux 裡執行：關掉 ssh 或網頁都不會中斷`,syncBgNoTmux:`找不到 tmux（或此系統不支援），只能在前景傳輸`,syncBgStarted:e=>`已在背景開始（tmux：${e}）。可關閉視窗；也可用 tmux attach -t ${e} 查看。`,syncJobs:`背景工作`,jobDone:`完成`,jobFailed:`失敗`,jobStopped:`已中止`,jobClear:`清除這筆紀錄`,jobClearAll:`清除已結束`,jobClearAllTip:`清除所有已結束（完成 / 失敗 / 已中止）的紀錄，執行中的不受影響`,jobStop:`停止`,syncListing:`連線中…`,syncRunning:`傳輸中…（關閉視窗可中止）`,syncDone:e=>`完成：${e}`,zipDone:(e,t,n)=>`已壓縮 ${n} 個檔案（${(t/1048576).toFixed(1)} MB）：${e}`,pickerTitle:`選擇資料夾與檔案`,pickerPlaces:`常用位置`,pickerAlphaTip:`背景透明度（越左越透明，可看到後面主畫面的變化）`,pickerPinned:`已釘選`,pickerRecent:`最近`,place_root:`--dir（根資料夾）`,place_home:`使用者`,place_desktop:`桌面`,place_documents:`文件`,place_downloads:`下載`,pickerPin:`釘選`,pickerUnpin:`取消釘選`,pickerRemove:`從最近移除`,pickerLoading:`載入中…`,pickerOpen:`開啟`,pickerOpenTip:`主畫面切換到這個資料夾`,pickerHint:`點擊加入選取、Ctrl/⌘ 加選、Shift 範圍選取、雙擊只開這一個；按「開啟」才切換主畫面的資料夾`,details:`細節`,assocTitle:`預設開啟程式`,updateTitle:`更新 lobj-view`,notSecure:` — 非 secure context，請改用 localhost / ssh -L`,jawSrcManual:`個別指定`,jawSrcRegex:`依 regex 判定`,jawSrcLabel:`依牙位 label`,jawSrcNoTooth:`label 無牙，依檔名 regex 判定`,jawWhyConflict:`；異常：檔名文字與判定結果矛盾`,jawWhyBoth:`；異常：label 同時有上顎與下顎的牙`,jawBadgeTip:(e,t,n)=>`${e}（${t}）${n}`,jawReBad:e=>`語法錯誤已略過：${e.join(`、`)}\n`,jawReTip:`舊 .lobj 的上 / 下顎（暫時作法）：檔名符合任一個 regex 就是 upper，否則 lower。
-以 ; 分隔、不分大小寫。個別檔案可在右側物件卡片各自指定。`,convTitle:e=>`轉成 .lobj2：${e}`,convDescLobj:e=>`以 ${e} 將 label 換成 FDI，存成同資料夾同名的 .lobj2；新檔的建立 / 修改 / 存取時間與舊檔相同。`,convDescOther:`只改副檔名存成同資料夾同名的 .lobj2（沒有 label，labels 全是 -1）；新檔的建立 / 修改 / 存取時間與舊檔相同。`,convDelete:`轉換後刪除舊檔（預設）`,convKeep:`保留舊檔`,convOk:`轉換`,converting:`轉換中…`,convDone:(e,t)=>`已轉成 ${e}${t?`，舊檔已刪除`:``}`,failed:e=>`失敗：${e}`,convBtn:`轉 lobj2`,convBtnTip:(e,t)=>`依 ${e} 把這個檔案轉存成 .lobj2${t?`（label 改為 FDI）`:`（沒有 label，只改副檔名）`}，新檔沿用舊檔的日期`,objects:e=>`物件 (${e})`,noSelection:`尚未選取檔案`,meshInfo:(e,t)=>`頂點 ${e}、三角形 ${t}`,pointInfo:e=>`點雲 ${e} 點`,dsTip:`採樣試作：由後端從此模型取點，產生新的點雲物件，結果附加到病例資料夾上一層的 downsamples.csv`,dsMethod:`方法`,dsRandomVertex:`隨機頂點`,dsAreaRandom:`面積+隨機`,dsMethodTip:`隨機頂點：從原始頂點抽（受頂點密度影響）。面積+隨機：依三角形面積比例選三角形，在三角形內均勻取點；label 取所在三角形 3 頂點中重心座標最大者`,dsCount:`點數`,dsCountTip:e=>`目標點數（此模型頂點 ${e}，超過則全取）`,dsSeedTip:`亂數種子：同種子得到同樣的結果`,dsRun:`採樣`,dsRunning:`採樣中…`,dsDone:(e,t,n,r)=>`${e} 點，${t} ms，最近鄰距 平均 ${n}、變異數 ${r}`,dsFail:e=>`採樣失敗：${e}`,labelKinds:e=>`${e} 種label`,cardJawTip:`這個檔案是上顎或下顎；「預設」= 依左側 regex 判定`,jawDefault:`預設`,jawUpper:`upper（上）`,jawLower:`lower（下）`,customColor:`自訂`,customColorTip:`開啟色彩對話框自選顏色`,hideTip:`hide：隱藏此物件`,soloTip:`solo：只強調此物件；有任何 solo 勾選時，其他物件的 alpha 若高於 0.5 就以 0.5 顯示`,wireTip:`顯示 mesh 的邊線（黑線）`,normalTip:`顯示每個頂點的法向量（藍線）`,curvTip:`以曲率上色（Normal Variation，沿邊計算），會取代 color`,curvSigned:`凸凹`,curvSignedTip:`相鄰邊法曲率的平均（帶正負號）：紅 = 凸（牙尖、牙脊），藍 = 凹（窩溝、牙齦線）`,curvMaxTip:`相鄰邊 |κ| 的最大值：邊緣、稜線最亮`,curvMinTip:`相鄰邊 |κ| 的最小值：各方向都彎的地方（如牙尖頂）才亮`,clip:`截斷`,clipTipSigned:e=>`色階範圍 = ±|κ| 的第 ${e} 百分位；越小對比越強（細微凹凸也上色），越大越不受雜訊極值影響`,clipTipSeq:(e,t)=>`色階範圍 = 第 ${e}–${t} 百分位；99.5 即 Python clip_percentile 的設定`,smooth:`平滑`,smoothTip:`算曲率前先把法向量與相鄰頂點平均幾次（頂點位置不動），壓掉掃描雜訊、保留較大尺度的凹凸；只影響曲率顏色。0 = 不平滑`,smoothOff:`關`,mix:`疊加`,origShort:`原`,origTip:`原色（不設定）`,legendPending:`載入後計算…`,concave:`凹`,convex:`凸`,legendTipSigned:(e,t,n)=>`κ 單位 1/mm；±${e} ≈ 曲率半徑 ${t} mm（|κ| ${n} 百分位截斷）`,legendTipSeq:(e,t)=>`κ 單位 1/mm；${e}%–${t}% 百分位截斷後上色`,lobj2JawBoth:`
+以 ; 分隔、不分大小寫。個別檔案可在右側物件卡片各自指定。`,convTitle:e=>`轉成 .lobj2：${e}`,convDescLobj:e=>`以 ${e} 將 label 換成 FDI，存成同資料夾同名的 .lobj2；新檔的建立 / 修改 / 存取時間與舊檔相同。`,convDescOther:`只改副檔名存成同資料夾同名的 .lobj2（沒有 label，labels 全是 -1）；新檔的建立 / 修改 / 存取時間與舊檔相同。`,convDelete:`轉換後刪除舊檔（預設）`,convKeep:`保留舊檔`,convOk:`轉換`,converting:`轉換中…`,convDone:(e,t)=>`已轉成 ${e}${t?`，舊檔已刪除`:``}`,failed:e=>`失敗：${e}`,convBtn:`轉 lobj2`,convBtnTip:(e,t)=>`依 ${e} 把這個檔案轉存成 .lobj2${t?`（label 改為 FDI）`:`（沒有 label，只改副檔名）`}，新檔沿用舊檔的日期`,objects:e=>`物件 (${e})`,noSelection:`尚未選取檔案`,meshInfo:(e,t)=>`頂點 ${e}、三角形 ${t}`,pointInfo:e=>`點雲 ${e} 點`,dsTip:`採樣試作：由後端從此模型取點，產生新的點雲物件，結果附加到病例資料夾上一層的 downsamples.csv`,dsMethod:`方法`,dsRandomVertex:`隨機頂點`,dsAreaRandom:`面積+隨機`,dsMethodTip:`隨機頂點：從原始頂點抽（受頂點密度影響）。面積+隨機：依三角形面積比例選三角形，在三角形內均勻取點；label 取所在三角形 3 頂點中重心座標最大者。頂點 FPS：在原始頂點上做最遠點採樣（頂點稀疏處點也少）。面積+FPS：先面積加權過採樣，再做最遠點採樣；label 規則同面積+隨機。面積+Yuksel：先面積加權過採樣，再用 Yuksel 2015 加權樣本淘汰（Poisson-disk / blue noise），點數精確`,dsFps:`頂點 FPS`,dsAreaFps:`面積+FPS`,dsAreaYuksel:`面積+Yuksel`,dsNormal:`法向角`,dsNormalTip:`法向量條件（度）：兩點法向量夾角 ≥ 此角度時互不排擠，避免牙縫兩側、咬合面等「靠很近但面對面」的曲面互相擠掉採樣點。0 = 不使用；預設 90。頂點 FPS 用頂點法向量，其餘用所在三角形法向量`,dsOversample:`過採樣`,dsOversampleTip:`面積+FPS / 面積+Yuksel：先在三角形上取「點數 × 過採樣」個點，再用 FPS 或樣本淘汰縮減到目標點數（1–100，越大越均勻、越慢）`,dsCount:`點數`,dsCountTip:e=>`目標點數（此模型頂點 ${e}，超過則全取）`,dsSeedTip:`亂數種子：同種子得到同樣的結果`,dsRun:`採樣`,dsRunning:`採樣中…`,dsDone:(e,t,n,r)=>`${e} 點，${t} ms，最近鄰距 平均 ${n}、變異數 ${r}`,dsFail:e=>`採樣失敗：${e}`,dsCsvDl:`下載 CSV`,dsCsvDlTip:`下載此病例資料夾上一層的 downsamples.csv（所有採樣測試結果）`,dsCsvClear:`清空結果`,dsCsvClearTip:`刪除此病例資料夾上一層的 downsamples.csv；下次採樣會重新建立`,dsCsvClearConfirm:`確定要清空 downsamples.csv 的所有測試結果？（無法復原）`,dsCsvCleared:e=>`已清空 ${e}`,dsCsvNone:`還沒有 downsamples.csv`,dsHelpTip:`各採樣方法該什麼時候用？`,dsHelpTitle:`downsample 說明：該選哪個方法`,dsHelpBody:`
+<h3>這是什麼</h3>
+<p>從目前模型取出固定點數的點雲（例如訓練 point cloud 分割網路用的 1 萬點），並量測點的分布有多均勻。每次採樣都會附加一列到病例資料夾上一層的 <code>downsamples.csv</code>，方便比較不同方法與參數。</p>
+<h3>依情境挑方法</h3>
+<table>
+<tr><th>情境</th><th>建議方法</th></tr>
+<tr><td>只想要一個對照組，看「什麼都不做」的結果</td><td>隨機頂點</td></tr>
+<tr><td>訓練時每個 epoch 重新抽點當資料增強，要快、不在意局部成團</td><td>面積+隨機</td></tr>
+<tr><td>要跟 PointNet++ 等論文的前處理一致，且模型頂點很密、目標點數遠少於頂點數</td><td>頂點 FPS</td></tr>
+<tr><td>一般用途：要均勻、不受掃描頂點疏密影響，速度也要好（<b>預設首選</b>）</td><td>面積+FPS</td></tr>
+<tr><td>要最好的 blue-noise 分布（點距最一致、不規則排列），可以多花一點時間</td><td>面積+Yuksel</td></tr>
+</table>
+<h3>為什麼要「面積」類方法</h3>
+<p>口掃模型的頂點不是均勻的：牙尖、邊緣頂點密，牙齦平坦處頂點稀。直接從頂點取點（隨機或 FPS）會繼承這個疏密。面積類方法先在三角形<b>表面</b>上依面積均勻取點，再縮減，所以不受頂點密度影響。</p>
+<p>表面上取出的點沒有自己的 label，一律取<b>所在三角形 3 個頂點中重心座標最大者</b>的 label，不做空間最近鄰：兩顆牙靠得很近但網格不相連時，不會被判成對方的牙。</p>
+<h3>參數</h3>
+<ul>
+<li><b>點數</b>：目標點數。</li>
+<li><b>seed</b>：亂數種子，同 seed 結果相同；做多次比較時換 seed。</li>
+<li><b>過採樣</b>（面積+FPS / 面積+Yuksel）：先在表面取「點數 × 過採樣」個候選點。5–10 通常夠；越大越均勻但越慢（Yuksel 約與過採樣² 成正比）。</li>
+<li><b>法向角</b>（FPS 類 / Yuksel）：兩點法向量夾角 ≥ 此角度時互不排擠。牙縫兩側、上下咬合面靠很近但面對面，不開的話會互相擠掉點；建議 90，0 = 不使用。</li>
+</ul>
+<h3>怎麼看結果</h3>
+<p>結果顯示「最近鄰距」的平均與變異數（CSV 的 <code>nn_mean</code>、<code>nn_var</code>）。比較均勻度時看變異係數 CV = √變異數 ÷ 平均，越小越均勻。參考實測（18 萬頂點下顎、1 萬點）：</p>
+<table>
+<tr><th>方法</th><th>CV</th><th>耗時</th></tr>
+<tr><td>隨機頂點</td><td>0.60</td><td>極快</td></tr>
+<tr><td>面積+隨機</td><td>0.52</td><td>極快</td></tr>
+<tr><td>頂點 FPS</td><td>0.10</td><td>約 160 ms</td></tr>
+<tr><td>面積+FPS ×10</td><td>0.11</td><td>約 90 ms</td></tr>
+<tr><td>面積+Yuksel ×10</td><td>0.11</td><td>約 170 ms</td></tr>
+</table>
+<p>注意：開啟法向角後，牙縫兩側的點在 3D 上會靠很近，CV 會變大（約 0.17–0.21），這是預期的，不要拿來跟沒開的直接比。</p>
+<p>選了方法後，「方法」右邊的 <b>?</b> 有該演算法的來源論文與細節。</p>
+`,dsAlgoTip:`這個演算法的來源與用法`,dsAlgo:{"random-vertex":{title:`隨機頂點（random vertex subsampling）`,body:`
+<h3>原理</h3>
+<p>從原始頂點中不重複地隨機抽出 N 個。沒有特定的出處，是最基本的做法。</p>
+<h3>在文獻中</h3>
+<p>許多牙齒分割網路的前處理會先把 mesh 簡化，再從頂點或三角形（cell）中隨機抽固定數量當輸入，例如 MeshSegNet（Lian et al., IEEE TMI 2020）在訓練時從簡化後的 mesh 隨機抽取 cells。</p>
+<h3>什麼時候用</h3>
+<ul>
+<li>當作<b>對照組</b>，量出「不做均勻化」的基準。</li>
+<li>每個 epoch 重新抽一次當資料增強（需要的是隨機性，而不是均勻）。</li>
+</ul>
+<h3>缺點</h3>
+<ul>
+<li>完全繼承頂點密度：牙尖點多、牙齦平坦處點少。</li>
+<li>隨機抽樣會局部成團、局部留洞（實測 CV 約 0.6，最高）。</li>
+</ul>
+<h3>怎麼用</h3>
+<p>只需要「點數」與 seed。點就是原始頂點，label 與顏色直接沿用。</p>
+`},"area-random":{title:`面積+隨機（area-weighted random surface sampling）`,body:`
+<h3>來源與年代</h3>
+<ul>
+<li>依面積在三角形 mesh 上取隨機點的做法在 1990 年代已普遍使用（例如 Turk, <i>Re-Tiling Polygonal Surfaces</i>, SIGGRAPH 1992）。</li>
+<li>三角形內均勻取點的公式常引用 Osada, Funkhouser, Chazelle, Dobkin, <i>Shape Distributions</i>, ACM TOG 2002：<code>p = (1-√r1)A + √r1(1-r2)B + √r1·r2·C</code>。</li>
+<li>PointNet（Qi et al., CVPR 2017）的 ModelNet40 點雲就是「依面積在 mesh 表面均勻取點」產生的，之後的 point cloud 論文大多沿用。</li>
+</ul>
+<h3>原理</h3>
+<ol>
+<li>依三角形面積比例抽出 N 個三角形（大三角形較常被抽中，可重複）。</li>
+<li>在每個三角形內用上面的公式均勻取一點。</li>
+<li>label：所在三角形 3 個頂點中重心座標最大者。</li>
+</ol>
+<h3>什麼時候用</h3>
+<ul>
+<li>想要「期望上」均勻、不受頂點疏密影響，但不在意局部成團。</li>
+<li>訓練時每個 epoch 重抽當資料增強（很快）。</li>
+<li>它也是面積+FPS、面積+Yuksel 的第一步。</li>
+</ul>
+<h3>缺點</h3>
+<p>整體密度均勻，但純隨機仍會成團與留洞（實測 CV 約 0.52）。</p>
+`},fps:{title:`頂點 FPS（farthest point sampling）`,body:`
+<h3>來源與年代</h3>
+<ul>
+<li>貪婪的「每次取離已選點最遠的點」源自 k-center 問題的 2-近似演算法（Gonzalez, 1985）。</li>
+<li>在取樣領域的命名與推廣：Eldar, Lindenbaum, Porat, Zeevi, <i>The Farthest Point Strategy for Progressive Image Sampling</i>, IEEE TIP 1997。</li>
+<li>PointNet++（Qi et al., NeurIPS 2017）把 FPS 用在 set abstraction 層，之後成為點雲深度學習的標準降採樣，許多牙齒分割網路（如 TSegNet, 2021）也用 FPS。</li>
+</ul>
+<h3>原理</h3>
+<p>由 seed 選起點，之後每一步都選「到已選點集合最近距離最大」的頂點，直到 N 個。本實作用格子加速，結果與樸素 O(n·N) 版本完全相同。</p>
+<h3>什麼時候用</h3>
+<ul>
+<li>要跟 PointNet++ 類論文的前處理一致。</li>
+<li>頂點遠比目標點數密時效果很好（實測 CV 約 0.10）。</li>
+</ul>
+<h3>缺點</h3>
+<ul>
+<li>只能從頂點中選：目標點距接近頂點間距時（例如牙齦平坦區頂點稀），那裡的點會偏少，分布跟著頂點密度走。</li>
+<li>容易選到邊界、尖角等「最遠」的離群點。</li>
+</ul>
+<h3>怎麼用</h3>
+<p>點數、seed（決定起點），法向角建議 90（使用頂點法向量，避免牙縫兩側互相排擠）。</p>
+`},"area-fps":{title:`面積+FPS（area oversampling + FPS）`,body:`
+<h3>來源</h3>
+<p>兩階段組合，不是單一篇論文：先用「面積+隨機」（Osada 2002 / PointNet 的做法）在表面取大量候選點，再用 FPS（Eldar 1997 / PointNet++ 2017）縮減。PyTorch3D 的 <code>sample_points_from_meshes</code> 接 FPS 就是這種常見流程。</p>
+<h3>原理</h3>
+<ol>
+<li>在三角形表面依面積均勻取「點數 × 過採樣」個候選點（各自帶著所在三角形與 label）。</li>
+<li>在候選點上做 FPS 選出 N 個。</li>
+</ol>
+<p>候選點的密度已經均勻，所以 FPS「受頂點密度影響」的缺點不再存在。</p>
+<h3>什麼時候用</h3>
+<ul>
+<li><b>一般推薦的預設</b>：均勻（實測 CV 約 0.11）、點數精確、速度快（1 萬點約 90 ms）。</li>
+<li>掃描模型頂點疏密差很多（牙尖密、牙齦稀）時。</li>
+</ul>
+<h3>怎麼用</h3>
+<ul>
+<li>過採樣：5–10 通常夠；越大越接近「在連續表面上做 FPS」，但越慢。</li>
+<li>法向角：建議 90（用所在三角形的法向量）。</li>
+</ul>
+<h3>缺點</h3>
+<p>FPS 的點排列較規則，邊界上的點略多；需要真正 blue-noise 分布時用面積+Yuksel。</p>
+`},"area-yuksel":{title:`面積+Yuksel（weighted sample elimination）`,body:`
+<h3>來源與年代</h3>
+<ul>
+<li>Cem Yuksel, <i>Sample Elimination for Generating Poisson Disk Sample Sets</i>, Computer Graphics Forum（Eurographics）2015。</li>
+<li>背景：Poisson-disk / blue-noise 取樣（任兩點不小於某距離、又不呈規則格狀）可追溯到 Cook, <i>Stochastic Sampling in Computer Graphics</i>, ACM TOG 1986；在 mesh 上的版本如 Corsini, Cignoni, Scopigno, TVCG 2012（MeshLab 的 Poisson-disk sampling）。</li>
+<li>Open3D 的 <code>sample_points_poisson_disk</code> 就是用 Yuksel 的方法（預設過採樣 5 倍）。</li>
+</ul>
+<h3>原理</h3>
+<ol>
+<li>在表面依面積取「點數 × 過採樣」個候選點。</li>
+<li>每個點依「半徑 r_max 內鄰居有多近」計算權重（越擠權重越大）。</li>
+<li>反覆刪掉權重最大的點並更新鄰居權重，直到剩下 N 個。</li>
+</ol>
+<p>不必猜 Poisson-disk 的半徑，點數精確；本實作用 r_max = √(A / (2√3·N))（A = 總面積）、權重 (1 − d / 2r_max)⁸，並使用論文中的 weight limiting。</p>
+<h3>什麼時候用</h3>
+<ul>
+<li>要最好的 blue-noise 分布：點距一致又沒有規則排列，邊界也不會特別多點。</li>
+<li>需要精確點數的 Poisson-disk 取樣。</li>
+</ul>
+<h3>怎麼用</h3>
+<ul>
+<li>過採樣：5–10 即可；成本約與過採樣² 成正比（×20 會明顯變慢）。</li>
+<li>法向角：建議 90（面對面的兩點權重為 0，不互相淘汰）。</li>
+</ul>
+<h3>缺點</h3>
+<p>比面積+FPS 慢約 2 倍（1 萬點 ×10 約 170 ms）；均勻度數值（CV）與面積+FPS 相近。</p>
+`}},labelKinds:e=>`${e} 種label`,cardJawTip:`這個檔案是上顎或下顎；「預設」= 依左側 regex 判定`,jawDefault:`預設`,jawUpper:`upper（上）`,jawLower:`lower（下）`,customColor:`自訂`,customColorTip:`開啟色彩對話框自選顏色`,hideTip:`hide：隱藏此物件`,soloTip:`solo：只強調此物件；有任何 solo 勾選時，其他物件的 alpha 若高於 0.5 就以 0.5 顯示`,wireTip:`顯示 mesh 的邊線（黑線）`,normalTip:`顯示每個頂點的法向量（藍線）`,curvTip:`以曲率上色（Normal Variation，沿邊計算），會取代 color`,curvSigned:`凸凹`,curvSignedTip:`相鄰邊法曲率的平均（帶正負號）：紅 = 凸（牙尖、牙脊），藍 = 凹（窩溝、牙齦線）`,curvMaxTip:`相鄰邊 |κ| 的最大值：邊緣、稜線最亮`,curvMinTip:`相鄰邊 |κ| 的最小值：各方向都彎的地方（如牙尖頂）才亮`,clip:`截斷`,clipTipSigned:e=>`色階範圍 = ±|κ| 的第 ${e} 百分位；越小對比越強（細微凹凸也上色），越大越不受雜訊極值影響`,clipTipSeq:(e,t)=>`色階範圍 = 第 ${e}–${t} 百分位；99.5 即 Python clip_percentile 的設定`,smooth:`平滑`,smoothTip:`算曲率前先把法向量與相鄰頂點平均幾次（頂點位置不動），壓掉掃描雜訊、保留較大尺度的凹凸；只影響曲率顏色。0 = 不平滑`,smoothOff:`關`,mix:`疊加`,origShort:`原`,origTip:`原色（不設定）`,legendPending:`載入後計算…`,concave:`凹`,convex:`凸`,legendTipSigned:(e,t,n)=>`κ 單位 1/mm；±${e} ≈ 曲率半徑 ${t} mm（|κ| ${n} 百分位截斷）`,legendTipSeq:(e,t)=>`κ 單位 1/mm；${e}%–${t}% 百分位截斷後上色`,lobj2JawBoth:`
 jaw：上下顎的牙都有（異常）`,lobj2JawLabel:e=>`\njaw：${e}（依牙位 label）`,lobj2JawRegex:e=>`\njaw：${e}（label 沒有牙，依檔名 regex）`,loadFailed:e=>`載入失敗：${e}`,loading:`載入中…`,busyMore:e=>`等 ${e} 項`,busyText:(e,t)=>`處理中… ${e}（${t} 秒）`,busyTip:e=>`${e}\n第一次進入 .zip 需要解壓縮；按取消就不會進去（原 zip 不會被改動）`,emptyDir:`--dir 資料夾內沒有 .lobj / .lobj2 / .stl / .obj / .ply`,browseCanceled:`已取消（停留在原資料夾）`,cannotOpenPath:e=>`無法開啟路徑：${e}`,serverPrefix:`伺服器：`,people:(e,t)=>`${e} 人 / ${t} 分頁`,peopleTip:`人＝不同的來源 IP；經 ssh -L 轉發的連線都來自 127.0.0.1，只算一人`,cpuTip:(e,t)=>`伺服器 ${e} 邏輯核心的整體使用率；lobj-view 本身約 ${t}%`,mem:(e,t)=>`記憶體 ${e}/${t} GB`,memTip:e=>`伺服器整體；lobj-view 本身 ${e} MB`,gpuTip:(e,t,n)=>`${e}；顯存 ${t}/${n} MB。這是伺服器的 GPU，3D 繪圖用的是開瀏覽器那台電腦的 GPU`,sampling:`資源取樣中…`,versionsErr:e=>`無法取得版本紀錄：${e}`,hasUpdate:e=>`⬆ 有新版 v${e}`,updCurrent:(e,t)=>`目前版本 v${e}，GitHub 最新版 v${t}`,updViewOnGithub:`在 GitHub 查看這個版本`,updLatest:`已是最新版。`,updCannot:`目前無法線上更新`,updApply:e=>`更新到 v${e} 並重新啟動`,updApplyHint:`會下載新版取代目前的執行檔，伺服器重新啟動後此頁自動重新整理（已開的模型需重新載入）。`,updDownloading:e=>`下載 v${e} 中…（依網路速度約數秒到一分鐘）`,updFailed:e=>`更新失敗：${e}`,updRestarting:e=>`已更新到 v${e}，重新啟動中…`,updTimeout:`等候伺服器重新啟動逾時，請手動重新整理此頁（或重新執行 lobj-view）。`,updChecking:`檢查中…`,updCheckErr:e=>`無法檢查更新：${e}`,assocDefault:`✓ 預設`,assocRegisteredCur:e=>`已註冊（目前預設：${e}）`,assocRegistered:`已註冊`,assocUnregCur:e=>`未註冊（目前預設：${e}）`,assocUnreg:`未註冊`,assocRestore:e=>`　↩ 還原為：${e??`無預設`}`,assocUnsupported:`目前只支援 Windows 的副檔名關聯（Linux / macOS 尚未支援）。`,assocRegister:`註冊所選`,assocUnregister:`取消註冊並還原所選`,assocSysSettings:`開啟 Windows 預設應用程式設定`,assocHint:`註冊後，lobj-view 會出現在檔案右鍵「開啟檔案」的清單裡；雙擊檔案會交給執行中的 lobj-view（沒有就啟動並開瀏覽器）。.lobj / .lobj2 沒有其他程式佔用時會直接成為預設；.stl / .ply / .obj 通常已有預設程式，Windows 不允許程式自行覆蓋，註冊後請按右邊按鈕，到系統設定自己指定。`,assocExe:e=>`執行檔：${e}`,assocErr:e=>`無法取得關聯狀態：${e}`,assocNeedOne:`請至少勾選一個副檔名`,assocDoneReg:`已註冊`,assocDoneUnreg:`已取消註冊並還原`,l2Title:`批次轉 .lobj2`,l2Hint:`把資料夾裡的 .lobj 轉成同名 .lobj2。上 / 下顎由檔名（upper / lower）判斷，判斷不出來的請在該列手動指定。只在伺服器監聽本機位址時可用。`,l2Back:`回檢視器`,navView:`檢視`,navOrganize:`整理`,navToLobj2:`轉 lobj2`,navStat:`統計`,navTip:`切換頁面`,orgTitle:`整理資料夾`,orgHint:`壓縮、解壓縮、同步、刪除 zip，以及資料夾的重新命名、拿掉這層、遮蔽名稱。單擊資料夾 / zip 選取，雙擊進入。只在伺服器監聽本機位址時可用。`,dirOps:`資料夾操作：`,zipOps:`zip 操作：`,selDel:`刪除`,selDelTip:`刪除所選項目（Delete 鍵）；空資料夾直接刪，不是空的會先問`,selCount:e=>`已選 ${e} 項`,delNotEmpty:e=>`有 ${e} 個資料夾不是空的，要連同裡面的內容全部刪除嗎？（無法復原）`,delDone:e=>`已刪除 ${e} 項`,clipCut:e=>`已剪下 ${e} 項，到目的資料夾按 Ctrl+V 貼上`,clipCopied:e=>`已複製 ${e} 項，到目的資料夾按 Ctrl+V 貼上`,clipMoved:e=>`已移動 ${e} 項到這裡`,clipPasted:e=>`已貼上 ${e} 項`,orgEmpty:`這個資料夾裡沒有子資料夾或 zip`,sortTip:`排序方式`,sortName:`名稱`,sortMtime:`修改日期`,sortAscTip:`漸增（點一下改漸減）`,sortDescTip:`漸減（點一下改漸增）`,orgNoSel:`先單擊一個資料夾或 zip 來選取`,maskFiles:`檔名處理`,fileRule:`處理檔名`,fileRuleTip:`只處理所選資料夾底下的檔名（regex 取代或保留，可儲存規則；不改資料夾名稱，不需要密碼）`,fileRuleTitle:e=>`處理「${e}」底下的檔名`,fileRuleDepthTip:`處理對象：有選資料夾就是它，否則是目前正在看的資料夾。1＝直接在裡面的檔案（看著清單寫規則）；2＝再往下一層的資料夾裡（往上一層後沿用同規則）；0＝底下所有檔案`,fileRuleDone:e=>`已完成：${e} 個檔案改名`,fileRuleRun:`執行`,folderRule:`處理資料夾名`,folderRuleTip:`用同一套規則處理子資料夾的名稱（整個名稱都算主檔名；層 1＝直接的子資料夾，0＝底下所有資料夾）。不需要密碼`,folderRuleTitle:e=>`處理「${e}」底下的資料夾名稱`,folderRuleDone:e=>`已完成：${e} 個資料夾改名`,folderRulePreviewSummary:(e,t)=>`${e} 個資料夾會改名；規則沒符合 ${t} 個`,maskFilesNone:`不動`,maskFilesEncode:`檔名內的資料夾名稱一併編碼`,maskFilesRule:`用規則（不可還原）`,maskKindReplace:`取代`,maskKindKeep:`保留`,maskPattern:`regex（Rust 語法、不分大小寫；作用於主檔名，不含副檔名）`,maskReplacement:`取代成（空白＝刪除）`,maskRuleSaved:`已儲存的規則`,maskRuleNew:`（新規則）`,maskRuleName:`規則名稱`,maskRuleSave:`儲存`,maskRuleDel:`刪除規則`,maskPreview:`預覽`,maskPreviewSummary:(e,t,n,r)=>`${e} 個資料夾、${t} 個檔案會改名；規則沒符合 ${n} 個；仍含原資料夾名稱 ${r} 個`,maskPreviewConflict:e=>`衝突：${e}，無法執行`,maskPreviewMore:`…（只列前 300 筆）`,maskRuleHint:`取代：符合的部分換成指定文字；保留：只留第一個符合的部分。副檔名一律保留。被刪掉的檔名無法還原，請先預覽。`,orgAllFiles:`所有檔案`,orgAllFilesTip:`預設只列出支援的類別（.lobj / .lobj2 / .stl / .obj / .ply）；勾選後列出全部檔案`,l2Up:`↑ 上一層`,l2Go:`前往`,l2PathPh:`資料夾路徑（相對 --dir 或完整路徑），Enter 前往`,l2ColName:`檔名`,l2ColJaw:`上 / 下顎`,l2ColSize:`大小`,l2ColState:`狀態`,l2Upper:`上顎`,l2Lower:`下顎`,l2Exists:`.lobj2 已存在`,l2NeedJaw:`需指定上 / 下顎`,l2Pending:`待轉換`,l2Converting:`轉換中…`,l2Converted:e=>e?`✓ 已轉換（已刪原檔）`:`✓ 已轉換`,l2Failed:e=>`失敗：${e}`,l2Empty:`這個資料夾沒有 .lobj 檔`,l2Delete:`轉換成功後刪除原本的 .lobj`,l2Run:`轉換勾選的檔案`,l2Count:(e,t)=>`勾選 ${e} / ${t} 個`,l2ConfirmDel:e=>`轉換成功後會刪除 ${e} 個原本的 .lobj，確定？`,l2Summary:(e,t)=>`完成：成功 ${e} 個，失敗 ${t} 個`,l2DelOld:`刪除已有 .lobj2 的 .lobj`,l2DelOldTip:`刪除這個資料夾中「同名 .lobj2 已存在」的 .lobj（刪前會讀回比對頂點 / 三角形數）`,l2DelOldConfirm:e=>`刪除 ${e} 個已有同名 .lobj2 的 .lobj？`,l2Deleted:`✓ 已刪除 .lobj`,l2DelSummary:(e,t)=>`刪除完成：成功 ${e} 個，失敗 ${t} 個`,l2Recursive:`包含次目錄`,l2RecursiveTip:`連子資料夾一起列出所有 .lobj（不進入 .zip）`,l2Scanning:e=>`掃描中…已找到 ${e} 個 .lobj`,stTitle:`資料集統計`,stHint:`以子資料夾為一個病例，統計有無上 / 下顎、檔案數與出現過哪些 FDI；統計完自動輸出 stat.csv 到這個資料夾。輸出只在伺服器監聽本機位址時可用。`,stHelpTip:`這一頁怎麼用？`,stHelpTitle:`統計頁說明`,stHelpBody:`
 <h3>這是什麼</h3>
 <p>資料集統計：把一個資料集資料夾裡的每個子資料夾視為一個病例，讀取其中的 <code>.lobj2</code>，統計各項目的病例數與百分比。</p>
@@ -94,7 +234,147 @@ jaw：上下顎的牙都有（異常）`,lobj2JawLabel:e=>`\njaw：${e}（依牙
 <p>Notes: write <code>\${1}</code> when a letter or digit follows the group; write <code>$$</code> for a literal $; lookaround is not supported.</p>
 <h3>More</h3>
 <p>Mask / unmask names encodes folder names with a password (compatible with no_user_info.py). Flatten moves a folder's contents up one level and removes the empty folder. These operations are only available when the server listens on a local address (or with --admin).</p>`,dirRename:`Rename`,dirRenameTip:`Rename the selected folder`,dirRenamePrompt:e=>`New name for "${e}":`,dirLevel:`Level`,dirLevelTip:`0 = the selected folder itself; N = every folder N levels below it (e.g. 2 under R removes R/aa1/lobj and R/aa2/lobj)`,dirFlattenLevelConfirm:(e,t)=>`Move the contents of every folder ${t} level(s) below "${e}" up one level and delete those folders?`,dirFlattenDoneN:(e,t)=>`Processed ${t} folders, moved ${e} items up`,flatTitle:(e,t)=>t===0?`Remove the level "${e}"`:`Remove level ${t} under "${e}"`,flatSummary:(e,t)=>`Will process ${e} folders: move ${t} items up one level, then delete those folders:`,flatItems:e=>`${e} items`,flatClashHead:e=>`${e} items do not fit (the parent already has the same name). Resolve them first; nothing will be changed:`,flatMore:`(first 300 shown)`,dirMask:`Mask names`,dirMaskTip:`Mask the names of the first-level subfolders (a-z2-7, restorable with the password; for patient names)`,dirUnmask:`Restore names`,dirUnmaskTip:`Restore masked subfolder names with the password`,maskPass:`Password`,maskMaskTitle:e=>`Mask subfolder names under "${e}"`,maskUnmaskTitle:e=>`Restore subfolder names under "${e}"`,maskHint:`Only first-level subfolders change. The password is not stored; remember it (it cannot be recovered). This is obfuscation, not strong encryption.`,maskDone:e=>`Done: ${e} folders`,dirFlatten:`Remove this level`,dirFlattenTip:`Move everything in the selected folder up one level, then delete the emptied folder`,dirTimes:`Fix dates`,dirTimesTip:`Set the modified date of the selected folder and every subfolder to the latest (or earliest) modified date of its contents, starting from the innermost`,timeLatest:`Latest date`,timeEarliest:`Earliest date`,dirTimesConfirm:(e,t)=>`Set the modified date of ${e} and all its subfolders to the ${t} date of their contents?`,timeLatestWord:`latest`,timeEarliestWord:`earliest`,dirTimesDone:e=>`Updated ${e} folders`,dirFlattenConfirm:e=>`Move the contents of "${e}" up one level and delete "${e}"?`,dirFlattenDone:e=>`Moved ${e} items up`,zipExtract:`Unzip`,zipExtractTip:`Extract the selected zip next to it (a single top-level folder is expanded as is; otherwise into a folder named after the zip)`,unzipping:`Unzipping…`,unzipDone:(e,t,n)=>`Extracted ${n} files (${(t/1048576).toFixed(1)} MB): ${e}`,zipDel:`Delete`,zipDelTip:`Delete the selected zip file (cannot be undone)`,zipDelConfirm:e=>`Delete ${e}? This cannot be undone.`,syncTitle:`Sync to another computer`,syncConnect:`Connect`,syncDirPh:`Remote folder (empty = home), Enter to list`,syncGo:`Sync into this folder`,syncPassPh:`Password (key passphrase or ssh login password; leave empty with ssh-agent / passwordless key)`,syncPassHint:`Enter your key passphrase (if the key has one) or ssh login password in the password field above (used only for this connection, never stored). If you already did, it may be mistyped or the host does not accept your key.`,syncReadOnly:`You cannot write to this folder. Pick another one (e.g. under your home directory).`,syncBg:`Run in background (tmux)`,syncBgTip:`Runs inside tmux on this machine: closing ssh or the page will not interrupt it`,syncBgNoTmux:`tmux not found (or unsupported here); foreground transfer only`,syncBgStarted:e=>`Started in the background (tmux: ${e}). You can close this window, or run: tmux attach -t ${e}`,syncJobs:`Background jobs`,jobDone:`done`,jobFailed:`failed`,jobStopped:`stopped`,jobClear:`Remove this entry`,jobClearAll:`Clear finished`,jobClearAllTip:`Remove all finished (done / failed / stopped) entries; running jobs are kept`,jobStop:`Stop`,syncListing:`Connecting…`,syncRunning:`Transferring… (close this window to cancel)`,syncDone:e=>`Done: ${e}`,zipDone:(e,t,n)=>`Zipped ${n} files (${(t/1048576).toFixed(1)} MB): ${e}`,pickerTitle:`Choose folder and files`,pickerPlaces:`Places`,pickerAlphaTip:`Background opacity (drag left for more transparency so you can see the main view change)`,pickerPinned:`Pinned`,pickerRecent:`Recent`,place_root:`--dir (root folder)`,place_home:`Home`,place_desktop:`Desktop`,place_documents:`Documents`,place_downloads:`Downloads`,pickerPin:`Pin`,pickerUnpin:`Unpin`,pickerRemove:`Remove from recent`,pickerLoading:`Loading…`,pickerOpen:`Open`,pickerOpenTip:`Switch the main list to this folder`,pickerHint:`Click to add, Ctrl/⌘-click to add more, Shift-click for a range, double-click to open only that one; "Open" switches the main list to this folder`,details:`Details`,assocTitle:`Default app`,updateTitle:`Update lobj-view`,notSecure:` — not a secure context; use localhost / ssh -L`,jawSrcManual:`set per file`,jawSrcRegex:`by regex`,jawSrcLabel:`by tooth labels`,jawSrcNoTooth:`no teeth in labels, by filename regex`,jawWhyConflict:`; problem: filename contradicts the verdict`,jawWhyBoth:`; problem: labels contain both upper and lower teeth`,jawBadgeTip:(e,t,n)=>`${e} (${t})${n}`,jawReBad:e=>`Invalid regex skipped: ${e.join(`, `)}\n`,jawReTip:`Upper / lower jaw for legacy .lobj (temporary): a filename matching any regex is upper, otherwise lower.
-Separated by ;, case-insensitive. Each file can be overridden on its object card on the right.`,convTitle:e=>`Convert to .lobj2: ${e}`,convDescLobj:e=>`Convert labels to FDI as ${e} and save as a .lobj2 with the same name in the same folder; the new file keeps the old file's created / modified / accessed times.`,convDescOther:`Save as a .lobj2 with the same name in the same folder, changing only the extension (no labels; all labels are -1); the new file keeps the old file's created / modified / accessed times.`,convDelete:`Delete the old file afterwards (default)`,convKeep:`Keep the old file`,convOk:`Convert`,converting:`Converting…`,convDone:(e,t)=>`Converted to ${e}${t?`; old file deleted`:``}`,failed:e=>`Failed: ${e}`,convBtn:`to lobj2`,convBtnTip:(e,t)=>`Save this file as .lobj2 as ${e}${t?` (labels converted to FDI)`:` (no labels, extension only)`}; the new file keeps the old dates`,objects:e=>`Objects (${e})`,noSelection:`No file selected`,meshInfo:(e,t)=>`${e} vertices, ${t} triangles`,pointInfo:e=>`point cloud, ${e} points`,dsTip:`Sampling trial: the backend picks points from this model and creates a new point-cloud object; results are appended to downsamples.csv one level above the case folder`,dsMethod:`method`,dsRandomVertex:`random vertices`,dsAreaRandom:`area + random`,dsMethodTip:`Random vertices: pick original vertices (biased by vertex density). Area + random: pick triangles in proportion to area and a uniform point inside; the label comes from the triangle vertex with the largest barycentric weight`,dsCount:`points`,dsCountTip:e=>`Target point count (this model has ${e} vertices; all are taken if exceeded)`,dsSeedTip:`Random seed: same seed gives the same result`,dsRun:`Sample`,dsRunning:`Sampling…`,dsDone:(e,t,n,r)=>`${e} points, ${t} ms, NN distance mean ${n}, variance ${r}`,dsFail:e=>`Sampling failed: ${e}`,labelKinds:e=>`${e} ${e===1?`label`:`labels`}`,cardJawTip:`Is this file the upper or lower jaw? "Default" = by the regex on the left`,jawDefault:`Default`,jawUpper:`upper`,jawLower:`lower`,customColor:`Custom`,customColorTip:`Pick any color from the color dialog`,hideTip:`hide: hide this object`,soloTip:`solo: emphasize this object; while any solo is checked, other objects with alpha above 0.5 are shown at 0.5`,wireTip:`Show mesh edges (black lines)`,normalTip:`Show the normal of every vertex (blue lines)`,curvTip:`Color by curvature (normal variation along edges); replaces color`,curvSigned:`convex/concave`,curvSignedTip:`Mean signed normal curvature of adjacent edges: red = convex (cusps, ridges), blue = concave (fissures, gum line)`,curvMaxTip:`Max |κ| of adjacent edges: edges and ridges are brightest`,curvMinTip:`Min |κ| of adjacent edges: bright only where it curves in every direction (e.g. cusp tips)`,clip:`clip`,clipTipSigned:e=>`Color range = ${e}th percentile of ±|κ|; smaller = more contrast (subtle bumps colored), larger = less affected by noisy extremes`,clipTipSeq:(e,t)=>`Color range = ${e}–${t}th percentile; 99.5 matches Python clip_percentile`,smooth:`smooth`,smoothTip:`Average normals with neighbouring vertices this many times before computing curvature (vertices do not move); removes scan noise and keeps larger features. Affects curvature colors only. 0 = off`,smoothOff:`off`,mix:`mix`,origShort:`∅`,origTip:`Original color (unset)`,legendPending:`computed after loading…`,concave:`concave`,convex:`convex`,legendTipSigned:(e,t,n)=>`κ in 1/mm; ±${e} ≈ radius of curvature ${t} mm (clipped at the ${n}th percentile of |κ|)`,legendTipSeq:(e,t)=>`κ in 1/mm; colored after clipping to the ${e}%–${t}% percentiles`,lobj2JawBoth:`
+Separated by ;, case-insensitive. Each file can be overridden on its object card on the right.`,convTitle:e=>`Convert to .lobj2: ${e}`,convDescLobj:e=>`Convert labels to FDI as ${e} and save as a .lobj2 with the same name in the same folder; the new file keeps the old file's created / modified / accessed times.`,convDescOther:`Save as a .lobj2 with the same name in the same folder, changing only the extension (no labels; all labels are -1); the new file keeps the old file's created / modified / accessed times.`,convDelete:`Delete the old file afterwards (default)`,convKeep:`Keep the old file`,convOk:`Convert`,converting:`Converting…`,convDone:(e,t)=>`Converted to ${e}${t?`; old file deleted`:``}`,failed:e=>`Failed: ${e}`,convBtn:`to lobj2`,convBtnTip:(e,t)=>`Save this file as .lobj2 as ${e}${t?` (labels converted to FDI)`:` (no labels, extension only)`}; the new file keeps the old dates`,objects:e=>`Objects (${e})`,noSelection:`No file selected`,meshInfo:(e,t)=>`${e} vertices, ${t} triangles`,pointInfo:e=>`point cloud, ${e} points`,dsTip:`Sampling trial: the backend picks points from this model and creates a new point-cloud object; results are appended to downsamples.csv one level above the case folder`,dsMethod:`method`,dsRandomVertex:`random vertices`,dsAreaRandom:`area + random`,dsMethodTip:`Random vertices: pick original vertices (biased by vertex density). Area + random: pick triangles in proportion to area and a uniform point inside; the label comes from the triangle vertex with the largest barycentric weight. Vertex FPS: farthest point sampling on the original vertices (sparse where vertices are sparse). Area + FPS: area-weighted oversampling, then farthest point sampling; labels as in area + random. Area + Yuksel: area-weighted oversampling, then Yuksel 2015 weighted sample elimination (Poisson disk / blue noise) with an exact point count`,dsFps:`vertex FPS`,dsAreaFps:`area + FPS`,dsAreaYuksel:`area + Yuksel`,dsNormal:`normal°`,dsNormalTip:`Normal condition (degrees): two points whose normals differ by at least this angle do not suppress each other, so close but facing surfaces (both sides of an interdental gap, occlusal contacts) keep their samples. 0 = off; default 90. Vertex FPS uses vertex normals, the others use the normal of the triangle the point lies on`,dsOversample:`oversample`,dsOversampleTip:`Area + FPS / area + Yuksel: first sample “points × oversample” points on the triangles, then reduce to the target count with FPS or sample elimination (1–100; larger is more uniform but slower)`,dsCount:`points`,dsCountTip:e=>`Target point count (this model has ${e} vertices; all are taken if exceeded)`,dsSeedTip:`Random seed: same seed gives the same result`,dsRun:`Sample`,dsRunning:`Sampling…`,dsDone:(e,t,n,r)=>`${e} points, ${t} ms, NN distance mean ${n}, variance ${r}`,dsFail:e=>`Sampling failed: ${e}`,dsCsvDl:`Download CSV`,dsCsvDlTip:`Download downsamples.csv one level above this case folder (all sampling results)`,dsCsvClear:`Clear results`,dsCsvClearTip:`Delete downsamples.csv one level above this case folder; the next sampling run recreates it`,dsCsvClearConfirm:`Clear all test results in downsamples.csv? (cannot be undone)`,dsCsvCleared:e=>`Cleared ${e}`,dsCsvNone:`No downsamples.csv yet`,dsHelpTip:`When should each sampling method be used?`,dsHelpTitle:`downsample help: choosing a method`,dsHelpBody:`
+<h3>What it is</h3>
+<p>Takes a fixed number of points from the current model (for example the 10k points used to train a point-cloud segmentation network) and measures how evenly they are spread. Each run appends a row to <code>downsamples.csv</code> one level above the case folder, so methods and parameters can be compared.</p>
+<h3>Pick by scenario</h3>
+<table>
+<tr><th>Scenario</th><th>Method</th></tr>
+<tr><td>You only want a baseline: what happens if nothing is done</td><td>random vertices</td></tr>
+<tr><td>Re-sample every training epoch as augmentation; speed matters, local clumping does not</td><td>area + random</td></tr>
+<tr><td>Match PointNet++-style preprocessing, and the mesh is much denser than the target count</td><td>vertex FPS</td></tr>
+<tr><td>General use: even spacing regardless of scan vertex density, and fast (<b>default choice</b>)</td><td>area + FPS</td></tr>
+<tr><td>Best blue-noise distribution (most consistent spacing, no regular pattern), a bit slower</td><td>area + Yuksel</td></tr>
+</table>
+<h3>Why the “area” methods</h3>
+<p>Intraoral scan vertices are not uniform: dense on cusps and edges, sparse on flat gums. Picking from vertices (random or FPS) inherits that density. Area methods first sample the triangle <b>surface</b> uniformly by area and then reduce, so vertex density does not matter.</p>
+<p>A surface point has no label of its own; it always takes the label of the <b>vertex with the largest barycentric coordinate in its own triangle</b>, never a spatial nearest neighbor, so two teeth that are close but not connected in the mesh are never confused.</p>
+<h3>Parameters</h3>
+<ul>
+<li><b>points</b>: target count.</li>
+<li><b>seed</b>: random seed; same seed, same result. Change it for repeated comparisons.</li>
+<li><b>oversample</b> (area + FPS / area + Yuksel): first take “points × oversample” candidates on the surface. 5–10 is usually enough; larger is more even but slower (Yuksel ≈ oversample²).</li>
+<li><b>normal°</b> (FPS methods / Yuksel): two points whose normals differ by at least this angle do not suppress each other. Interdental gaps and occlusal surfaces are close but face each other; without it they push each other’s points out. 90 recommended, 0 = off.</li>
+</ul>
+<h3>Reading the result</h3>
+<p>The result shows the mean and variance of nearest-neighbor distance (CSV <code>nn_mean</code>, <code>nn_var</code>). For evenness use the coefficient of variation CV = √variance ÷ mean; smaller is more even. Measured on a 180k-vertex lower jaw, 10k points:</p>
+<table>
+<tr><th>Method</th><th>CV</th><th>Time</th></tr>
+<tr><td>random vertices</td><td>0.60</td><td>instant</td></tr>
+<tr><td>area + random</td><td>0.52</td><td>instant</td></tr>
+<tr><td>vertex FPS</td><td>0.10</td><td>~160 ms</td></tr>
+<tr><td>area + FPS ×10</td><td>0.11</td><td>~90 ms</td></tr>
+<tr><td>area + Yuksel ×10</td><td>0.11</td><td>~170 ms</td></tr>
+</table>
+<p>Note: with the normal condition on, points on both sides of a gap sit close in 3D, so CV rises (about 0.17–0.21). This is expected; do not compare it directly with runs where it is off.</p>
+<p>After choosing a method, the <b>?</b> next to “method” explains that algorithm, its source papers and details.</p>
+`,dsAlgoTip:`Source and usage of this algorithm`,dsAlgo:{"random-vertex":{title:`Random vertices (random vertex subsampling)`,body:`
+<h3>How it works</h3>
+<p>Draws N distinct vertices at random from the original mesh. No specific source; it is the most basic approach.</p>
+<h3>In the literature</h3>
+<p>Many tooth-segmentation pipelines simplify the mesh and then randomly draw a fixed number of vertices or cells as input; for example MeshSegNet (Lian et al., IEEE TMI 2020) randomly samples cells from the simplified mesh during training.</p>
+<h3>When to use</h3>
+<ul>
+<li>As a <b>baseline</b> to measure “no uniformization”.</li>
+<li>Re-drawing every epoch as augmentation (you want randomness, not evenness).</li>
+</ul>
+<h3>Drawbacks</h3>
+<ul>
+<li>Fully inherits vertex density: many points on cusps, few on flat gums.</li>
+<li>Random draws clump and leave holes (measured CV ≈ 0.6, the worst).</li>
+</ul>
+<h3>How to use</h3>
+<p>Only points and seed. Points are original vertices, so labels and colors are taken as-is.</p>
+`},"area-random":{title:`Area + random (area-weighted random surface sampling)`,body:`
+<h3>Source and era</h3>
+<ul>
+<li>Random points on a triangle mesh in proportion to area were common by the 1990s (e.g. Turk, <i>Re-Tiling Polygonal Surfaces</i>, SIGGRAPH 1992).</li>
+<li>The uniform-in-triangle formula is usually cited from Osada, Funkhouser, Chazelle, Dobkin, <i>Shape Distributions</i>, ACM TOG 2002: <code>p = (1-√r1)A + √r1(1-r2)B + √r1·r2·C</code>.</li>
+<li>PointNet (Qi et al., CVPR 2017) built its ModelNet40 point clouds by sampling the mesh surface uniformly by area; most later point-cloud papers follow it.</li>
+</ul>
+<h3>How it works</h3>
+<ol>
+<li>Draw N triangles with probability proportional to area (large triangles more often, repeats allowed).</li>
+<li>Take one uniform point inside each with the formula above.</li>
+<li>Label: the vertex of that triangle with the largest barycentric coordinate.</li>
+</ol>
+<h3>When to use</h3>
+<ul>
+<li>You want density that is even in expectation and independent of vertex density, and local clumping is acceptable.</li>
+<li>Per-epoch re-sampling as augmentation (very fast).</li>
+<li>It is also the first stage of area + FPS and area + Yuksel.</li>
+</ul>
+<h3>Drawbacks</h3>
+<p>Overall density is even, but pure randomness still clumps and leaves holes (measured CV ≈ 0.52).</p>
+`},fps:{title:`Vertex FPS (farthest point sampling)`,body:`
+<h3>Source and era</h3>
+<ul>
+<li>The greedy “always take the point farthest from those chosen” comes from the 2-approximation for the k-center problem (Gonzalez, 1985).</li>
+<li>Named and popularized for sampling by Eldar, Lindenbaum, Porat, Zeevi, <i>The Farthest Point Strategy for Progressive Image Sampling</i>, IEEE TIP 1997.</li>
+<li>PointNet++ (Qi et al., NeurIPS 2017) uses FPS in its set-abstraction layers; it became the standard downsampling for point-cloud deep learning and is used by many tooth-segmentation networks (e.g. TSegNet, 2021).</li>
+</ul>
+<h3>How it works</h3>
+<p>The seed picks the start; each step then takes the vertex whose distance to the chosen set is largest, until N. This implementation uses a grid for speed and gives exactly the same result as the naive O(n·N) version.</p>
+<h3>When to use</h3>
+<ul>
+<li>To match PointNet++-style preprocessing.</li>
+<li>Works very well when vertices are much denser than the target (measured CV ≈ 0.10).</li>
+</ul>
+<h3>Drawbacks</h3>
+<ul>
+<li>Can only pick vertices: when target spacing approaches vertex spacing (e.g. sparse flat gums) those areas get fewer points, so the result follows vertex density.</li>
+<li>Tends to pick boundary and sharp “farthest” outliers.</li>
+</ul>
+<h3>How to use</h3>
+<p>Points, seed (sets the start), normal° 90 recommended (uses vertex normals so both sides of a gap do not suppress each other).</p>
+`},"area-fps":{title:`Area + FPS (area oversampling + FPS)`,body:`
+<h3>Source</h3>
+<p>A two-stage combination rather than one paper: first “area + random” (Osada 2002 / the PointNet approach) to get many surface candidates, then FPS (Eldar 1997 / PointNet++ 2017) to reduce them. PyTorch3D’s <code>sample_points_from_meshes</code> followed by FPS is this common pipeline.</p>
+<h3>How it works</h3>
+<ol>
+<li>Sample “points × oversample” candidates uniformly by area on the surface (each carries its triangle and label).</li>
+<li>Run FPS on the candidates to choose N.</li>
+</ol>
+<p>The candidates are already evenly dense, so FPS no longer depends on vertex density.</p>
+<h3>When to use</h3>
+<ul>
+<li><b>Recommended default</b>: even (measured CV ≈ 0.11), exact count, fast (~90 ms for 10k points).</li>
+<li>Scans whose vertex density varies a lot (dense cusps, sparse gums).</li>
+</ul>
+<h3>How to use</h3>
+<ul>
+<li>oversample: 5–10 is usually enough; larger approaches FPS on the continuous surface but is slower.</li>
+<li>normal°: 90 recommended (uses each point’s triangle normal).</li>
+</ul>
+<h3>Drawbacks</h3>
+<p>FPS points are somewhat regular and slightly denser on boundaries; use area + Yuksel for a true blue-noise distribution.</p>
+`},"area-yuksel":{title:`Area + Yuksel (weighted sample elimination)`,body:`
+<h3>Source and era</h3>
+<ul>
+<li>Cem Yuksel, <i>Sample Elimination for Generating Poisson Disk Sample Sets</i>, Computer Graphics Forum (Eurographics) 2015.</li>
+<li>Background: Poisson-disk / blue-noise sampling (no two points closer than a distance, yet no regular grid) goes back to Cook, <i>Stochastic Sampling in Computer Graphics</i>, ACM TOG 1986; a mesh version is Corsini, Cignoni, Scopigno, TVCG 2012 (MeshLab’s Poisson-disk sampling).</li>
+<li>Open3D’s <code>sample_points_poisson_disk</code> uses Yuksel’s method (default oversample 5).</li>
+</ul>
+<h3>How it works</h3>
+<ol>
+<li>Sample “points × oversample” candidates on the surface by area.</li>
+<li>Give each point a weight from how close its neighbors within r_max are (more crowded = heavier).</li>
+<li>Repeatedly remove the heaviest point and update its neighbors until N remain.</li>
+</ol>
+<p>No Poisson-disk radius to guess and the count is exact. This implementation uses r_max = √(A / (2√3·N)) (A = total area), weight (1 − d / 2r_max)⁸, and the paper’s weight limiting.</p>
+<h3>When to use</h3>
+<ul>
+<li>Best blue-noise distribution: consistent spacing without a regular pattern and no extra points on boundaries.</li>
+<li>Poisson-disk sampling with an exact point count.</li>
+</ul>
+<h3>How to use</h3>
+<ul>
+<li>oversample: 5–10; cost grows about with oversample² (×20 is noticeably slower).</li>
+<li>normal°: 90 recommended (facing points get weight 0 and do not eliminate each other).</li>
+</ul>
+<h3>Drawbacks</h3>
+<p>About 2× slower than area + FPS (~170 ms for 10k points ×10); the evenness number (CV) is similar to area + FPS.</p>
+`}},labelKinds:e=>`${e} ${e===1?`label`:`labels`}`,cardJawTip:`Is this file the upper or lower jaw? "Default" = by the regex on the left`,jawDefault:`Default`,jawUpper:`upper`,jawLower:`lower`,customColor:`Custom`,customColorTip:`Pick any color from the color dialog`,hideTip:`hide: hide this object`,soloTip:`solo: emphasize this object; while any solo is checked, other objects with alpha above 0.5 are shown at 0.5`,wireTip:`Show mesh edges (black lines)`,normalTip:`Show the normal of every vertex (blue lines)`,curvTip:`Color by curvature (normal variation along edges); replaces color`,curvSigned:`convex/concave`,curvSignedTip:`Mean signed normal curvature of adjacent edges: red = convex (cusps, ridges), blue = concave (fissures, gum line)`,curvMaxTip:`Max |κ| of adjacent edges: edges and ridges are brightest`,curvMinTip:`Min |κ| of adjacent edges: bright only where it curves in every direction (e.g. cusp tips)`,clip:`clip`,clipTipSigned:e=>`Color range = ${e}th percentile of ±|κ|; smaller = more contrast (subtle bumps colored), larger = less affected by noisy extremes`,clipTipSeq:(e,t)=>`Color range = ${e}–${t}th percentile; 99.5 matches Python clip_percentile`,smooth:`smooth`,smoothTip:`Average normals with neighbouring vertices this many times before computing curvature (vertices do not move); removes scan noise and keeps larger features. Affects curvature colors only. 0 = off`,smoothOff:`off`,mix:`mix`,origShort:`∅`,origTip:`Original color (unset)`,legendPending:`computed after loading…`,concave:`concave`,convex:`convex`,legendTipSigned:(e,t,n)=>`κ in 1/mm; ±${e} ≈ radius of curvature ${t} mm (clipped at the ${n}th percentile of |κ|)`,legendTipSeq:(e,t)=>`κ in 1/mm; colored after clipping to the ${e}%–${t}% percentiles`,lobj2JawBoth:`
 jaw: both upper and lower teeth (problem)`,lobj2JawLabel:e=>`\njaw: ${e} (by tooth labels)`,lobj2JawRegex:e=>`\njaw: ${e} (no teeth in labels, by filename regex)`,loadFailed:e=>`Failed to load: ${e}`,loading:`Loading…`,busyMore:e=>`${e} items`,busyText:(e,t)=>`Working… ${e} (${t} s)`,busyTip:e=>`${e}\nThe first visit to a .zip extracts it; Cancel stays out (the zip itself is never modified)`,emptyDir:`No .lobj / .lobj2 / .stl / .obj / .ply in the --dir folder`,browseCanceled:`Canceled (stayed in the current folder)`,cannotOpenPath:e=>`Cannot open path: ${e}`,serverPrefix:`Server: `,people:(e,t)=>`${e} ${e===1?`person`:`people`} / ${t} ${t===1?`tab`:`tabs`}`,peopleTip:`People = distinct source IPs; connections forwarded by ssh -L all come from 127.0.0.1 and count as one`,cpuTip:(e,t)=>`Overall usage of the server's ${e} logical cores; lobj-view itself about ${t}%`,mem:(e,t)=>`Memory ${e}/${t} GB`,memTip:e=>`Whole server; lobj-view itself ${e} MB`,gpuTip:(e,t,n)=>`${e}; VRAM ${t}/${n} MB. This is the server's GPU; 3D rendering uses the GPU of the computer running the browser`,sampling:`Sampling resources…`,versionsErr:e=>`Cannot load version history: ${e}`,hasUpdate:e=>`⬆ New v${e}`,updCurrent:(e,t)=>`Current v${e}, latest on GitHub v${t}`,updViewOnGithub:`View this release on GitHub`,updLatest:`You are up to date.`,updCannot:`Online update is not available right now`,updApply:e=>`Update to v${e} and restart`,updApplyHint:`Downloads the new version to replace the current executable; after the server restarts this page reloads (open models need to be reloaded).`,updDownloading:e=>`Downloading v${e}… (a few seconds to a minute, depending on the network)`,updFailed:e=>`Update failed: ${e}`,updRestarting:e=>`Updated to v${e}, restarting…`,updTimeout:`Timed out waiting for the server to restart; reload this page manually (or run lobj-view again).`,updChecking:`Checking…`,updCheckErr:e=>`Cannot check for updates: ${e}`,assocDefault:`✓ default`,assocRegisteredCur:e=>`registered (current default: ${e})`,assocRegistered:`registered`,assocUnregCur:e=>`not registered (current default: ${e})`,assocUnreg:`not registered`,assocRestore:e=>`  ↩ restores to: ${e??`no default`}`,assocUnsupported:`File associations are only supported on Windows (not yet on Linux / macOS).`,assocRegister:`Register selected`,assocUnregister:`Unregister and restore selected`,assocSysSettings:`Open Windows default apps settings`,assocHint:`Once registered, lobj-view appears in the "Open with" list of the right-click menu; double-clicking a file hands it to the running lobj-view (or starts it and opens the browser). .lobj / .lobj2 become the default if no other app owns them; .stl / .ply / .obj usually already have a default app that Windows does not let programs override, so after registering use the button on the right to choose it in system settings.`,assocExe:e=>`Executable: ${e}`,assocErr:e=>`Cannot read association status: ${e}`,assocNeedOne:`Select at least one extension`,assocDoneReg:`Registered`,assocDoneUnreg:`Unregistered and restored`,l2Title:`Batch convert to .lobj2`,l2Hint:`Convert the .lobj files in a folder to .lobj2 with the same name. The jaw is taken from the file name (upper / lower); set it by hand on rows where it cannot be told. Only available when the server listens on localhost.`,l2Back:`Back to viewer`,navView:`View`,navOrganize:`Organize`,navToLobj2:`To lobj2`,navStat:`Stats`,navTip:`Switch page`,orgTitle:`Organize folders`,orgHint:`Zip, unzip, sync, delete zips; rename a folder, remove a level, mask names. Click a folder / zip to select it, double-click to enter. Only available when the server listens on localhost.`,dirOps:`Folder actions:`,zipOps:`Zip actions:`,selDel:`Delete`,selDelTip:`Delete the selected items (Delete key); empty folders go right away, non-empty ones ask first`,selCount:e=>`${e} selected`,delNotEmpty:e=>`${e} folder(s) are not empty. Delete them with all their contents? (cannot be undone)`,delDone:e=>`Deleted ${e} item(s)`,clipCut:e=>`Cut ${e} item(s). Press Ctrl+V in the target folder`,clipCopied:e=>`Copied ${e} item(s). Press Ctrl+V in the target folder`,clipMoved:e=>`Moved ${e} item(s) here`,clipPasted:e=>`Pasted ${e} item(s)`,orgEmpty:`No subfolders or zips in this folder`,sortTip:`Sort by`,sortName:`Name`,sortMtime:`Date modified`,sortAscTip:`Ascending (click for descending)`,sortDescTip:`Descending (click for ascending)`,orgNoSel:`Click a folder or zip to select it first`,maskFiles:`File names`,fileRule:`File names`,fileRuleTip:`Only process file names under the selected folder (regex replace / keep, saved rules; folder names are not changed, no password)`,fileRuleTitle:e=>`File names under "${e}"`,fileRuleDepthTip:`Target: the selected folder, otherwise the folder you are viewing. 1 = files directly inside (write the rule while looking at the list); 2 = inside the subfolders (reuse the same rule one level up); 0 = all files below`,fileRuleDone:e=>`Done: ${e} files renamed`,fileRuleRun:`Run`,folderRule:`Folder names`,folderRuleTip:`Apply the same rule to subfolder names (the whole name counts as the stem; level 1 = direct subfolders, 0 = all folders below). No password`,folderRuleTitle:e=>`Folder names under "${e}"`,folderRuleDone:e=>`Done: ${e} folders renamed`,folderRulePreviewSummary:(e,t)=>`${e} folders will be renamed; ${t} not matched by the rule`,maskFilesNone:`Leave as is`,maskFilesEncode:`Encode the folder name inside file names too`,maskFilesRule:`Use a rule (irreversible)`,maskKindReplace:`Replace`,maskKindKeep:`Keep`,maskPattern:`regex (Rust syntax, case-insensitive; applied to the stem, without the extension)`,maskReplacement:`Replace with (empty = delete)`,maskRuleSaved:`Saved rules`,maskRuleNew:`(new rule)`,maskRuleName:`Rule name`,maskRuleSave:`Save`,maskRuleDel:`Delete rule`,maskPreview:`Preview`,maskPreviewSummary:(e,t,n,r)=>`${e} folders, ${t} files will be renamed; ${n} not matched by the rule; ${r} still contain the folder name`,maskPreviewConflict:e=>`Conflict: ${e}; cannot run`,maskPreviewMore:`… (first 300 only)`,maskRuleHint:`Replace: matched text becomes the given text. Keep: only the first match is kept. The extension is always kept. Deleted names cannot be restored, so preview first.`,orgAllFiles:`All files`,orgAllFilesTip:`By default only supported types are listed (.lobj / .lobj2 / .stl / .obj / .ply); check to list every file`,l2Up:`↑ Up`,l2Go:`Go`,l2PathPh:`Folder path (relative to --dir or absolute), Enter to go`,l2ColName:`File`,l2ColJaw:`Jaw`,l2ColSize:`Size`,l2ColState:`Status`,l2Upper:`Upper`,l2Lower:`Lower`,l2Exists:`.lobj2 already exists`,l2NeedJaw:`Choose upper / lower`,l2Pending:`Pending`,l2Converting:`Converting…`,l2Converted:e=>e?`✓ Converted (original deleted)`:`✓ Converted`,l2Failed:e=>`Failed: ${e}`,l2Empty:`No .lobj files in this folder`,l2Delete:`Delete the original .lobj after a successful conversion`,l2Run:`Convert selected files`,l2Count:(e,t)=>`${e} / ${t} selected`,l2ConfirmDel:e=>`Delete ${e} original .lobj file(s) after conversion?`,l2Summary:(e,t)=>`Done: ${e} succeeded, ${t} failed`,l2DelOld:`Delete .lobj that already have a .lobj2`,l2DelOldTip:`Delete the .lobj files in this folder whose same-name .lobj2 exists (vertex / triangle counts are checked first)`,l2DelOldConfirm:e=>`Delete ${e} .lobj file(s) that already have a .lobj2?`,l2Deleted:`✓ .lobj deleted`,l2DelSummary:(e,t)=>`Deleted: ${e} succeeded, ${t} failed`,l2Recursive:`Include subfolders`,l2RecursiveTip:`List the .lobj files of all subfolders too (.zip files are not entered)`,l2Scanning:e=>`Scanning… ${e} .lobj found`,stTitle:`Dataset statistics`,stHint:`Each subfolder is one case. Jaws, file counts and the FDI teeth present are counted, and stat.csv is written into this folder automatically when done (only when the server listens on localhost).`,stHelpTip:`How does this page work?`,stHelpTitle:`Stat page help`,stHelpBody:`
 <h3>What is this</h3>
 <p>Dataset statistics: every subfolder of a dataset folder is one case; its <code>.lobj2</code> files are read and the number / percentage of cases per item is shown.</p>
@@ -156,7 +436,147 @@ jaw: both upper and lower teeth (problem)`,lobj2JawLabel:e=>`\njaw: ${e} (by too
 <p>Lưu ý: viết <code>\${1}</code> khi sau nhóm là chữ hoặc số; viết <code>$$</code> cho dấu $ thật; không hỗ trợ lookaround.</p>
 <h3>Khác</h3>
 <p>Che / khôi phục tên: mã hóa tên thư mục bằng mật khẩu (tương thích no_user_info.py). Gỡ một cấp: chuyển nội dung thư mục lên cấp trên và xóa thư mục rỗng. Các thao tác này chỉ dùng được khi máy chủ lắng nghe địa chỉ cục bộ (hoặc có --admin).</p>`,dirRename:`Đổi tên`,dirRenameTip:`Đổi tên thư mục đã chọn`,dirRenamePrompt:e=>`Tên mới cho "${e}":`,dirLevel:`Cấp`,dirLevelTip:`0 = chính thư mục đã chọn; N = mọi thư mục ở N cấp bên dưới (vd. 2 dưới R bỏ R/aa1/lobj và R/aa2/lobj)`,dirFlattenLevelConfirm:(e,t)=>`Chuyển nội dung của mọi thư mục ở ${t} cấp dưới "${e}" lên một cấp và xóa các thư mục đó?`,dirFlattenDoneN:(e,t)=>`Đã xử lý ${t} thư mục, chuyển ${e} mục lên`,flatTitle:(e,t)=>t===0?`Bỏ cấp "${e}"`:`Bỏ cấp ${t} dưới "${e}"`,flatSummary:(e,t)=>`Sẽ xử lý ${e} thư mục: chuyển ${t} mục lên một cấp rồi xóa các thư mục đó:`,flatItems:e=>`${e} mục`,flatClashHead:e=>`${e} mục không phù hợp (cấp trên đã có tên trùng). Hãy xử lý trước; sẽ không thay đổi gì:`,flatMore:`(hiển thị 300 mục đầu)`,dirMask:`Che tên`,dirMaskTip:`Che tên các thư mục con cấp một (a-z2-7, khôi phục bằng mật khẩu; dùng cho tên bệnh nhân)`,dirUnmask:`Khôi phục tên`,dirUnmaskTip:`Khôi phục tên thư mục con đã che bằng mật khẩu`,maskPass:`Mật khẩu`,maskMaskTitle:e=>`Che tên thư mục con dưới "${e}"`,maskUnmaskTitle:e=>`Khôi phục tên thư mục con dưới "${e}"`,maskHint:`Chỉ đổi thư mục con cấp một. Mật khẩu không được lưu; hãy tự nhớ (quên là không khôi phục được). Đây chỉ là che giấu, không phải mã hóa mạnh.`,maskDone:e=>`Xong: ${e} thư mục`,dirFlatten:`Bỏ cấp này`,dirFlattenTip:`Chuyển mọi thứ trong thư mục đã chọn lên một cấp, rồi xóa thư mục rỗng`,dirTimes:`Chỉnh ngày`,dirTimesTip:`Đặt ngày sửa đổi của thư mục đã chọn và mọi thư mục con thành ngày muộn nhất (hoặc sớm nhất) của nội dung, bắt đầu từ trong cùng`,timeLatest:`Ngày muộn nhất`,timeEarliest:`Ngày sớm nhất`,dirTimesConfirm:(e,t)=>`Đặt ngày sửa đổi của ${e} và mọi thư mục con theo ngày ${t} của nội dung?`,timeLatestWord:`muộn nhất`,timeEarliestWord:`sớm nhất`,dirTimesDone:e=>`Đã cập nhật ${e} thư mục`,dirFlattenConfirm:e=>`Chuyển nội dung của "${e}" lên một cấp và xóa "${e}"?`,dirFlattenDone:e=>`Đã chuyển ${e} mục lên`,zipExtract:`Giải nén`,zipExtractTip:`Giải nén tệp zip đã chọn ngay bên cạnh (một thư mục gốc duy nhất được giải nén nguyên trạng; nếu không thì vào thư mục theo tên zip)`,unzipping:`Đang giải nén…`,unzipDone:(e,t,n)=>`Đã giải nén ${n} tệp (${(t/1048576).toFixed(1)} MB): ${e}`,zipDel:`Xóa`,zipDelTip:`Xóa tệp zip đã chọn (không thể hoàn tác)`,zipDelConfirm:e=>`Xóa ${e}? Không thể hoàn tác.`,syncTitle:`Đồng bộ sang máy khác`,syncConnect:`Kết nối`,syncDirPh:`Thư mục từ xa (trống = thư mục home), Enter để liệt kê`,syncGo:`Đồng bộ vào thư mục này`,syncPassPh:`Mật khẩu (mật khẩu khóa hoặc mật khẩu đăng nhập ssh; để trống nếu có ssh-agent / khóa không mật khẩu)`,syncPassHint:`Hãy nhập mật khẩu khóa (nếu khóa có mật khẩu) hoặc mật khẩu đăng nhập ssh vào ô mật khẩu ở trên (chỉ dùng cho lần kết nối này, không lưu). Nếu đã nhập, có thể bạn gõ sai hoặc máy chủ không nhận khóa này.`,syncReadOnly:`Bạn không có quyền ghi vào thư mục này. Hãy chọn thư mục khác (ví dụ trong thư mục home).`,syncBg:`Chạy nền (tmux)`,syncBgTip:`Chạy trong tmux trên máy này: đóng ssh hoặc trang web sẽ không làm gián đoạn`,syncBgNoTmux:`Không tìm thấy tmux (hoặc không được hỗ trợ), chỉ truyền ở tiền cảnh`,syncBgStarted:e=>`Đã bắt đầu chạy nền (tmux: ${e}). Có thể đóng cửa sổ này, hoặc chạy: tmux attach -t ${e}`,syncJobs:`Tác vụ nền`,jobDone:`xong`,jobFailed:`lỗi`,jobStopped:`đã dừng`,jobClear:`Xóa mục này`,jobClearAll:`Xóa mục đã xong`,jobClearAllTip:`Xóa mọi mục đã kết thúc (xong / lỗi / đã dừng); tác vụ đang chạy được giữ lại`,jobStop:`Dừng`,syncListing:`Đang kết nối…`,syncRunning:`Đang truyền… (đóng cửa sổ để hủy)`,syncDone:e=>`Xong: ${e}`,zipDone:(e,t,n)=>`Đã nén ${n} tệp (${(t/1048576).toFixed(1)} MB): ${e}`,pickerTitle:`Chọn thư mục và tệp`,pickerPlaces:`Vị trí`,pickerAlphaTip:`Độ mờ nền (kéo sang trái để mờ hơn, thấy được màn hình chính phía sau)`,pickerPinned:`Đã ghim`,pickerRecent:`Gần đây`,place_root:`--dir (thư mục gốc)`,place_home:`Người dùng`,place_desktop:`Màn hình nền`,place_documents:`Tài liệu`,place_downloads:`Tải xuống`,pickerPin:`Ghim`,pickerUnpin:`Bỏ ghim`,pickerRemove:`Xóa khỏi gần đây`,pickerLoading:`Đang tải…`,pickerOpen:`Mở`,pickerOpenTip:`Chuyển danh sách chính sang thư mục này`,pickerHint:`Nhấp để thêm, Ctrl/⌘ + nhấp để chọn thêm, Shift + nhấp để chọn dải, nhấp đúp để chỉ mở file này; "Mở" sẽ chuyển danh sách chính sang thư mục này`,details:`Chi tiết`,assocTitle:`Ứng dụng mặc định`,updateTitle:`Cập nhật lobj-view`,notSecure:` — không phải secure context, hãy dùng localhost / ssh -L`,jawSrcManual:`chỉ định riêng`,jawSrcRegex:`theo regex`,jawSrcLabel:`theo nhãn răng`,jawSrcNoTooth:`nhãn không có răng, theo regex tên tệp`,jawWhyConflict:`; bất thường: tên tệp mâu thuẫn với kết quả`,jawWhyBoth:`; bất thường: nhãn có cả răng hàm trên và hàm dưới`,jawBadgeTip:(e,t,n)=>`${e} (${t})${n}`,jawReBad:e=>`Đã bỏ qua regex sai cú pháp: ${e.join(`, `)}\n`,jawReTip:`Hàm trên / hàm dưới của .lobj cũ (cách tạm thời): tên tệp khớp bất kỳ regex nào là upper, ngược lại là lower.
-Phân cách bằng ;, không phân biệt hoa thường. Có thể chỉ định riêng từng tệp trên thẻ đối tượng bên phải.`,convTitle:e=>`Chuyển sang .lobj2: ${e}`,convDescLobj:e=>`Đổi nhãn sang FDI theo ${e} và lưu thành .lobj2 cùng tên, cùng thư mục; tệp mới giữ thời gian tạo / sửa / truy cập của tệp cũ.`,convDescOther:`Chỉ đổi phần mở rộng, lưu thành .lobj2 cùng tên, cùng thư mục (không có nhãn, tất cả nhãn là -1); tệp mới giữ thời gian tạo / sửa / truy cập của tệp cũ.`,convDelete:`Xóa tệp cũ sau khi chuyển (mặc định)`,convKeep:`Giữ tệp cũ`,convOk:`Chuyển`,converting:`Đang chuyển…`,convDone:(e,t)=>`Đã chuyển thành ${e}${t?`, đã xóa tệp cũ`:``}`,failed:e=>`Thất bại: ${e}`,convBtn:`sang lobj2`,convBtnTip:(e,t)=>`Lưu tệp này thành .lobj2 theo ${e}${t?` (nhãn đổi sang FDI)`:` (không có nhãn, chỉ đổi phần mở rộng)`}; tệp mới giữ ngày của tệp cũ`,objects:e=>`Đối tượng (${e})`,noSelection:`Chưa chọn tệp nào`,meshInfo:(e,t)=>`${e} đỉnh, ${t} tam giác`,pointInfo:e=>`đám mây điểm, ${e} điểm`,dsTip:`Thử lấy mẫu: backend lấy điểm từ mô hình này và tạo đối tượng đám mây điểm mới; kết quả được ghi thêm vào downsamples.csv ở thư mục cha của ca`,dsMethod:`phương pháp`,dsRandomVertex:`đỉnh ngẫu nhiên`,dsAreaRandom:`diện tích + ngẫu nhiên`,dsMethodTip:`Đỉnh ngẫu nhiên: lấy các đỉnh gốc (phụ thuộc mật độ đỉnh). Diện tích + ngẫu nhiên: chọn tam giác theo tỉ lệ diện tích rồi lấy một điểm đều bên trong; label lấy từ đỉnh của tam giác có trọng số tọa độ trọng tâm lớn nhất`,dsCount:`số điểm`,dsCountTip:e=>`Số điểm mục tiêu (mô hình có ${e} đỉnh; vượt quá thì lấy hết)`,dsSeedTip:`Hạt giống ngẫu nhiên: cùng hạt giống cho cùng kết quả`,dsRun:`Lấy mẫu`,dsRunning:`Đang lấy mẫu…`,dsDone:(e,t,n,r)=>`${e} điểm, ${t} ms, khoảng cách lân cận gần nhất TB ${n}, phương sai ${r}`,dsFail:e=>`Lấy mẫu thất bại: ${e}`,labelKinds:e=>`${e} nhãn`,cardJawTip:`Tệp này là hàm trên hay hàm dưới; "Mặc định" = theo regex bên trái`,jawDefault:`Mặc định`,jawUpper:`upper (trên)`,jawLower:`lower (dưới)`,customColor:`Tùy chỉnh`,customColorTip:`Chọn màu bất kỳ từ hộp thoại màu`,hideTip:`hide: ẩn đối tượng này`,soloTip:`solo: nhấn mạnh đối tượng này; khi có solo được chọn, các đối tượng khác có alpha trên 0.5 sẽ hiện ở 0.5`,wireTip:`Hiện cạnh của lưới (đường đen)`,normalTip:`Hiện pháp tuyến của mỗi đỉnh (đường xanh)`,curvTip:`Tô màu theo độ cong (Normal Variation, tính dọc theo cạnh); thay cho color`,curvSigned:`lồi/lõm`,curvSignedTip:`Trung bình độ cong pháp tuyến có dấu của các cạnh kề: đỏ = lồi (múi răng, gờ), xanh = lõm (rãnh, đường viền nướu)`,curvMaxTip:`|κ| lớn nhất của các cạnh kề: mép và gờ sáng nhất`,curvMinTip:`|κ| nhỏ nhất của các cạnh kề: chỉ sáng ở nơi cong theo mọi hướng (như đỉnh múi răng)`,clip:`cắt`,clipTipSigned:e=>`Dải màu = phân vị thứ ${e} của ±|κ|; càng nhỏ tương phản càng mạnh (lồi lõm nhỏ cũng có màu), càng lớn càng ít bị nhiễu cực trị ảnh hưởng`,clipTipSeq:(e,t)=>`Dải màu = phân vị ${e}–${t}; 99.5 tương ứng clip_percentile của Python`,smooth:`làm mịn`,smoothTip:`Trước khi tính độ cong, lấy trung bình pháp tuyến với các đỉnh kề bấy nhiêu lần (đỉnh không di chuyển) để khử nhiễu quét, giữ lồi lõm ở tỉ lệ lớn; chỉ ảnh hưởng màu độ cong. 0 = tắt`,smoothOff:`tắt`,mix:`trộn`,origShort:`∅`,origTip:`Màu gốc (không đặt)`,legendPending:`tính sau khi tải…`,concave:`lõm`,convex:`lồi`,legendTipSigned:(e,t,n)=>`κ đơn vị 1/mm; ±${e} ≈ bán kính cong ${t} mm (cắt ở phân vị ${n} của |κ|)`,legendTipSeq:(e,t)=>`κ đơn vị 1/mm; tô màu sau khi cắt ở phân vị ${e}%–${t}%`,lobj2JawBoth:`
+Phân cách bằng ;, không phân biệt hoa thường. Có thể chỉ định riêng từng tệp trên thẻ đối tượng bên phải.`,convTitle:e=>`Chuyển sang .lobj2: ${e}`,convDescLobj:e=>`Đổi nhãn sang FDI theo ${e} và lưu thành .lobj2 cùng tên, cùng thư mục; tệp mới giữ thời gian tạo / sửa / truy cập của tệp cũ.`,convDescOther:`Chỉ đổi phần mở rộng, lưu thành .lobj2 cùng tên, cùng thư mục (không có nhãn, tất cả nhãn là -1); tệp mới giữ thời gian tạo / sửa / truy cập của tệp cũ.`,convDelete:`Xóa tệp cũ sau khi chuyển (mặc định)`,convKeep:`Giữ tệp cũ`,convOk:`Chuyển`,converting:`Đang chuyển…`,convDone:(e,t)=>`Đã chuyển thành ${e}${t?`, đã xóa tệp cũ`:``}`,failed:e=>`Thất bại: ${e}`,convBtn:`sang lobj2`,convBtnTip:(e,t)=>`Lưu tệp này thành .lobj2 theo ${e}${t?` (nhãn đổi sang FDI)`:` (không có nhãn, chỉ đổi phần mở rộng)`}; tệp mới giữ ngày của tệp cũ`,objects:e=>`Đối tượng (${e})`,noSelection:`Chưa chọn tệp nào`,meshInfo:(e,t)=>`${e} đỉnh, ${t} tam giác`,pointInfo:e=>`đám mây điểm, ${e} điểm`,dsTip:`Thử lấy mẫu: backend lấy điểm từ mô hình này và tạo đối tượng đám mây điểm mới; kết quả được ghi thêm vào downsamples.csv ở thư mục cha của ca`,dsMethod:`phương pháp`,dsRandomVertex:`đỉnh ngẫu nhiên`,dsAreaRandom:`diện tích + ngẫu nhiên`,dsMethodTip:`Đỉnh ngẫu nhiên: lấy các đỉnh gốc (phụ thuộc mật độ đỉnh). Diện tích + ngẫu nhiên: chọn tam giác theo tỉ lệ diện tích rồi lấy một điểm đều bên trong; label lấy từ đỉnh của tam giác có trọng số tọa độ trọng tâm lớn nhất. FPS đỉnh: lấy mẫu điểm xa nhất trên các đỉnh gốc (thưa nơi đỉnh thưa). Diện tích + FPS: lấy mẫu dày theo diện tích rồi lấy mẫu điểm xa nhất; label như diện tích + ngẫu nhiên. Diện tích + Yuksel: lấy mẫu dày theo diện tích rồi loại bỏ mẫu có trọng số của Yuksel 2015 (Poisson disk / blue noise), số điểm chính xác`,dsFps:`FPS đỉnh`,dsAreaFps:`diện tích + FPS`,dsAreaYuksel:`diện tích + Yuksel`,dsNormal:`góc pháp tuyến`,dsNormalTip:`Điều kiện pháp tuyến (độ): hai điểm có pháp tuyến lệch nhau từ góc này trở lên sẽ không loại trừ nhau, để các bề mặt gần nhau nhưng đối diện (hai bên kẽ răng, mặt khớp cắn) giữ được điểm mẫu. 0 = không dùng; mặc định 90. FPS đỉnh dùng pháp tuyến đỉnh, các phương pháp khác dùng pháp tuyến của tam giác chứa điểm`,dsOversample:`lấy dư`,dsOversampleTip:`Diện tích + FPS / diện tích + Yuksel: trước tiên lấy “số điểm × lấy dư” điểm trên các tam giác, rồi giảm về số điểm mục tiêu bằng FPS hoặc loại bỏ mẫu (1–100; càng lớn càng đều nhưng càng chậm)`,dsCount:`số điểm`,dsCountTip:e=>`Số điểm mục tiêu (mô hình có ${e} đỉnh; vượt quá thì lấy hết)`,dsSeedTip:`Hạt giống ngẫu nhiên: cùng hạt giống cho cùng kết quả`,dsRun:`Lấy mẫu`,dsRunning:`Đang lấy mẫu…`,dsDone:(e,t,n,r)=>`${e} điểm, ${t} ms, khoảng cách lân cận gần nhất TB ${n}, phương sai ${r}`,dsFail:e=>`Lấy mẫu thất bại: ${e}`,dsCsvDl:`Tải CSV`,dsCsvDlTip:`Tải downsamples.csv ở thư mục cha của ca này (tất cả kết quả lấy mẫu)`,dsCsvClear:`Xóa kết quả`,dsCsvClearTip:`Xóa downsamples.csv ở thư mục cha của ca này; lần lấy mẫu sau sẽ tạo lại`,dsCsvClearConfirm:`Xóa tất cả kết quả thử nghiệm trong downsamples.csv? (không thể hoàn tác)`,dsCsvCleared:e=>`Đã xóa ${e}`,dsCsvNone:`Chưa có downsamples.csv`,dsHelpTip:`Khi nào nên dùng từng phương pháp lấy mẫu?`,dsHelpTitle:`Hướng dẫn downsample: chọn phương pháp`,dsHelpBody:`
+<h3>Đây là gì</h3>
+<p>Lấy một số điểm cố định từ mô hình hiện tại (ví dụ 10k điểm để huấn luyện mạng phân đoạn point cloud) và đo mức độ phân bố đều của các điểm. Mỗi lần chạy sẽ ghi thêm một dòng vào <code>downsamples.csv</code> ở thư mục cha của ca, để so sánh các phương pháp và tham số.</p>
+<h3>Chọn theo tình huống</h3>
+<table>
+<tr><th>Tình huống</th><th>Phương pháp</th></tr>
+<tr><td>Chỉ cần nhóm đối chứng: kết quả khi không làm gì</td><td>đỉnh ngẫu nhiên</td></tr>
+<tr><td>Lấy mẫu lại mỗi epoch để tăng cường dữ liệu; cần nhanh, không ngại điểm bị cụm</td><td>diện tích + ngẫu nhiên</td></tr>
+<tr><td>Muốn giống tiền xử lý của PointNet++, và lưới dày hơn nhiều so với số điểm cần</td><td>FPS đỉnh</td></tr>
+<tr><td>Dùng chung: phân bố đều, không phụ thuộc mật độ đỉnh của bản quét, nhanh (<b>lựa chọn mặc định</b>)</td><td>diện tích + FPS</td></tr>
+<tr><td>Phân bố blue-noise tốt nhất (khoảng cách đều nhất, không theo lưới), chậm hơn một chút</td><td>diện tích + Yuksel</td></tr>
+</table>
+<h3>Vì sao dùng nhóm “diện tích”</h3>
+<p>Đỉnh của bản quét trong miệng không đều: dày ở núm răng và cạnh, thưa ở nướu phẳng. Lấy từ đỉnh (ngẫu nhiên hay FPS) sẽ thừa hưởng mật độ đó. Nhóm diện tích lấy mẫu đều trên <b>bề mặt</b> tam giác theo diện tích rồi mới rút gọn, nên không phụ thuộc mật độ đỉnh.</p>
+<p>Điểm trên bề mặt không có nhãn riêng; luôn lấy nhãn của <b>đỉnh có tọa độ trọng tâm lớn nhất trong chính tam giác của nó</b>, không dùng láng giềng gần nhất trong không gian, nên hai răng gần nhau nhưng không nối trong lưới sẽ không bị nhầm.</p>
+<h3>Tham số</h3>
+<ul>
+<li><b>số điểm</b>: số điểm mục tiêu.</li>
+<li><b>seed</b>: hạt giống ngẫu nhiên; cùng seed cho cùng kết quả. Đổi seed khi so sánh nhiều lần.</li>
+<li><b>lấy dư</b> (diện tích + FPS / diện tích + Yuksel): trước tiên lấy “số điểm × lấy dư” ứng viên trên bề mặt. 5–10 thường là đủ; lớn hơn thì đều hơn nhưng chậm hơn (Yuksel ≈ bình phương hệ số).</li>
+<li><b>góc pháp tuyến</b> (nhóm FPS / Yuksel): hai điểm có pháp tuyến lệch nhau ít nhất góc này sẽ không loại nhau. Kẽ răng và mặt khớp cắn gần nhau nhưng đối diện; nếu không bật, chúng sẽ đẩy mất điểm của nhau. Khuyên dùng 90, 0 = tắt.</li>
+</ul>
+<h3>Đọc kết quả</h3>
+<p>Kết quả hiển thị trung bình và phương sai của khoảng cách lân cận gần nhất (CSV <code>nn_mean</code>, <code>nn_var</code>). Để so độ đều, dùng hệ số biến thiên CV = √phương sai ÷ trung bình; càng nhỏ càng đều. Đo trên hàm dưới 180k đỉnh, 10k điểm:</p>
+<table>
+<tr><th>Phương pháp</th><th>CV</th><th>Thời gian</th></tr>
+<tr><td>đỉnh ngẫu nhiên</td><td>0.60</td><td>tức thì</td></tr>
+<tr><td>diện tích + ngẫu nhiên</td><td>0.52</td><td>tức thì</td></tr>
+<tr><td>FPS đỉnh</td><td>0.10</td><td>~160 ms</td></tr>
+<tr><td>diện tích + FPS ×10</td><td>0.11</td><td>~90 ms</td></tr>
+<tr><td>diện tích + Yuksel ×10</td><td>0.11</td><td>~170 ms</td></tr>
+</table>
+<p>Lưu ý: khi bật điều kiện pháp tuyến, điểm ở hai bên kẽ răng nằm gần nhau trong 3D nên CV tăng (khoảng 0.17–0.21). Đây là điều bình thường; đừng so trực tiếp với lần chạy tắt điều kiện.</p>
+<p>Sau khi chọn phương pháp, nút <b>?</b> cạnh “phương pháp” giải thích thuật toán đó, bài báo gốc và chi tiết.</p>
+`,dsAlgoTip:`Nguồn gốc và cách dùng thuật toán này`,dsAlgo:{"random-vertex":{title:`Đỉnh ngẫu nhiên (random vertex subsampling)`,body:`
+<h3>Nguyên lý</h3>
+<p>Rút ngẫu nhiên N đỉnh không trùng từ lưới gốc. Không có nguồn cụ thể; đây là cách cơ bản nhất.</p>
+<h3>Trong tài liệu</h3>
+<p>Nhiều quy trình phân đoạn răng đơn giản hóa lưới rồi rút ngẫu nhiên một số đỉnh hoặc cell cố định làm đầu vào; ví dụ MeshSegNet (Lian et al., IEEE TMI 2020) lấy ngẫu nhiên các cell từ lưới đã đơn giản hóa khi huấn luyện.</p>
+<h3>Khi nào dùng</h3>
+<ul>
+<li>Làm <b>nhóm đối chứng</b> để đo trường hợp “không làm đều”.</li>
+<li>Rút lại mỗi epoch để tăng cường dữ liệu (cần tính ngẫu nhiên, không cần đều).</li>
+</ul>
+<h3>Nhược điểm</h3>
+<ul>
+<li>Thừa hưởng hoàn toàn mật độ đỉnh: nhiều điểm ở núm răng, ít ở nướu phẳng.</li>
+<li>Rút ngẫu nhiên tạo cụm và lỗ trống (CV đo được ≈ 0.6, tệ nhất).</li>
+</ul>
+<h3>Cách dùng</h3>
+<p>Chỉ cần số điểm và seed. Điểm là đỉnh gốc nên nhãn và màu giữ nguyên.</p>
+`},"area-random":{title:`Diện tích + ngẫu nhiên (area-weighted random surface sampling)`,body:`
+<h3>Nguồn gốc và thời điểm</h3>
+<ul>
+<li>Lấy điểm ngẫu nhiên trên lưới tam giác theo tỉ lệ diện tích đã phổ biến từ thập niên 1990 (ví dụ Turk, <i>Re-Tiling Polygonal Surfaces</i>, SIGGRAPH 1992).</li>
+<li>Công thức lấy điểm đều trong tam giác thường được trích từ Osada, Funkhouser, Chazelle, Dobkin, <i>Shape Distributions</i>, ACM TOG 2002: <code>p = (1-√r1)A + √r1(1-r2)B + √r1·r2·C</code>.</li>
+<li>PointNet (Qi et al., CVPR 2017) tạo point cloud ModelNet40 bằng cách lấy mẫu đều trên bề mặt lưới theo diện tích; hầu hết các bài báo point cloud sau đó đều làm theo.</li>
+</ul>
+<h3>Nguyên lý</h3>
+<ol>
+<li>Rút N tam giác với xác suất tỉ lệ diện tích (tam giác lớn được chọn nhiều hơn, có thể trùng).</li>
+<li>Lấy một điểm đều trong mỗi tam giác bằng công thức trên.</li>
+<li>Nhãn: đỉnh của tam giác đó có tọa độ trọng tâm lớn nhất.</li>
+</ol>
+<h3>Khi nào dùng</h3>
+<ul>
+<li>Muốn mật độ đều theo kỳ vọng, không phụ thuộc mật độ đỉnh, và chấp nhận điểm bị cụm cục bộ.</li>
+<li>Lấy mẫu lại mỗi epoch để tăng cường dữ liệu (rất nhanh).</li>
+<li>Đây cũng là bước đầu của diện tích + FPS và diện tích + Yuksel.</li>
+</ul>
+<h3>Nhược điểm</h3>
+<p>Mật độ tổng thể đều, nhưng ngẫu nhiên thuần vẫn tạo cụm và lỗ (CV đo được ≈ 0.52).</p>
+`},fps:{title:`FPS đỉnh (farthest point sampling)`,body:`
+<h3>Nguồn gốc và thời điểm</h3>
+<ul>
+<li>Chiến lược tham lam “luôn lấy điểm xa nhất so với các điểm đã chọn” xuất phát từ thuật toán xấp xỉ bậc 2 cho bài toán k-center (Gonzalez, 1985).</li>
+<li>Được đặt tên và phổ biến cho lấy mẫu bởi Eldar, Lindenbaum, Porat, Zeevi, <i>The Farthest Point Strategy for Progressive Image Sampling</i>, IEEE TIP 1997.</li>
+<li>PointNet++ (Qi et al., NeurIPS 2017) dùng FPS trong các lớp set abstraction; từ đó nó trở thành cách giảm mẫu chuẩn cho học sâu trên point cloud và được nhiều mạng phân đoạn răng dùng (ví dụ TSegNet, 2021).</li>
+</ul>
+<h3>Nguyên lý</h3>
+<p>Seed chọn điểm bắt đầu; mỗi bước lấy đỉnh có khoảng cách tới tập đã chọn lớn nhất, cho đến khi đủ N. Bản cài đặt này dùng lưới ô để tăng tốc và cho kết quả giống hệt bản O(n·N) đơn giản.</p>
+<h3>Khi nào dùng</h3>
+<ul>
+<li>Muốn giống tiền xử lý kiểu PointNet++.</li>
+<li>Rất tốt khi số đỉnh dày hơn nhiều so với số điểm cần (CV đo được ≈ 0.10).</li>
+</ul>
+<h3>Nhược điểm</h3>
+<ul>
+<li>Chỉ chọn được trong các đỉnh: khi khoảng cách mục tiêu gần bằng khoảng cách giữa các đỉnh (ví dụ nướu phẳng thưa đỉnh), vùng đó sẽ ít điểm hơn, kết quả theo mật độ đỉnh.</li>
+<li>Dễ chọn các điểm “xa nhất” ở biên và góc nhọn.</li>
+</ul>
+<h3>Cách dùng</h3>
+<p>Số điểm, seed (quyết định điểm bắt đầu), góc pháp tuyến khuyên dùng 90 (dùng pháp tuyến đỉnh để hai bên kẽ răng không loại nhau).</p>
+`},"area-fps":{title:`Diện tích + FPS (lấy dư theo diện tích + FPS)`,body:`
+<h3>Nguồn gốc</h3>
+<p>Kết hợp hai bước chứ không phải một bài báo: trước dùng “diện tích + ngẫu nhiên” (Osada 2002 / cách của PointNet) để có nhiều ứng viên trên bề mặt, rồi dùng FPS (Eldar 1997 / PointNet++ 2017) để rút gọn. <code>sample_points_from_meshes</code> của PyTorch3D rồi FPS chính là quy trình phổ biến này.</p>
+<h3>Nguyên lý</h3>
+<ol>
+<li>Lấy “số điểm × lấy dư” ứng viên đều theo diện tích trên bề mặt (mỗi điểm mang theo tam giác và nhãn của nó).</li>
+<li>Chạy FPS trên các ứng viên để chọn N điểm.</li>
+</ol>
+<p>Ứng viên đã có mật độ đều nên FPS không còn phụ thuộc mật độ đỉnh.</p>
+<h3>Khi nào dùng</h3>
+<ul>
+<li><b>Mặc định được khuyên dùng</b>: đều (CV đo được ≈ 0.11), số điểm chính xác, nhanh (~90 ms cho 10k điểm).</li>
+<li>Bản quét có mật độ đỉnh chênh lệch nhiều (núm răng dày, nướu thưa).</li>
+</ul>
+<h3>Cách dùng</h3>
+<ul>
+<li>lấy dư: 5–10 thường là đủ; lớn hơn thì gần với FPS trên bề mặt liên tục nhưng chậm hơn.</li>
+<li>góc pháp tuyến: khuyên dùng 90 (dùng pháp tuyến tam giác của từng điểm).</li>
+</ul>
+<h3>Nhược điểm</h3>
+<p>Điểm FPS hơi đều đặn theo kiểu lưới và dày hơn một chút ở biên; cần phân bố blue-noise thật sự thì dùng diện tích + Yuksel.</p>
+`},"area-yuksel":{title:`Diện tích + Yuksel (weighted sample elimination)`,body:`
+<h3>Nguồn gốc và thời điểm</h3>
+<ul>
+<li>Cem Yuksel, <i>Sample Elimination for Generating Poisson Disk Sample Sets</i>, Computer Graphics Forum (Eurographics) 2015.</li>
+<li>Bối cảnh: lấy mẫu Poisson-disk / blue-noise (không có hai điểm nào gần hơn một khoảng cách, nhưng cũng không thành lưới đều) bắt nguồn từ Cook, <i>Stochastic Sampling in Computer Graphics</i>, ACM TOG 1986; phiên bản trên lưới có Corsini, Cignoni, Scopigno, TVCG 2012 (Poisson-disk sampling của MeshLab).</li>
+<li><code>sample_points_poisson_disk</code> của Open3D dùng phương pháp của Yuksel (mặc định lấy dư 5).</li>
+</ul>
+<h3>Nguyên lý</h3>
+<ol>
+<li>Lấy “số điểm × lấy dư” ứng viên trên bề mặt theo diện tích.</li>
+<li>Mỗi điểm có trọng số theo độ gần của các láng giềng trong bán kính r_max (càng chen chúc càng nặng).</li>
+<li>Lặp lại: xóa điểm nặng nhất và cập nhật láng giềng, cho đến khi còn N điểm.</li>
+</ol>
+<p>Không cần đoán bán kính Poisson-disk và số điểm chính xác. Bản cài đặt này dùng r_max = √(A / (2√3·N)) (A = tổng diện tích), trọng số (1 − d / 2r_max)⁸, và weight limiting như trong bài báo.</p>
+<h3>Khi nào dùng</h3>
+<ul>
+<li>Phân bố blue-noise tốt nhất: khoảng cách đều, không theo lưới và không dồn thêm điểm ở biên.</li>
+<li>Lấy mẫu Poisson-disk với số điểm chính xác.</li>
+</ul>
+<h3>Cách dùng</h3>
+<ul>
+<li>lấy dư: 5–10; chi phí tăng khoảng theo bình phương hệ số (×20 chậm rõ rệt).</li>
+<li>góc pháp tuyến: khuyên dùng 90 (hai điểm đối diện có trọng số 0, không loại nhau).</li>
+</ul>
+<h3>Nhược điểm</h3>
+<p>Chậm hơn diện tích + FPS khoảng 2 lần (~170 ms cho 10k điểm ×10); chỉ số đều (CV) tương đương diện tích + FPS.</p>
+`}},labelKinds:e=>`${e} nhãn`,cardJawTip:`Tệp này là hàm trên hay hàm dưới; "Mặc định" = theo regex bên trái`,jawDefault:`Mặc định`,jawUpper:`upper (trên)`,jawLower:`lower (dưới)`,customColor:`Tùy chỉnh`,customColorTip:`Chọn màu bất kỳ từ hộp thoại màu`,hideTip:`hide: ẩn đối tượng này`,soloTip:`solo: nhấn mạnh đối tượng này; khi có solo được chọn, các đối tượng khác có alpha trên 0.5 sẽ hiện ở 0.5`,wireTip:`Hiện cạnh của lưới (đường đen)`,normalTip:`Hiện pháp tuyến của mỗi đỉnh (đường xanh)`,curvTip:`Tô màu theo độ cong (Normal Variation, tính dọc theo cạnh); thay cho color`,curvSigned:`lồi/lõm`,curvSignedTip:`Trung bình độ cong pháp tuyến có dấu của các cạnh kề: đỏ = lồi (múi răng, gờ), xanh = lõm (rãnh, đường viền nướu)`,curvMaxTip:`|κ| lớn nhất của các cạnh kề: mép và gờ sáng nhất`,curvMinTip:`|κ| nhỏ nhất của các cạnh kề: chỉ sáng ở nơi cong theo mọi hướng (như đỉnh múi răng)`,clip:`cắt`,clipTipSigned:e=>`Dải màu = phân vị thứ ${e} của ±|κ|; càng nhỏ tương phản càng mạnh (lồi lõm nhỏ cũng có màu), càng lớn càng ít bị nhiễu cực trị ảnh hưởng`,clipTipSeq:(e,t)=>`Dải màu = phân vị ${e}–${t}; 99.5 tương ứng clip_percentile của Python`,smooth:`làm mịn`,smoothTip:`Trước khi tính độ cong, lấy trung bình pháp tuyến với các đỉnh kề bấy nhiêu lần (đỉnh không di chuyển) để khử nhiễu quét, giữ lồi lõm ở tỉ lệ lớn; chỉ ảnh hưởng màu độ cong. 0 = tắt`,smoothOff:`tắt`,mix:`trộn`,origShort:`∅`,origTip:`Màu gốc (không đặt)`,legendPending:`tính sau khi tải…`,concave:`lõm`,convex:`lồi`,legendTipSigned:(e,t,n)=>`κ đơn vị 1/mm; ±${e} ≈ bán kính cong ${t} mm (cắt ở phân vị ${n} của |κ|)`,legendTipSeq:(e,t)=>`κ đơn vị 1/mm; tô màu sau khi cắt ở phân vị ${e}%–${t}%`,lobj2JawBoth:`
 jaw: có răng của cả hai hàm (bất thường)`,lobj2JawLabel:e=>`\njaw: ${e} (theo nhãn răng)`,lobj2JawRegex:e=>`\njaw: ${e} (nhãn không có răng, theo regex tên tệp)`,loadFailed:e=>`Tải thất bại: ${e}`,loading:`Đang tải…`,busyMore:e=>`${e} mục`,busyText:(e,t)=>`Đang xử lý… ${e} (${t} giây)`,busyTip:e=>`${e}\nLần đầu mở .zip cần giải nén; nhấn Hủy để không vào (tệp zip gốc không bị thay đổi)`,emptyDir:`Thư mục --dir không có .lobj / .lobj2 / .stl / .obj / .ply`,browseCanceled:`Đã hủy (vẫn ở thư mục cũ)`,cannotOpenPath:e=>`Không mở được đường dẫn: ${e}`,serverPrefix:`Máy chủ: `,people:(e,t)=>`${e} người / ${t} tab`,peopleTip:`Người = địa chỉ IP nguồn khác nhau; các kết nối chuyển tiếp qua ssh -L đều đến từ 127.0.0.1 nên chỉ tính là một`,cpuTip:(e,t)=>`Mức sử dụng tổng của ${e} lõi logic trên máy chủ; riêng lobj-view khoảng ${t}%`,mem:(e,t)=>`Bộ nhớ ${e}/${t} GB`,memTip:e=>`Toàn máy chủ; riêng lobj-view ${e} MB`,gpuTip:(e,t,n)=>`${e}; VRAM ${t}/${n} MB. Đây là GPU của máy chủ; vẽ 3D dùng GPU của máy đang mở trình duyệt`,sampling:`Đang lấy mẫu tài nguyên…`,versionsErr:e=>`Không lấy được lịch sử phiên bản: ${e}`,hasUpdate:e=>`⬆ Có bản mới v${e}`,updCurrent:(e,t)=>`Phiên bản hiện tại v${e}, mới nhất trên GitHub v${t}`,updViewOnGithub:`Xem phiên bản này trên GitHub`,updLatest:`Đã là phiên bản mới nhất.`,updCannot:`Hiện không thể cập nhật trực tuyến`,updApply:e=>`Cập nhật lên v${e} và khởi động lại`,updApplyHint:`Sẽ tải phiên bản mới thay cho tệp thực thi hiện tại; sau khi máy chủ khởi động lại, trang này tự tải lại (các mô hình đang mở cần tải lại).`,updDownloading:e=>`Đang tải v${e}… (vài giây đến một phút tùy tốc độ mạng)`,updFailed:e=>`Cập nhật thất bại: ${e}`,updRestarting:e=>`Đã cập nhật lên v${e}, đang khởi động lại…`,updTimeout:`Hết thời gian chờ máy chủ khởi động lại; hãy tự tải lại trang này (hoặc chạy lại lobj-view).`,updChecking:`Đang kiểm tra…`,updCheckErr:e=>`Không kiểm tra được cập nhật: ${e}`,assocDefault:`✓ mặc định`,assocRegisteredCur:e=>`đã đăng ký (mặc định hiện tại: ${e})`,assocRegistered:`đã đăng ký`,assocUnregCur:e=>`chưa đăng ký (mặc định hiện tại: ${e})`,assocUnreg:`chưa đăng ký`,assocRestore:e=>`  ↩ khôi phục về: ${e??`không có mặc định`}`,assocUnsupported:`Hiện chỉ hỗ trợ liên kết loại tệp trên Windows (chưa hỗ trợ Linux / macOS).`,assocRegister:`Đăng ký mục đã chọn`,assocUnregister:`Hủy đăng ký và khôi phục mục đã chọn`,assocSysSettings:`Mở cài đặt ứng dụng mặc định của Windows`,assocHint:`Sau khi đăng ký, lobj-view sẽ xuất hiện trong danh sách "Mở bằng" khi nhấp chuột phải vào tệp; nhấp đúp vào tệp sẽ giao cho lobj-view đang chạy (nếu chưa chạy thì khởi động và mở trình duyệt). .lobj / .lobj2 sẽ trở thành mặc định nếu chưa có ứng dụng khác chiếm; .stl / .ply / .obj thường đã có ứng dụng mặc định và Windows không cho chương trình tự ghi đè, nên sau khi đăng ký hãy nhấn nút bên phải để tự chọn trong cài đặt hệ thống.`,assocExe:e=>`Tệp thực thi: ${e}`,assocErr:e=>`Không lấy được trạng thái liên kết: ${e}`,assocNeedOne:`Hãy chọn ít nhất một phần mở rộng`,assocDoneReg:`Đã đăng ký`,assocDoneUnreg:`Đã hủy đăng ký và khôi phục`,l2Title:`Chuyển hàng loạt sang .lobj2`,l2Hint:`Chuyển các tệp .lobj trong thư mục thành .lobj2 cùng tên. Hàm trên / dưới được suy ra từ tên tệp (upper / lower); nếu không suy ra được hãy chọn thủ công ở dòng đó. Chỉ dùng được khi máy chủ lắng nghe trên localhost.`,l2Back:`Về trình xem`,navView:`Xem`,navOrganize:`Sắp xếp`,navToLobj2:`Sang lobj2`,navStat:`Thống kê`,navTip:`Chuyển trang`,orgTitle:`Sắp xếp thư mục`,orgHint:`Nén, giải nén, đồng bộ, xóa zip; đổi tên thư mục, bỏ một cấp, che tên. Nhấp để chọn thư mục / zip, nhấp đúp để vào. Chỉ dùng được khi máy chủ lắng nghe trên localhost.`,dirOps:`Thao tác thư mục:`,zipOps:`Thao tác zip:`,selDel:`Xóa`,selDelTip:`Xóa các mục đã chọn (phím Delete); thư mục trống xóa ngay, thư mục không trống sẽ hỏi trước`,selCount:e=>`Đã chọn ${e}`,delNotEmpty:e=>`${e} thư mục không trống. Xóa cùng toàn bộ nội dung? (không thể hoàn tác)`,delDone:e=>`Đã xóa ${e} mục`,clipCut:e=>`Đã cắt ${e} mục. Nhấn Ctrl+V ở thư mục đích`,clipCopied:e=>`Đã sao chép ${e} mục. Nhấn Ctrl+V ở thư mục đích`,clipMoved:e=>`Đã di chuyển ${e} mục đến đây`,clipPasted:e=>`Đã dán ${e} mục`,orgEmpty:`Thư mục này không có thư mục con hoặc zip`,sortTip:`Sắp xếp theo`,sortName:`Tên`,sortMtime:`Ngày sửa đổi`,sortAscTip:`Tăng dần (bấm để giảm dần)`,sortDescTip:`Giảm dần (bấm để tăng dần)`,orgNoSel:`Hãy nhấp chọn một thư mục hoặc zip trước`,maskFiles:`Tên tệp`,fileRule:`Tên tệp`,fileRuleTip:`Chỉ xử lý tên tệp trong thư mục đã chọn (regex thay thế / giữ lại, quy tắc có thể lưu; không đổi tên thư mục, không cần mật khẩu)`,fileRuleTitle:e=>`Tên tệp trong "${e}"`,fileRuleDepthTip:`Đối tượng: thư mục đã chọn, nếu không thì thư mục đang xem. 1 = tệp ngay bên trong (viết quy tắc khi nhìn danh sách); 2 = trong các thư mục con (dùng lại quy tắc ở cấp trên); 0 = mọi tệp bên dưới`,fileRuleDone:e=>`Xong: đã đổi tên ${e} tệp`,fileRuleRun:`Chạy`,folderRule:`Tên thư mục`,folderRuleTip:`Áp dụng cùng quy tắc cho tên thư mục con (cả tên tính là phần tên; cấp 1 = thư mục con trực tiếp, 0 = mọi thư mục bên dưới). Không cần mật khẩu`,folderRuleTitle:e=>`Tên thư mục trong "${e}"`,folderRuleDone:e=>`Xong: đã đổi tên ${e} thư mục`,folderRulePreviewSummary:(e,t)=>`${e} thư mục sẽ đổi tên; ${t} không khớp quy tắc`,maskFilesNone:`Giữ nguyên`,maskFilesEncode:`Mã hóa cả tên thư mục trong tên tệp`,maskFilesRule:`Dùng quy tắc (không khôi phục được)`,maskKindReplace:`Thay thế`,maskKindKeep:`Giữ lại`,maskPattern:`regex (cú pháp Rust, không phân biệt hoa thường; áp dụng cho tên tệp không gồm phần mở rộng)`,maskReplacement:`Thay bằng (trống = xóa)`,maskRuleSaved:`Quy tắc đã lưu`,maskRuleNew:`(quy tắc mới)`,maskRuleName:`Tên quy tắc`,maskRuleSave:`Lưu`,maskRuleDel:`Xóa quy tắc`,maskPreview:`Xem trước`,maskPreviewSummary:(e,t,n,r)=>`${e} thư mục, ${t} tệp sẽ đổi tên; ${n} tệp không khớp quy tắc; ${r} tệp vẫn chứa tên thư mục`,maskPreviewConflict:e=>`Xung đột: ${e}; không thể chạy`,maskPreviewMore:`… (chỉ 300 đầu)`,maskRuleHint:`Thay thế: phần khớp được thay bằng văn bản đã cho. Giữ lại: chỉ giữ phần khớp đầu tiên. Phần mở rộng luôn được giữ. Tên đã xóa không khôi phục được, hãy xem trước.`,orgAllFiles:`Tất cả tệp`,orgAllFilesTip:`Mặc định chỉ liệt kê các loại được hỗ trợ (.lobj / .lobj2 / .stl / .obj / .ply); đánh dấu để liệt kê mọi tệp`,l2Up:`↑ Lên`,l2Go:`Đi`,l2PathPh:`Đường dẫn thư mục (tương đối với --dir hoặc tuyệt đối), Enter để đi`,l2ColName:`Tệp`,l2ColJaw:`Hàm`,l2ColSize:`Kích thước`,l2ColState:`Trạng thái`,l2Upper:`Hàm trên`,l2Lower:`Hàm dưới`,l2Exists:`.lobj2 đã tồn tại`,l2NeedJaw:`Chọn hàm trên / dưới`,l2Pending:`Chờ chuyển`,l2Converting:`Đang chuyển…`,l2Converted:e=>e?`✓ Đã chuyển (đã xóa tệp gốc)`:`✓ Đã chuyển`,l2Failed:e=>`Lỗi: ${e}`,l2Empty:`Thư mục này không có tệp .lobj`,l2Delete:`Xóa .lobj gốc sau khi chuyển thành công`,l2Run:`Chuyển các tệp đã chọn`,l2Count:(e,t)=>`Đã chọn ${e} / ${t}`,l2ConfirmDel:e=>`Xóa ${e} tệp .lobj gốc sau khi chuyển?`,l2Summary:(e,t)=>`Xong: ${e} thành công, ${t} lỗi`,l2DelOld:`Xóa .lobj đã có .lobj2`,l2DelOldTip:`Xóa các tệp .lobj trong thư mục này đã có .lobj2 cùng tên (kiểm tra số đỉnh / tam giác trước)`,l2DelOldConfirm:e=>`Xóa ${e} tệp .lobj đã có .lobj2?`,l2Deleted:`✓ Đã xóa .lobj`,l2DelSummary:(e,t)=>`Đã xóa: ${e} thành công, ${t} lỗi`,l2Recursive:`Gồm thư mục con`,l2RecursiveTip:`Liệt kê cả tệp .lobj trong các thư mục con (không vào tệp .zip)`,l2Scanning:e=>`Đang quét… tìm thấy ${e} tệp .lobj`,stTitle:`Thống kê bộ dữ liệu`,stHint:`Mỗi thư mục con là một ca. Thống kê hàm trên / dưới, số tệp và các răng FDI có mặt; xong sẽ tự ghi stat.csv vào thư mục này (chỉ khi máy chủ lắng nghe trên localhost).`,stHelpTip:`Trang này dùng thế nào?`,stHelpTitle:`Hướng dẫn trang Thống kê`,stHelpBody:`
 <h3>Đây là gì</h3>
 <p>Thống kê tập dữ liệu: mỗi thư mục con của thư mục tập dữ liệu là một ca; đọc các tệp <code>.lobj2</code> trong đó và hiển thị số ca / phần trăm cho từng mục.</p>
