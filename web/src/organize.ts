@@ -6,6 +6,7 @@ import './apple-color-ios.css';
 import './style.css';
 import './to-lobj2.css';
 import './organize.css';
+import './help.css';
 import { listLobj, type LobjListing } from './lobj';
 import { initSortControls, sortListing } from './sort';
 import { applyStatic, onLangChange, t } from './i18n';

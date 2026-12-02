@@ -379,14 +379,44 @@ const zh = {
   l2RecursiveTip: '連子資料夾一起列出所有 .lobj（不進入 .zip）',
   l2Scanning: (n: number) => `掃描中…已找到 ${n} 個 .lobj`,
   stTitle: '資料集統計',
-  stHint: '以子資料夾為一個病例，讀取其中所有 .lobj2，統計有無上 / 下顎與出現過哪些 FDI，輸出 stat.csv 到這個資料夾（與 README.md 並排）。輸出只在伺服器監聽本機位址時可用。',
+  stHint: '以子資料夾為一個病例，統計有無上 / 下顎、檔案數與出現過哪些 FDI；統計完自動輸出 stat.csv 到這個資料夾。輸出只在伺服器監聽本機位址時可用。',
+  stHelpTip: '這一頁怎麼用？',
+  stHelpTitle: '統計頁說明',
+  stHelpBody: `
+<h3>這是什麼</h3>
+<p>資料集統計：把一個資料集資料夾裡的每個子資料夾視為一個病例，讀取其中的 <code>.lobj2</code>，統計各項目的病例數與百分比。</p>
+<h3>基本操作</h3>
+<ul>
+<li>用「瀏覽…」或路徑列進到<b>資料集資料夾</b>（它的子資料夾才是各個病例），按「統計」。</li>
+<li>統計完會自動輸出 <code>stat.csv</code> 到目前資料夾（已存在就覆蓋；只限本機）；之後再開這個資料夾會直接載入它，按「重新產生」才重算。</li>
+<li>「⬇ 下載 .csv」把目前顯示的資料下載到瀏覽器那台電腦；「⇄ 轉置」切換直式（手機）/ 橫式（電腦）。</li>
+</ul>
+<h3>表格的項目</h3>
+<table>
+<tr><th>項目</th><th>意思</th></tr>
+<tr><td>upper / lower</td><td>有上 / 下顎的病例數與 %</td></tr>
+<tr><td>upper files / lower files</td><td>上 / 下顎的<b>檔案數</b>（不是病例數，沒有 %）。檔案數 ≠ 病例數，因為一個病例可能有多個檔</td></tr>
+<tr><td>ortho</td><td>矯正 case 的病例數與 %</td></tr>
+<tr><td>11–48 …</td><td>各 FDI 牙位出現的病例數與 %；乳牙（51–85）病例數為 0 時不顯示</td></tr>
+</table>
+<h3>segment case 與矯正 case</h3>
+<ul>
+<li><b>segment case</b>：同顎有 2 檔時是 <code>lower</code> 與 <code>lower_study</code>（有底 / 沒底），這些檔都會讀取，FDI 取聯集。</li>
+<li><b>矯正 case</b>：同資料夾同一個顎有 2 個以上非 study 的檔（如 <code>lower_01</code>、<code>lower_14</code>），或檔名含 <code>stage</code> / <code>step</code>。矯正過程可能拔牙、各階段 FDI 不同，所以<b>每個顎只讀第一個檔</b>（依檔名自然排序），其餘略過；備註會註明。</li>
+</ul>
+<h3>彙整多個資料集</h3>
+<p>在「資料集的上一層」按「統計」時，若子資料夾自己已有 <code>stat.csv</code>，就直接把它的各列併進來（不重算），沒有 <code>stat.csv</code> 的才讀 <code>.lobj2</code>。CSV 的 <code>dataset_name</code> 每列各自保留，所以可以一層層往上彙整。已存的 <code>stat.csv</code> 是當時的內容，資料有變動要先到該資料集按「重新產生」。</p>
+<h3>備註</h3>
+<p>讀不到檔、檔名與 label 的上下顎矛盾、study 與原檔 FDI 不同、沒有 <code>.lobj2</code>、矯正 case 略過檔案等情況，會列在表格下方「有備註的病例」。</p>
+<h3>CSV 欄位</h3>
+<p><code>dataset_name</code>、<code>case name</code>、<code>upper</code>、<code>lower</code>、<code>upper_files</code>、<code>lower_files</code>、各 FDI（0 / 1，含乳牙）、<code>remark</code>、<code>ortho</code>。</p>`,
   stName: '資料集名稱',
   stNameTip: 'CSV 第一欄 dataset_name。預設為資料夾名稱去掉 ACom_ 前綴，可自行修改',
   stRun: '統計',
   stRerun: '重新產生',
   stDownload: '⬇ 下載 .csv',
   stDownloadTip: '把目前顯示的資料下載成 stat-{資料集名稱}.csv（下載到瀏覽器那台電腦，不寫入伺服器）',
-  stRerunTip: '這個資料夾已有 stat.csv，目前顯示的是它的內容；按此重新讀取所有 .lobj2 統計（輸出前不會覆蓋原檔）',
+  stRerunTip: '這個資料夾已有 stat.csv，目前顯示的是它的內容；按此重新統計（完成後會自動覆蓋原檔）',
   stTranspose: '⇄ 轉置',
   stTransposeTip: '直式（適合手機）/ 橫式（適合電腦）切換',
   stColItem: '項目',
@@ -771,14 +801,44 @@ const en: Dict = {
   l2RecursiveTip: 'List the .lobj files of all subfolders too (.zip files are not entered)',
   l2Scanning: (n) => `Scanning… ${n} .lobj found`,
   stTitle: 'Dataset statistics',
-  stHint: 'Each subfolder is one case. All its .lobj2 files are read to find which jaws and which FDI teeth are present, then stat.csv is written into this folder (next to README.md). Saving is only available when the server listens on localhost.',
+  stHint: 'Each subfolder is one case. Jaws, file counts and the FDI teeth present are counted, and stat.csv is written into this folder automatically when done (only when the server listens on localhost).',
+  stHelpTip: 'How does this page work?',
+  stHelpTitle: 'Stat page help',
+  stHelpBody: `
+<h3>What is this</h3>
+<p>Dataset statistics: every subfolder of a dataset folder is one case; its <code>.lobj2</code> files are read and the number / percentage of cases per item is shown.</p>
+<h3>Basics</h3>
+<ul>
+<li>Browse to the <b>dataset folder</b> (its subfolders are the cases) and press "Compute".</li>
+<li>When done, <code>stat.csv</code> is written into the current folder automatically (overwritten if present; localhost only). Opening the folder later loads it directly; press "Recompute" to recalculate.</li>
+<li>"Download .csv" saves the displayed data on the browser's computer; "Transpose" switches vertical (phone) / horizontal (desktop).</li>
+</ul>
+<h3>Table items</h3>
+<table>
+<tr><th>Item</th><th>Meaning</th></tr>
+<tr><td>upper / lower</td><td>cases that have an upper / lower jaw, and %</td></tr>
+<tr><td>upper files / lower files</td><td>number of <b>files</b> per jaw (not cases, no %). Files ≠ cases: one case may have several files</td></tr>
+<tr><td>ortho</td><td>orthodontic cases and %</td></tr>
+<tr><td>11–48 …</td><td>cases containing each FDI tooth, and %; primary teeth (51–85) with 0 cases are hidden</td></tr>
+</table>
+<h3>Segment cases vs. orthodontic cases</h3>
+<ul>
+<li><b>Segment case</b>: two files for one jaw are <code>lower</code> and <code>lower_study</code> (with / without base); all are read and FDI is the union.</li>
+<li><b>Orthodontic case</b>: two or more non-study files for the same jaw in one folder (e.g. <code>lower_01</code>, <code>lower_14</code>), or <code>stage</code> / <code>step</code> in a file name. Teeth may be extracted between stages so FDI can differ; therefore <b>only the first file of each jaw</b> (natural name order) is read and the rest are skipped (noted in remarks).</li>
+</ul>
+<h3>Combining datasets</h3>
+<p>Pressing "Compute" in the folder <i>above</i> datasets merges the rows of each subfolder's existing <code>stat.csv</code> (no recompute); only subfolders without one are read from <code>.lobj2</code>. <code>dataset_name</code> is kept per row, so you can combine level by level. A saved <code>stat.csv</code> is a snapshot; if data changed, recompute that dataset first.</p>
+<h3>Remarks</h3>
+<p>Unreadable files, file name vs. label jaw mismatch, study vs. original FDI differences, no <code>.lobj2</code>, and files skipped in orthodontic cases are listed under the table.</p>
+<h3>CSV columns</h3>
+<p><code>dataset_name</code>, <code>case name</code>, <code>upper</code>, <code>lower</code>, <code>upper_files</code>, <code>lower_files</code>, every FDI (0 / 1, primary teeth included), <code>remark</code>, <code>ortho</code>.</p>`,
   stName: 'Dataset name',
   stNameTip: 'First CSV column (dataset_name). Defaults to the folder name without the ACom_ prefix; editable',
   stRun: 'Compute',
   stRerun: 'Regenerate',
   stDownload: '⬇ Download .csv',
   stDownloadTip: 'Download the data shown as stat-{dataset name}.csv (saved on the browser machine; nothing is written to the server)',
-  stRerunTip: 'This folder already has stat.csv and its content is shown; click to re-read all .lobj2 files and recompute (the file is not overwritten until you save)',
+  stRerunTip: 'This folder already has stat.csv and its content is shown; click to recompute (stat.csv is overwritten automatically when done)',
   stTranspose: '⇄ Transpose',
   stTransposeTip: 'Vertical (phone) / horizontal (desktop)',
   stColItem: 'Item',
@@ -1162,14 +1222,44 @@ const vi: Dict = {
   l2RecursiveTip: 'Liệt kê cả tệp .lobj trong các thư mục con (không vào tệp .zip)',
   l2Scanning: (n) => `Đang quét… tìm thấy ${n} tệp .lobj`,
   stTitle: 'Thống kê bộ dữ liệu',
-  stHint: 'Mỗi thư mục con là một ca. Đọc mọi tệp .lobj2 trong đó để biết có hàm trên / dưới và những răng FDI nào, rồi ghi stat.csv vào thư mục này (cạnh README.md). Chỉ ghi được khi máy chủ lắng nghe trên localhost.',
+  stHint: 'Mỗi thư mục con là một ca. Thống kê hàm trên / dưới, số tệp và các răng FDI có mặt; xong sẽ tự ghi stat.csv vào thư mục này (chỉ khi máy chủ lắng nghe trên localhost).',
+  stHelpTip: 'Trang này dùng thế nào?',
+  stHelpTitle: 'Hướng dẫn trang Thống kê',
+  stHelpBody: `
+<h3>Đây là gì</h3>
+<p>Thống kê tập dữ liệu: mỗi thư mục con của thư mục tập dữ liệu là một ca; đọc các tệp <code>.lobj2</code> trong đó và hiển thị số ca / phần trăm cho từng mục.</p>
+<h3>Thao tác cơ bản</h3>
+<ul>
+<li>Vào <b>thư mục tập dữ liệu</b> (các thư mục con là các ca) rồi bấm "Thống kê".</li>
+<li>Xong sẽ tự ghi <code>stat.csv</code> vào thư mục hiện tại (ghi đè nếu đã có; chỉ localhost). Lần sau mở thư mục sẽ tải thẳng tệp này; bấm "Tạo lại" để tính lại.</li>
+<li>"Tải .csv" lưu dữ liệu đang hiển thị về máy của trình duyệt; "Chuyển vị" đổi dọc (điện thoại) / ngang (máy tính).</li>
+</ul>
+<h3>Các mục trong bảng</h3>
+<table>
+<tr><th>Mục</th><th>Ý nghĩa</th></tr>
+<tr><td>upper / lower</td><td>số ca có hàm trên / dưới và %</td></tr>
+<tr><td>upper files / lower files</td><td>số <b>tệp</b> của mỗi hàm (không phải số ca, không có %). Số tệp ≠ số ca vì một ca có thể có nhiều tệp</td></tr>
+<tr><td>ortho</td><td>số ca chỉnh nha và %</td></tr>
+<tr><td>11–48 …</td><td>số ca có từng răng FDI và %; răng sữa (51–85) có 0 ca thì ẩn</td></tr>
+</table>
+<h3>Ca segment và ca chỉnh nha</h3>
+<ul>
+<li><b>Ca segment</b>: hai tệp của một hàm là <code>lower</code> và <code>lower_study</code> (có đế / không đế); đọc tất cả, FDI lấy hợp.</li>
+<li><b>Ca chỉnh nha</b>: trong một thư mục có từ 2 tệp không phải study trở lên cho cùng một hàm (vd <code>lower_01</code>, <code>lower_14</code>), hoặc tên tệp có <code>stage</code> / <code>step</code>. Có thể nhổ răng giữa các giai đoạn nên FDI khác nhau; vì vậy <b>chỉ đọc tệp đầu tiên của mỗi hàm</b> (theo thứ tự tên tự nhiên), bỏ qua phần còn lại (ghi trong ghi chú).</li>
+</ul>
+<h3>Gộp nhiều tập dữ liệu</h3>
+<p>Bấm "Thống kê" ở thư mục <i>bên trên</i> các tập dữ liệu sẽ gộp các dòng của <code>stat.csv</code> sẵn có trong từng thư mục con (không tính lại); chỉ thư mục con chưa có mới đọc <code>.lobj2</code>. <code>dataset_name</code> được giữ riêng từng dòng nên có thể gộp từng cấp. <code>stat.csv</code> đã lưu là ảnh chụp tại thời điểm đó; nếu dữ liệu đổi, hãy tạo lại ở tập dữ liệu đó trước.</p>
+<h3>Ghi chú</h3>
+<p>Tệp không đọc được, tên tệp và nhãn mâu thuẫn về hàm, FDI của study khác tệp gốc, không có <code>.lobj2</code>, tệp bị bỏ qua ở ca chỉnh nha sẽ được liệt kê dưới bảng.</p>
+<h3>Các cột CSV</h3>
+<p><code>dataset_name</code>, <code>case name</code>, <code>upper</code>, <code>lower</code>, <code>upper_files</code>, <code>lower_files</code>, mọi FDI (0 / 1, gồm răng sữa), <code>remark</code>, <code>ortho</code>.</p>`,
   stName: 'Tên bộ dữ liệu',
   stNameTip: 'Cột đầu của CSV (dataset_name). Mặc định là tên thư mục bỏ tiền tố ACom_; có thể sửa',
   stRun: 'Thống kê',
   stRerun: 'Tạo lại',
   stDownload: '⬇ Tải .csv',
   stDownloadTip: 'Tải dữ liệu đang hiển thị thành stat-{tên bộ dữ liệu}.csv (lưu trên máy của trình duyệt, không ghi vào máy chủ)',
-  stRerunTip: 'Thư mục này đã có stat.csv và đang hiển thị nội dung của nó; bấm để đọc lại mọi tệp .lobj2 và tính lại (tệp chỉ bị ghi đè khi bạn lưu)',
+  stRerunTip: 'Thư mục này đã có stat.csv và đang hiển thị nội dung của nó; bấm để tính lại (xong sẽ tự ghi đè stat.csv)',
   stTranspose: '⇄ Chuyển vị',
   stTransposeTip: 'Dọc (điện thoại) / ngang (máy tính)',
   stColItem: 'Mục',

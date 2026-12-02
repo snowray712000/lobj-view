@@ -5,16 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>lobj-view · stat</title>
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <script type="module" crossorigin src="/assets/stat-CP9xcEF7.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/style-DtilKimn.js">
+    <script type="module" crossorigin src="/assets/stat-kjL_gZ2H.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/style-B8HAtaij.js">
     <link rel="stylesheet" crossorigin href="/assets/style-aej0ul3H.css">
     <link rel="stylesheet" crossorigin href="/assets/stat-CKy4OSPi.css">
     <link rel="stylesheet" crossorigin href="/assets/to-lobj2-Dft0Y1wI.css">
+    <link rel="stylesheet" crossorigin href="/assets/help-uWl2cJyO.css">
   </head>
   <body>
     <main id="l2" class="stat">
       <nav class="topnav" data-i18n-title="navTip" title="切換頁面"><a href="/" data-i18n="navView">檢視</a><a href="/organize" data-i18n="navOrganize">整理</a><a href="/to-lobj2" data-i18n="navToLobj2">轉 lobj2</a><a href="/stat" aria-current="page" data-i18n="navStat">統計</a></nav>
-      <h1 data-i18n="stTitle">資料集統計</h1>
+      <div class="title-row">
+        <h1 data-i18n="stTitle">資料集統計</h1>
+        <button type="button" id="st-help" class="intro-help" data-i18n-title="stHelpTip" title="這一頁怎麼用？">?</button>
+      </div>
       <p class="hint"><span data-i18n="stHint"></span> <a href="/" data-i18n="l2Back">回檢視器</a></p>
       <div class="row">
         <button id="l2-up" type="button" data-i18n="l2Up">↑ 上一層</button>
@@ -36,6 +40,10 @@
       </div>
       <div id="st-remarks"></div>
     </main>
+    <dialog id="help-dlg">
+      <div class="help-head"><b id="help-title"></b><button type="button" id="help-close">✕</button></div>
+      <div id="help-body"></div>
+    </dialog>
     <div id="picker" hidden>
       <div class="dlg-head"><b data-i18n="pickerTitle">選擇資料夾與檔案</b><label class="pk-alpha" data-i18n-title="pickerAlphaTip" title="背景透明度">◐ <input id="picker-alpha" type="range" min="0.3" max="1" step="0.05" value="0.85" /></label><button id="picker-close" type="button">✕</button></div>
       <div id="picker-body">

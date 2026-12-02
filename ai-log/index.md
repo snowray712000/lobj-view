@@ -115,3 +115,6 @@ One entry per session log. Paths are relative to this file.
 
 - [2026/s4/261202c_stat_merge_v1283.md](2026/s4/261202c_stat_merge_v1283.md) — 1.28.3: `/stat` merges sub-folders' existing stat.csv (per-row dataset_name, multi-level), and the manual save button is removed.
   Keywords: stat, merge, stat.csv, dataset_name, loadCsv, remove save button, 1.28.3
+
+- [2026/s4/261202d_stat_help_v1284.md](2026/s4/261202d_stat_help_v1284.md) — 1.28.4: stat page gets a `?` help dialog (zh/en/vi); shared help CSS moved to `help.css`.
+  Keywords: stat, help dialog, intro-help, help.css, i18n, stHelpBody, 1.28.4

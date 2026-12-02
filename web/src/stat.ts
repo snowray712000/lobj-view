@@ -5,6 +5,7 @@ import './apple-color-ios.css';
 import './style.css';
 import './to-lobj2.css';
 import './stat.css';
+import './help.css';
 import { listLobj, type LobjListing } from './lobj';
 import { applyStatic, onLangChange, t } from './i18n';
 import { currentDir, initPicker, recordRecent } from './picker';
@@ -337,6 +338,17 @@ $('l2-path').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') void browse($<HTMLInputElement>('l2-path').value.trim());
 });
 $('l2-up').addEventListener('click', () => cur.parent && void browse(cur.up ?? ''));
+
+const helpDlg = $('help-dlg') as HTMLDialogElement;
+const fillHelp = () => {
+  $('help-title').textContent = t().stHelpTitle;
+  $('help-body').innerHTML = t().stHelpBody;
+};
+fillHelp();
+onLangChange(fillHelp);
+$('st-help').addEventListener('click', () => helpDlg.showModal());
+$('help-close').addEventListener('click', () => helpDlg.close());
+helpDlg.addEventListener('click', (e) => e.target === helpDlg && helpDlg.close()); // 點視窗外的灰幕也關閉
 
 onLangChange(render);
 void browse(new URLSearchParams(location.search).get('path') ?? currentDir());
