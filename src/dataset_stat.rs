@@ -4,7 +4,11 @@
 //!   - `POST /api/stat-save`：把前端組好的 CSV 寫成 `<資料集資料夾>/stat.csv`（UTF-8，含 BOM；只限本機）。
 //!
 //! 一個病例資料夾（例如 `sets141_001`）可能有 2 或 4 個檔（`1_lower` / `1_lower_study` …），仍算一個病例：
-//! 上 / 下顎、FDI 都取聯集。有異常（讀不到、檔名與 label 的上下顎矛盾、study 與原檔 FDI 不同）寫進 remark。
+//! 上 / 下顎、FDI 都取聯集。
+//!
+//! 矯正 case（ortho）：同資料夾同一個顎有 2 個以上「非 study」檔（`lower_01`、`lower_14`…），或檔名含 `stage` / `step`。
+//! 矯正過程可能拔牙，各階段 FDI 不一定相同，但統計只需第一個，所以每個顎只讀排序後的第一個檔，其餘略過（remark 註明）。
+//! 區別：segment case 同顎有 2 檔時是「原檔 + `_study`」（有底 / 沒底），不算矯正。有異常（讀不到、檔名與 label 的上下顎矛盾、study 與原檔 FDI 不同）寫進 remark。
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -40,6 +44,8 @@ pub struct CaseStat {
     pub lower: bool,
     pub fdi: BTreeSet<i8>,
     pub remarks: Vec<String>,
+    /// 是否判定為矯正 case（只讀每個顎的第一個檔）
+    pub ortho: bool,
 }
 
 fn jaw_name(j: Jaw) -> &'static str {
@@ -47,6 +53,66 @@ fn jaw_name(j: Jaw) -> &'static str {
         Jaw::Upper => "upper",
         Jaw::Lower => "lower",
     }
+}
+
+fn fname_lc(p: &Path) -> String {
+    p.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
+}
+
+/// 自然排序比較：連續數字當整數比，其餘逐字元比。
+fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() && j < b.len() {
+        if a[i].is_ascii_digit() && b[j].is_ascii_digit() {
+            let (si, sj) = (i, j);
+            while i < a.len() && a[i].is_ascii_digit() { i += 1 }
+            while j < b.len() && b[j].is_ascii_digit() { j += 1 }
+            let (da, db) = (std::str::from_utf8(&a[si..i]).unwrap().trim_start_matches('0'), std::str::from_utf8(&b[sj..j]).unwrap().trim_start_matches('0'));
+            let o = da.len().cmp(&db.len()).then_with(|| da.cmp(db));
+            if o != std::cmp::Ordering::Equal { return o }
+        } else {
+            if a[i] != b[j] { return a[i].cmp(&b[j]) }
+            i += 1;
+            j += 1;
+        }
+    }
+    (a.len() - i).cmp(&(b.len() - j))
+}
+
+/// 判斷是否矯正 case；是的話每個顎只留第一個（非 study 優先）檔，jaw 無法由檔名判斷的檔照留。
+fn select_files(files: Vec<std::path::PathBuf>, st: &mut CaseStat) -> Vec<std::path::PathBuf> {
+    let info: Vec<(Option<Jaw>, bool)> = files.iter().map(|f| (Jaw::guess_from_path(f), fname_lc(f).contains("study"))).collect();
+    let stage_step = files.iter().any(|f| {
+        let n = fname_lc(f);
+        n.contains("stage") || n.contains("step")
+    });
+    let multi = [Jaw::Upper, Jaw::Lower]
+        .iter()
+        .any(|&j| info.iter().filter(|(g, study)| *g == Some(j) && !study).count() >= 2);
+    if !(stage_step || multi) {
+        return files;
+    }
+    st.ortho = true;
+    let mut seen: HashMap<Jaw, usize> = HashMap::new(); // 顎 → 已選檔的 index
+    for (i, (g, study)) in info.iter().enumerate() {
+        let Some(j) = *g else { continue };
+        match seen.get(&j) {
+            None => { seen.insert(j, i); }
+            Some(&k) if info[k].1 && !study => { seen.insert(j, i); } // 之前選到 study，改選非 study
+            _ => {}
+        }
+    }
+    let mut kept = Vec::new();
+    let mut skipped = 0;
+    for (i, f) in files.into_iter().enumerate() {
+        match info[i].0 {
+            Some(j) if seen.get(&j) != Some(&i) => skipped += 1,
+            _ => kept.push(f),
+        }
+    }
+    st.remarks.push(format!("矯正 case：每個顎只讀第一個檔，略過 {skipped} 個"));
+    kept
 }
 
 /// 統計一個病例資料夾（只看這一層的 `.lobj2`）。
@@ -57,12 +123,14 @@ pub fn stat_dir(dir: &Path) -> Result<CaseStat, String> {
         .filter(|e| e.path().is_file() && e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("lobj2")))
         .map(|e| e.path())
         .collect();
-    files.sort();
+    // 自然排序：lower_2 排在 lower_10 之前
+    files.sort_by(|a, b| natural_cmp(&fname_lc(a), &fname_lc(b)));
     let mut st = CaseStat::default();
     if files.is_empty() {
         st.remarks.push("沒有 .lobj2".into());
         return Ok(st);
     }
+    let files = select_files(files, &mut st);
     // (顎, 是否 study) → 該組的 FDI，用來比對 study 與原檔
     let mut groups: HashMap<(Jaw, bool), BTreeSet<i8>> = HashMap::new();
     for f in &files {
@@ -142,6 +210,7 @@ async fn stat_case(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<St
             "upper": st.upper,
             "lower": st.lower,
             "fdi": st.fdi.iter().collect::<Vec<_>>(),
+            "ortho": st.ortho,
             "remark": st.remarks.join("; "),
         })
         .to_string())
@@ -205,5 +274,45 @@ async fn stat_csv(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<Str
         Ok(Ok(t)) => ([(header::CONTENT_TYPE, "text/csv; charset=utf-8")], t).into_response(),
         Ok(Err((c, m))) => (c, m).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn sel(names: &[&str]) -> (Vec<String>, bool) {
+        let mut files: Vec<PathBuf> = names.iter().map(PathBuf::from).collect();
+        files.sort_by(|a, b| natural_cmp(&fname_lc(a), &fname_lc(b)));
+        let mut st = CaseStat::default();
+        let out = select_files(files, &mut st);
+        (out.iter().map(|p| p.to_string_lossy().into_owned()).collect(), st.ortho)
+    }
+
+    #[test]
+    fn segment_lower_and_study_is_not_ortho() {
+        let (v, o) = sel(&["1_lower.lobj2", "1_lower_study.lobj2", "1_upper.lobj2", "1_upper_study.lobj2"]);
+        assert!(!o);
+        assert_eq!(v.len(), 4);
+    }
+
+    #[test]
+    fn multiple_lowers_is_ortho_first_only() {
+        let (v, o) = sel(&["lower_14.lobj2", "lower_01.lobj2", "upper_01.lobj2", "upper_02.lobj2"]);
+        assert!(o);
+        assert_eq!(v, ["lower_01.lobj2", "upper_01.lobj2"]);
+    }
+
+    #[test]
+    fn step_keyword_is_ortho() {
+        let (v, o) = sel(&["step1_lower.lobj2", "step1_upper.lobj2"]);
+        assert!(o);
+        assert_eq!(v.len(), 2);
+    }
+
+    #[test]
+    fn natural_order() {
+        assert_eq!(natural_cmp("lower_2", "lower_10"), std::cmp::Ordering::Less);
     }
 }

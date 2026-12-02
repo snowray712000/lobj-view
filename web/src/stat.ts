@@ -15,6 +15,8 @@ interface CaseRow {
   lower: boolean;
   fdi: Set<number>;
   remark: string;
+  /** 矯正 case（只讀每顎第一個檔） */
+  ortho: boolean;
 }
 
 /** 所有 FDI：恆牙 11–18 / 21–28 / 31–38 / 41–48，再接乳牙 51–55 / 61–65 / 71–75 / 81–85 */
@@ -57,6 +59,7 @@ function items(): { label: string; n: number }[] {
   return [
     { label: 'upper', n: rows.filter((r) => r.upper).length },
     { label: 'lower', n: rows.filter((r) => r.lower).length },
+    { label: 'ortho', n: rows.filter((r) => r.ortho).length },
     ...FDI.map((f) => ({ label: String(f), n: rows.filter((r) => r.fdi.has(f)).length })),
   ];
 }
@@ -156,6 +159,7 @@ async function loadCsv(path: string): Promise<{ name: string; rows: CaseRow[] } 
     lower: flag(r, 'lower'),
     fdi: new Set(FDI.filter((f) => flag(r, f))),
     remark: ri === undefined ? '' : (r[ri] ?? ''),
+    ortho: flag(r, 'ortho'),
   }));
   return { name: (di !== undefined && tbl[1]?.[di]) || '', rows: data };
 }
@@ -212,10 +216,10 @@ const csvCell = (s: string) => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"
 
 function buildCsv(): string {
   const ds = $<HTMLInputElement>('st-name').value.trim() || defaultName(cur.path);
-  const lines = [['dataset_name', 'case name', 'upper', 'lower', ...FDI.map(String), 'remark'].join(',')];
+  const lines = [['dataset_name', 'case name', 'upper', 'lower', ...FDI.map(String), 'remark', 'ortho'].join(',')];
   for (const r of rows) {
     lines.push(
-      [csvCell(ds), csvCell(r.name), r.upper ? 1 : 0, r.lower ? 1 : 0, ...FDI.map((f) => (r.fdi.has(f) ? 1 : 0)), csvCell(r.remark)].join(','),
+      [csvCell(ds), csvCell(r.name), r.upper ? 1 : 0, r.lower ? 1 : 0, ...FDI.map((f) => (r.fdi.has(f) ? 1 : 0)), csvCell(r.remark), r.ortho ? 1 : 0].join(','),
     );
   }
   return lines.join('\n') + '\n';
@@ -246,10 +250,10 @@ $('st-run').addEventListener('click', async () => {
     try {
       const res = await fetch(`/api/stat-case?path=${encodeURIComponent(join(dir, c))}`);
       if (!res.ok) throw new Error(await res.text());
-      const j = (await res.json()) as { upper: boolean; lower: boolean; fdi: number[]; remark: string };
-      row = { name: c, upper: j.upper, lower: j.lower, fdi: new Set(j.fdi), remark: j.remark };
+      const j = (await res.json()) as { upper: boolean; lower: boolean; fdi: number[]; remark: string; ortho?: boolean };
+      row = { name: c, upper: j.upper, lower: j.lower, fdi: new Set(j.fdi), remark: j.remark, ortho: !!j.ortho };
     } catch (e) {
-      row = { name: c, upper: false, lower: false, fdi: new Set(), remark: e instanceof Error ? e.message : String(e) };
+      row = { name: c, upper: false, lower: false, fdi: new Set(), ortho: false, remark: e instanceof Error ? e.message : String(e) };
     }
     out.push(row);
     bar.value = i + 1;
@@ -259,6 +263,11 @@ $('st-run').addEventListener('click', async () => {
   busy = false;
   bar.hidden = true;
   msg = t().stSummary(rows.length, rows.filter((r) => r.upper).length, rows.filter((r) => r.lower).length, rows.filter((r) => r.remark).length);
+  render();
+  // 統計完自動存檔；遠端（無權限寫檔）時失敗就略過，仍可用「下載 .csv」
+  const summary = msg;
+  if (gen === browseGen && (await saveCsv()) === null) msg = `${summary}　${msg}`;
+  else msg = summary;
   render();
 });
 
@@ -285,7 +294,8 @@ $('st-tr').addEventListener('click', () => {
   render();
 });
 
-$('st-save').addEventListener('click', async () => {
+/** 寫成 <資料夾>/stat.csv；回傳錯誤訊息（成功為 null） */
+async function saveCsv(): Promise<string | null> {
   try {
     const res = await fetch('/api/stat-save', {
       method: 'POST',
@@ -296,9 +306,15 @@ $('st-save').addEventListener('click', async () => {
     msg = t().stSaved(((await res.json()) as { path: string }).path);
     hasCsv = true;
     fresh = false;
+    return null;
   } catch (e) {
-    msg = e instanceof Error ? e.message : String(e);
+    return e instanceof Error ? e.message : String(e);
   }
+}
+
+$('st-save').addEventListener('click', async () => {
+  const err = await saveCsv();
+  if (err) msg = err;
   render();
 });
 

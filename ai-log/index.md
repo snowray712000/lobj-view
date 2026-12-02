@@ -106,3 +106,6 @@ One entry per session log. Paths are relative to this file.
 
 - [2026/s4/261201c_dir_times_v1263.md](2026/s4/261201c_dir_times_v1263.md) — 1.26.3: organize page "fix dates": recompute folder mtime from contents (latest/earliest), innermost first, via `POST /api/dir-times`.
   Keywords: dir-times, fix_dir_times, mtime, latest, earliest, set_dir_mtime, organize, 1.26.3
+
+- [2026/s4/261202a_stat_ortho_v1281.md](2026/s4/261202a_stat_ortho_v1281.md) — 1.28.1: `/stat` detects ortho (矯正) cases (several non-study lower/upper, or stage/step in names), reads only the first file per jaw, adds `ortho` to table/CSV, and auto-saves stat.csv after computing.
+  Keywords: stat, ortho, 矯正, segment, study, select_files, natural_cmp, ortho column, auto-save, stat.csv, 1.28.1
