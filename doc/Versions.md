@@ -2,6 +2,11 @@
 
 版本號規則：第 1 碼為大變動；第 2 碼為小變動，偶數 = 開發中、奇數 = 發佈（例如 1.1.1 發佈，之後小修為 1.1.2；繼續開發為 1.2.x，告一段落發佈 1.3.1）。介面預設只顯示「概要」（x.奇數.1），可切換成顯示全部細節。
 
+### 1.28.2
+- 新功能: 資料集統計新增「檔案數」：`upper files`、`lower files`（檔案數，不是病例數，沒有 %），統計表放在 `lower` 之後；`stat.csv` 在 `upper`、`lower` 兩欄後多 `upper_files`、`lower_files` 兩欄（每個病例的檔案數）。檔案數包含 `_study` 檔與矯正 case 被略過的檔
+- 優化: 統計表的乳牙 FDI（`[5-8][1-8]`）病例數為 0 就不顯示；`stat.csv` 仍保留全部 FDI 欄。舊的 `stat.csv` 沒有檔案數欄，載入時顯示 0，需「重新產生」
+- 工程師筆記: `CaseStat` 多 `upper_files` / `lower_files`（以檔名判斷顎，檔名看不出來且有讀取時改看 label），`/api/stat-case` 回應多 `upper_files`、`lower_files`。使用者在瀏覽器實測 OK #stat-files
+
 ### 1.28.1
 - 新功能: 資料集統計（`/stat`）能辨識「矯正 case」：同資料夾同一個顎有 2 個以上非 study 檔（如 `lower_01`、`lower_14`），或檔名含 `stage` / `step`。矯正 case 每個顎只讀第一個檔（自然排序），其餘略過，不再因拔牙造成各階段 FDI 不同而誤報；`lower` + `lower_study`（有底 / 沒底）仍視為一般 segment case，全部讀取
 - 新功能: 統計表新增 `ortho` 項目（矯正 case 的病例數與 %），`stat.csv` 最後多一欄 `ortho`（1 / 0）；舊的 `stat.csv` 沒有這欄，載入時視為非矯正，需「重新產生」

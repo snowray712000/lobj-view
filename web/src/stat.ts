@@ -17,6 +17,9 @@ interface CaseRow {
   remark: string;
   /** 矯正 case（只讀每顎第一個檔） */
   ortho: boolean;
+  /** 檔案數（上顎 / 下顎） */
+  upperFiles: number;
+  lowerFiles: number;
 }
 
 /** 所有 FDI：恆牙 11–18 / 21–28 / 31–38 / 41–48，再接乳牙 51–55 / 61–65 / 71–75 / 81–85 */
@@ -55,19 +58,24 @@ let browseGen = 0;
 const defaultName = (path: string) => (path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '').replace(/^ACom_/i, '');
 
 /** 統計項目：upper、lower，再來每個 FDI；n = 有這一項的病例數 */
-function items(): { label: string; n: number }[] {
+function items(): { label: string; n: number; files?: boolean }[] {
+  const sum = (k: 'upperFiles' | 'lowerFiles') => rows.reduce((a, r) => a + r[k], 0);
   return [
     { label: 'upper', n: rows.filter((r) => r.upper).length },
     { label: 'lower', n: rows.filter((r) => r.lower).length },
+    // 檔案數（不是病例數，沒有 %）
+    { label: 'upper files', n: sum('upperFiles'), files: true },
+    { label: 'lower files', n: sum('lowerFiles'), files: true },
     { label: 'ortho', n: rows.filter((r) => r.ortho).length },
-    ...FDI.map((f) => ({ label: String(f), n: rows.filter((r) => r.fdi.has(f)).length })),
+    // 乳牙（/[5-8][1-8]/）病例數為 0 就不顯示
+    ...FDI.map((f) => ({ label: String(f), n: rows.filter((r) => r.fdi.has(f)).length })).filter((i) => i.n > 0 || !/^[5-8][1-8]$/.test(i.label)),
   ];
 }
 
 function render(): void {
   const tt = t();
   const total = rows.length;
-  const pct = (n: number) => (total ? `${((n * 100) / total).toFixed(1)}` : '');
+  const pct = (n: number, isFiles?: boolean) => (total && !isFiles ? `${((n * 100) / total).toFixed(1)}` : '');
   const its = items();
   const z = (n: number) => (n ? '' : ' z');
   $('st-table').innerHTML = !total
@@ -76,10 +84,10 @@ function render(): void {
       ? // 橫式（電腦）：項目橫排，兩列 = 病例數、%
         `<tr><th class="hd">${esc(tt.stColItem)}</th>${its.map((i) => `<th>${i.label}</th>`).join('')}</tr>` +
         `<tr><td class="hd">${esc(tt.stColCount)}</td>${its.map((i) => `<td class="n${z(i.n)}">${i.n}</td>`).join('')}</tr>` +
-        `<tr><td class="hd">${esc(tt.stColPct)}</td>${its.map((i) => `<td class="n${z(i.n)}">${pct(i.n)}</td>`).join('')}</tr>`
+        `<tr><td class="hd">${esc(tt.stColPct)}</td>${its.map((i) => `<td class="n${z(i.n)}">${pct(i.n, i.files)}</td>`).join('')}</tr>`
       : // 直式（手機）：每個項目一列
         `<tr><th>${esc(tt.stColItem)}</th><th>${esc(tt.stColCount)}</th><th>${esc(tt.stColPct)}</th></tr>` +
-        its.map((i) => `<tr><td class="hd">${i.label}</td><td class="n${z(i.n)}">${i.n}</td><td class="n${z(i.n)}">${pct(i.n)}</td></tr>`).join('');
+        its.map((i) => `<tr><td class="hd">${i.label}</td><td class="n${z(i.n)}">${i.n}</td><td class="n${z(i.n)}">${pct(i.n, i.files)}</td></tr>`).join('');
   const withRemark = rows.filter((r) => r.remark);
   $('st-remarks').innerHTML = withRemark.length
     ? `<b>${esc(tt.stRemarks)}</b><ul>${withRemark.map((r) => `<li>${esc(r.name)}：<span class="warn">${esc(r.remark)}</span></li>`).join('')}</ul>`
@@ -151,6 +159,10 @@ async function loadCsv(path: string): Promise<{ name: string; rows: CaseRow[] } 
     const i = col.get(String(k));
     return i !== undefined && r[i]?.trim() === '1';
   };
+  const num = (r: string[], k: string) => {
+    const i = col.get(k);
+    return i === undefined ? 0 : Number(r[i]) || 0;
+  };
   const di = col.get('dataset_name');
   const ri = col.get('remark');
   const data = tbl.slice(1).map((r) => ({
@@ -160,6 +172,8 @@ async function loadCsv(path: string): Promise<{ name: string; rows: CaseRow[] } 
     fdi: new Set(FDI.filter((f) => flag(r, f))),
     remark: ri === undefined ? '' : (r[ri] ?? ''),
     ortho: flag(r, 'ortho'),
+    upperFiles: num(r, 'upper_files'),
+    lowerFiles: num(r, 'lower_files'),
   }));
   return { name: (di !== undefined && tbl[1]?.[di]) || '', rows: data };
 }
@@ -216,10 +230,10 @@ const csvCell = (s: string) => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"
 
 function buildCsv(): string {
   const ds = $<HTMLInputElement>('st-name').value.trim() || defaultName(cur.path);
-  const lines = [['dataset_name', 'case name', 'upper', 'lower', ...FDI.map(String), 'remark', 'ortho'].join(',')];
+  const lines = [['dataset_name', 'case name', 'upper', 'lower', 'upper_files', 'lower_files', ...FDI.map(String), 'remark', 'ortho'].join(',')];
   for (const r of rows) {
     lines.push(
-      [csvCell(ds), csvCell(r.name), r.upper ? 1 : 0, r.lower ? 1 : 0, ...FDI.map((f) => (r.fdi.has(f) ? 1 : 0)), csvCell(r.remark), r.ortho ? 1 : 0].join(','),
+      [csvCell(ds), csvCell(r.name), r.upper ? 1 : 0, r.lower ? 1 : 0, r.upperFiles, r.lowerFiles, ...FDI.map((f) => (r.fdi.has(f) ? 1 : 0)), csvCell(r.remark), r.ortho ? 1 : 0].join(','),
     );
   }
   return lines.join('\n') + '\n';
@@ -250,10 +264,10 @@ $('st-run').addEventListener('click', async () => {
     try {
       const res = await fetch(`/api/stat-case?path=${encodeURIComponent(join(dir, c))}`);
       if (!res.ok) throw new Error(await res.text());
-      const j = (await res.json()) as { upper: boolean; lower: boolean; fdi: number[]; remark: string; ortho?: boolean };
-      row = { name: c, upper: j.upper, lower: j.lower, fdi: new Set(j.fdi), remark: j.remark, ortho: !!j.ortho };
+      const j = (await res.json()) as { upper: boolean; lower: boolean; fdi: number[]; remark: string; ortho?: boolean; upper_files?: number; lower_files?: number };
+      row = { name: c, upper: j.upper, lower: j.lower, fdi: new Set(j.fdi), remark: j.remark, ortho: !!j.ortho, upperFiles: j.upper_files ?? 0, lowerFiles: j.lower_files ?? 0 };
     } catch (e) {
-      row = { name: c, upper: false, lower: false, fdi: new Set(), ortho: false, remark: e instanceof Error ? e.message : String(e) };
+      row = { name: c, upper: false, lower: false, fdi: new Set(), ortho: false, upperFiles: 0, lowerFiles: 0, remark: e instanceof Error ? e.message : String(e) };
     }
     out.push(row);
     bar.value = i + 1;

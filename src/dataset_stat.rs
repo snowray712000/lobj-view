@@ -46,6 +46,9 @@ pub struct CaseStat {
     pub remarks: Vec<String>,
     /// 是否判定為矯正 case（只讀每個顎的第一個檔）
     pub ortho: bool,
+    /// 上 / 下顎的檔案數（含矯正 case 被略過的、study 檔；以檔名判斷，檔名無法判斷的再看 label）
+    pub upper_files: usize,
+    pub lower_files: usize,
 }
 
 fn jaw_name(j: Jaw) -> &'static str {
@@ -130,6 +133,13 @@ pub fn stat_dir(dir: &Path) -> Result<CaseStat, String> {
         st.remarks.push("沒有 .lobj2".into());
         return Ok(st);
     }
+    for f in &files {
+        match Jaw::guess_from_path(f) {
+            Some(Jaw::Upper) => st.upper_files += 1,
+            Some(Jaw::Lower) => st.lower_files += 1,
+            None => {}
+        }
+    }
     let files = select_files(files, &mut st);
     // (顎, 是否 study) → 該組的 FDI，用來比對 study 與原檔
     let mut groups: HashMap<(Jaw, bool), BTreeSet<i8>> = HashMap::new();
@@ -175,6 +185,9 @@ pub fn stat_dir(dir: &Path) -> Result<CaseStat, String> {
             }
             continue;
         }
+        if by_name.is_none() && has_u != has_l {
+            if has_u { st.upper_files += 1 } else { st.lower_files += 1 }
+        }
         st.upper |= has_u;
         st.lower |= has_l;
         if let Some(j) = by_name.or(if has_u != has_l { Some(if has_u { Jaw::Upper } else { Jaw::Lower }) } else { None }) {
@@ -211,6 +224,8 @@ async fn stat_case(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<St
             "lower": st.lower,
             "fdi": st.fdi.iter().collect::<Vec<_>>(),
             "ortho": st.ortho,
+            "upper_files": st.upper_files,
+            "lower_files": st.lower_files,
             "remark": st.remarks.join("; "),
         })
         .to_string())
