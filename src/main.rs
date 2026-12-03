@@ -2,6 +2,9 @@ mod assoc;
 mod convert_dir;
 mod dataset_stat;
 mod downsample;
+mod pose;
+mod pose_dir;
+mod swap_lr;
 mod instance;
 mod lobj_api;
 mod stats;
@@ -137,6 +140,29 @@ enum Cmd {
         #[arg(long)]
         dry_run: bool,
     },
+    /// 對資料夾（含子資料夾）下所有 .lobj2 做姿態正規化，輸出 <資料夾>/poses.csv
+    /// （上下顎、label 左右檢查與判定 ok / swap / check、U 形擬合、標準座標系的原點與三軸）。
+    PoseDir {
+        /// 要處理的資料夾。
+        dir: PathBuf,
+        /// 一律用全部網格（預設：有牙齒 label 時只用牙齒）。
+        #[arg(long)]
+        whole_mesh: bool,
+    },
+    /// 把 .lobj2 的 FDI label 左右對換（1x↔2x、3x↔4x、5x↔6x、7x↔8x），只改 label。
+    /// 給 poses.csv 時只換 verdict = swap 的檔（動手前重新檢查，重跑不會換回去），
+    /// 並預設備份到 csv 所在資料夾旁的 <資料夾名>_lr_backup；給 .lobj2 則直接對換。
+    SwapLr {
+        /// poses.csv 或 .lobj2 檔，可多個。
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
+        /// 原檔備份到這個資料夾（保留相對路徑；已存在的備份不覆蓋）。
+        #[arg(long)]
+        backup: Option<PathBuf>,
+        /// 只列出會對換哪些檔，不寫入。
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// 產生本機 CA 與憑證，並顯示其他裝置該怎麼信任它。
     Trust {
         /// 同時把 CA 匯入這台機器的信任清單（Windows / macOS）。
@@ -159,6 +185,8 @@ async fn main() -> anyhow::Result<()> {
     match args.cmd {
         Some(Cmd::Update { check }) => return update::run_cli(check),
         Some(Cmd::ConvertDir { dir, delete_old, dry_run }) => return convert_dir::run(&dir, delete_old, dry_run),
+        Some(Cmd::PoseDir { dir, whole_mesh }) => return pose_dir::run(&dir, whole_mesh),
+        Some(Cmd::SwapLr { inputs, backup, dry_run }) => return swap_lr::run(&inputs, backup, dry_run),
         Some(Cmd::Trust { install, sans }) => return run_trust(install, &sans),
         Some(Cmd::Register { ext }) => {
             let exts = if ext.is_empty() {
@@ -262,6 +290,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(lobj_api::router(shared.clone()))
         .merge(dataset_stat::router(shared.clone()))
         .merge(downsample::router(shared.clone()))
+        .merge(pose::router(shared.clone()))
         .merge(assoc::router(shared.clone()))
         .merge(update::router(shared.clone()))
         .merge(zipsync::router(shared.clone()));

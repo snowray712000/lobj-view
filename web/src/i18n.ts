@@ -219,6 +219,44 @@ const zh = {
   dsCount: '點數',
   dsCountTip: (v: number) => `目標點數（此模型頂點 ${v}，超過則全取）`,
   dsSeedTip: '亂數種子：同種子得到同樣的結果',
+  poseTitle: '姿態正規化',
+  poseTip: '算出牙弓的標準座標系，產生一個轉到標準姿態的新物件（試作）',
+  poseTeethOnly: '只用牙齒（需要 label）',
+  poseTeethOnlyTip: '有牙齒 label 時只用牙齒的網格算；取消勾選 = 用全部網格（含牙齦、底座），等同沒有 label 時的作法，可用來比較',
+  poseRun: '正規化',
+  poseRunning: '計算中…',
+  poseFail: (m: string) => `姿態正規化失敗：${m}`,
+  poseDone: (r: { jaw: string; used: string; teeth: number; z_from: string; planarity: number; fit_ratio: number; lr_deg: number | null; ms: number }) =>
+    `${r.jaw === 'upper' ? '上顎' : '下顎'}，${r.used === 'teeth' ? `只用牙齒（${r.teeth} 顆）` : '全部網格（沒有牙齒 label）'}，${r.ms.toFixed(2)} ms\n` +
+    `牙尖方向：${r.z_from === 'area-normals' ? '面積加權法向量' : '頂點法向量加總'}；平面度 ${r.planarity.toFixed(3)}\n` +
+    `U 形擬合殘差比 ${r.fit_ratio.toFixed(3)}${r.fit_ratio > 0.7 ? '　⚠ 前後方向不確定' : ''}\n` +
+    `左右檢查 ${r.lr_deg == null ? '—（沒有兩側的牙齒 label）' : `${r.lr_deg.toFixed(1)}°${r.lr_deg > 90 ? '　⚠ 幾何與 label 左右相反' : ''}`}`,
+  poseHelpTip: '姿態正規化怎麼算？',
+  poseHelpTitle: '姿態正規化說明',
+  poseHelpBody: `
+<h3>這是什麼</h3>
+<p>把模型轉到「標準座標系」，產生一個新物件（原物件不變、不寫檔）。有牙齒 label 時只看牙齒，沒有 label（.stl 等）時用整個網格。</p>
+<h3>座標定義（解剖方向）</h3>
+<ul>
+<li><b>z</b>：朝病人頭頂。<b>下顎</b>咬合面朝 +z（牙尖朝上），<b>上顎</b>咬合面朝 −z（牙尖朝下）；同一人的上下顎正規化後會像咬合時那樣上下相對。</li>
+<li><b>y</b>：朝前（門牙那一側）。</li>
+<li><b>x</b> = y × z：病人右側。</li>
+<li><b>原點</b>：所用表面的面積加權質心。</li>
+</ul>
+<h3>怎麼算</h3>
+<ol>
+<li>PCA：以三角形面積為權重做主成分分析（等同在表面上均勻取點，不受網格疏密影響）。最短的主軸 = 咬合面法向。</li>
+<li>牙尖朝哪邊：面積加權法向量總和（牙冠是開口朝牙根的殼，總和指向牙尖）。模型若是封閉的（有底座）總和接近 0，改用頂點法向量直接加總（牙齒網格較密，總和偏向牙尖）。</li>
+<li>前後：在咬合平面上用二次曲線擬合牙弓（兩個主軸方向各試一次，取殘差小的），U 形開口朝後，頂點那側是前方。</li>
+<li>上下顎：下顎 z = 牙尖方向，上顎 z = 牙尖的反方向；x = y × z。</li>
+</ol>
+<h3>結果怎麼看</h3>
+<ul>
+<li><b>平面度</b> = λ最小 ÷ λ中間：越小越像平面。</li>
+<li><b>U 形擬合殘差比</b>：選中方向的殘差 ÷ 另一個方向。越小越確定；接近 1 表示看不出 U 形（例如局部掃描），前後可能判錯。</li>
+<li><b>左右檢查</b>（有 label 才有）：右側牙（1、4 象限）− 左側牙 的方向與 +x 的夾角。接近 0° 正常；接近 180° 表示幾何與 label 左右相反：label 左右標反，或模型本身是鏡像。label 左右標反可用命令列 <code>lobj-view swap-lr</code> 對換。</li>
+<li><b>用顏色目測</b>（檔案本身沒有顏色、用預設 label 配色時）：2、3 象限（病人左側）是亮色系，1、4 象限（病人右側）是暗色系。正規化後應該是 −x 那側亮、+x 那側暗；反過來就是 label 左右標反。</li>
+</ul>`,
   dsRun: '採樣',
   dsRunning: '採樣中…',
   dsDone: (n: number, ms: string, mean: string, v: string) => `${n} 點，${ms} ms，最近鄰距 平均 ${mean}、變異數 ${v}`,
@@ -887,6 +925,44 @@ const en: Dict = {
   dsCount: 'points',
   dsCountTip: (v) => `Target point count (this model has ${v} vertices; all are taken if exceeded)`,
   dsSeedTip: 'Random seed: same seed gives the same result',
+  poseTitle: 'pose normalization',
+  poseTip: 'Compute the canonical frame of the arch and add a new object moved into the canonical pose (prototype)',
+  poseTeethOnly: 'teeth only (needs labels)',
+  poseTeethOnlyTip: 'With tooth labels, use only the tooth mesh; unchecked = whole mesh (gingiva, base included), the same as without labels, for comparison',
+  poseRun: 'Normalize',
+  poseRunning: 'Computing…',
+  poseFail: (m) => `Pose normalization failed: ${m}`,
+  poseDone: (r) =>
+    `${r.jaw === 'upper' ? 'upper' : 'lower'} jaw, ${r.used === 'teeth' ? `teeth only (${r.teeth})` : 'whole mesh (no tooth labels)'}, ${r.ms.toFixed(2)} ms\n` +
+    `cusp direction: ${r.z_from === 'area-normals' ? 'area-weighted normals' : 'sum of vertex normals'}; planarity ${r.planarity.toFixed(3)}\n` +
+    `U-fit residual ratio ${r.fit_ratio.toFixed(3)}${r.fit_ratio > 0.7 ? '  ⚠ front/back uncertain' : ''}\n` +
+    `left/right check ${r.lr_deg == null ? '— (no tooth labels on both sides)' : `${r.lr_deg.toFixed(1)}°${r.lr_deg > 90 ? '  ⚠ geometry and labels are left/right opposite' : ''}`}`,
+  poseHelpTip: 'How is pose normalization computed?',
+  poseHelpTitle: 'Pose normalization',
+  poseHelpBody: `
+<h3>What it is</h3>
+<p>Moves the model into a canonical frame and adds it as a new object (the original is unchanged; nothing is written). With tooth labels only the teeth are used; without labels (.stl etc.) the whole mesh is used.</p>
+<h3>Frame (anatomical)</h3>
+<ul>
+<li><b>z</b>: toward the top of the head. <b>Lower</b> jaw occlusal surface faces +z (cusps up), <b>upper</b> faces −z (cusps down); both jaws of one patient end up facing each other as in occlusion.</li>
+<li><b>y</b>: forward (incisor side).</li>
+<li><b>x</b> = y × z: the patient's right.</li>
+<li><b>Origin</b>: area-weighted centroid of the used surface.</li>
+</ul>
+<h3>How</h3>
+<ol>
+<li>PCA weighted by triangle area (same as sampling the surface uniformly, so mesh density does not matter). Shortest axis = occlusal normal.</li>
+<li>Which way the cusps are: area-weighted normal sum (a crown is a shell open toward the root, so the sum points to the cusps). For a closed model (with a base) the sum is near 0, so the plain sum of vertex normals is used instead (teeth are meshed more densely, so it leans toward the cusps).</li>
+<li>Front/back: fit a quadratic to the arch in the occlusal plane (both principal directions are tried, the smaller residual wins); the U opens backward, its apex is the front.</li>
+<li>Jaw: lower z = cusp direction, upper z = opposite; x = y × z.</li>
+</ol>
+<h3>Reading the result</h3>
+<ul>
+<li><b>Planarity</b> = λmin ÷ λmid: smaller is flatter.</li>
+<li><b>U-fit residual ratio</b>: residual of the chosen direction ÷ the other one. Smaller is more certain; near 1 means no clear U (e.g. a partial scan) and front/back may be wrong.</li>
+<li><b>Left/right check</b> (labels only): angle between (right teeth, quadrants 1/4 − left teeth) and +x. Near 0° is fine; near 180° means geometry and labels are left/right opposite: the labels are swapped or the model itself is mirrored. Swapped labels can be fixed with the command <code>lobj-view swap-lr</code>.</li>
+<li><b>Check by color</b> (when the file has no colors of its own and the default label colors are used): quadrants 2/3 (patient left) are bright, quadrants 1/4 (patient right) are dark. After normalization the −x side should be bright and the +x side dark; the other way round means the labels are swapped left/right.</li>
+</ul>`,
   dsRun: 'Sample',
   dsRunning: 'Sampling…',
   dsDone: (n, ms, mean, v) => `${n} points, ${ms} ms, NN distance mean ${mean}, variance ${v}`,
@@ -1550,6 +1626,44 @@ const vi: Dict = {
   dsCount: 'số điểm',
   dsCountTip: (v) => `Số điểm mục tiêu (mô hình có ${v} đỉnh; vượt quá thì lấy hết)`,
   dsSeedTip: 'Hạt giống ngẫu nhiên: cùng hạt giống cho cùng kết quả',
+  poseTitle: 'chuẩn hóa tư thế',
+  poseTip: 'Tính hệ tọa độ chuẩn của cung răng và thêm một đối tượng mới đã đưa về tư thế chuẩn (thử nghiệm)',
+  poseTeethOnly: 'chỉ dùng răng (cần nhãn)',
+  poseTeethOnlyTip: 'Có nhãn răng thì chỉ dùng lưới răng; bỏ chọn = dùng toàn bộ lưới (gồm nướu, đế), giống như khi không có nhãn, để so sánh',
+  poseRun: 'Chuẩn hóa',
+  poseRunning: 'Đang tính…',
+  poseFail: (m) => `Chuẩn hóa tư thế thất bại: ${m}`,
+  poseDone: (r) =>
+    `hàm ${r.jaw === 'upper' ? 'trên' : 'dưới'}, ${r.used === 'teeth' ? `chỉ dùng răng (${r.teeth})` : 'toàn bộ lưới (không có nhãn răng)'}, ${r.ms.toFixed(2)} ms\n` +
+    `hướng múi răng: ${r.z_from === 'area-normals' ? 'pháp tuyến có trọng số diện tích' : 'tổng pháp tuyến đỉnh'}; độ phẳng ${r.planarity.toFixed(3)}\n` +
+    `tỉ lệ sai số khớp chữ U ${r.fit_ratio.toFixed(3)}${r.fit_ratio > 0.7 ? '  ⚠ trước/sau chưa chắc chắn' : ''}\n` +
+    `kiểm tra trái/phải ${r.lr_deg == null ? '— (không có nhãn răng hai bên)' : `${r.lr_deg.toFixed(1)}°${r.lr_deg > 90 ? '  ⚠ hình học và nhãn ngược trái/phải' : ''}`}`,
+  poseHelpTip: 'Chuẩn hóa tư thế được tính thế nào?',
+  poseHelpTitle: 'Chuẩn hóa tư thế',
+  poseHelpBody: `
+<h3>Đây là gì</h3>
+<p>Đưa mô hình về hệ tọa độ chuẩn và thêm thành một đối tượng mới (đối tượng gốc không đổi, không ghi tệp). Có nhãn răng thì chỉ dùng răng; không có nhãn (.stl …) thì dùng toàn bộ lưới.</p>
+<h3>Hệ tọa độ (theo giải phẫu)</h3>
+<ul>
+<li><b>z</b>: hướng lên đỉnh đầu. Mặt nhai <b>hàm dưới</b> hướng +z (múi lên), <b>hàm trên</b> hướng −z (múi xuống); hai hàm của cùng bệnh nhân sẽ đối diện nhau như khi cắn.</li>
+<li><b>y</b>: hướng ra trước (phía răng cửa).</li>
+<li><b>x</b> = y × z: bên phải bệnh nhân.</li>
+<li><b>Gốc</b>: trọng tâm theo diện tích của bề mặt được dùng.</li>
+</ul>
+<h3>Cách tính</h3>
+<ol>
+<li>PCA có trọng số diện tích tam giác (như lấy mẫu đều trên bề mặt, không phụ thuộc mật độ lưới). Trục ngắn nhất = pháp tuyến mặt nhai.</li>
+<li>Múi răng hướng về đâu: tổng pháp tuyến có trọng số diện tích (thân răng là vỏ hở về phía chân răng, tổng hướng về múi). Mô hình kín (có đế) thì tổng gần 0, khi đó dùng tổng pháp tuyến đỉnh (răng có lưới dày hơn nên tổng nghiêng về múi).</li>
+<li>Trước/sau: khớp đường cong bậc hai cho cung răng trên mặt nhai (thử cả hai trục chính, lấy sai số nhỏ hơn); chữ U mở về phía sau, đỉnh là phía trước.</li>
+<li>Hàm: hàm dưới z = hướng múi, hàm trên z = ngược lại; x = y × z.</li>
+</ol>
+<h3>Đọc kết quả</h3>
+<ul>
+<li><b>Độ phẳng</b> = λnhỏ nhất ÷ λgiữa: càng nhỏ càng phẳng.</li>
+<li><b>Tỉ lệ sai số khớp chữ U</b>: sai số hướng được chọn ÷ hướng còn lại. Càng nhỏ càng chắc; gần 1 là không thấy rõ chữ U (ví dụ quét một phần), trước/sau có thể sai.</li>
+<li><b>Kiểm tra trái/phải</b> (chỉ khi có nhãn): góc giữa (răng bên phải, góc phần tư 1/4 − bên trái) và +x. Gần 0° là bình thường; gần 180° là hình học và nhãn ngược trái/phải: nhãn bị đổi hoặc mô hình bị lấy đối xứng. Nhãn bị đổi trái/phải có thể sửa bằng lệnh <code>lobj-view swap-lr</code>.</li>
+<li><b>Kiểm tra bằng màu</b> (khi tệp không có màu riêng và dùng màu nhãn mặc định): góc phần tư 2/3 (bên trái bệnh nhân) màu sáng, góc phần tư 1/4 (bên phải bệnh nhân) màu tối. Sau khi chuẩn hóa, phía −x phải sáng và phía +x tối; ngược lại nghĩa là nhãn bị đổi trái/phải.</li>
+</ul>`,
   dsRun: 'Lấy mẫu',
   dsRunning: 'Đang lấy mẫu…',
   dsDone: (n, ms, mean, v) => `${n} điểm, ${ms} ms, khoảng cách lân cận gần nhất TB ${mean}, phương sai ${v}`,

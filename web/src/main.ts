@@ -167,6 +167,8 @@ interface Loaded {
   labels: Int8Array | null;
   /** downsample 產生的點雲（不是從後端載入的檔案）；值為來源檔案 */
   dsFrom?: string;
+  /** 姿態正規化產生的網格（不是從後端載入的檔案）；值為來源檔案 */
+  poseFrom?: string;
 }
 const loaded = new Map<string, Loaded>();
 // 各檔案的屬性（alpha / color）。取消選取後仍保留，再選回來時沿用。
@@ -541,6 +543,104 @@ function buildDetail(card: HTMLElement): void {
     card.appendChild(jawRow);
   }
   if (loaded.has(f)) card.appendChild(buildDownsample(f));
+  const lf = loaded.get(f);
+  if (lf && !lf.dsFrom && !lf.poseFrom) card.appendChild(buildPose(f));
+}
+
+// --- 姿態正規化（試作）：後端（Rust，POST /api/pose）用 FDI label 算出標準座標系，回傳 4×4 矩陣；
+// 前端複製來源網格、套上矩陣，加成一個新物件（解剖方向：z = 頭頂〔下顎牙尖朝上、上顎朝下〕、y = 朝前、x = 病人右側） ---
+let poseSeq = 0;
+let poseOpen = false;
+/** 有牙齒 label 時只用牙齒（關掉 = 用全部網格，等同沒有 label 時的作法，用來比較） */
+let poseTeethOnly = true;
+/** 各來源檔最後一次姿態正規化的結果訊息 */
+const poseMsgOf = new Map<string, string>();
+interface PoseRes {
+  matrix: number[];
+  jaw: Jaw;
+  used: 'teeth' | 'all';
+  teeth: number;
+  z_from: 'area-normals' | 'vertex-normals';
+  planarity: number;
+  fit_ratio: number;
+  lr_deg: number | null;
+  ms: number;
+}
+function buildPose(f: string): HTMLElement {
+  const box = document.createElement('details');
+  box.className = 'ds pose';
+  box.open = poseOpen;
+  box.addEventListener('toggle', () => (poseOpen = box.open));
+  const sum = document.createElement('summary');
+  sum.textContent = t().poseTitle;
+  sum.title = t().poseTip;
+  sum.appendChild(helpBtn(t().poseHelpTip, () => [t().poseHelpTitle, t().poseHelpBody]));
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ds-run';
+  btn.textContent = t().poseRun;
+  const msg = document.createElement('div');
+  msg.className = 'ds-msg';
+  msg.textContent = poseMsgOf.get(f) ?? '';
+  btn.addEventListener('click', () => void runPose(f, btn, msg));
+  const only = document.createElement('label');
+  only.className = 'row';
+  only.title = t().poseTeethOnlyTip;
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = poseTeethOnly;
+  cb.addEventListener('change', () => (poseTeethOnly = cb.checked));
+  const cbText = document.createElement('span');
+  cbText.textContent = t().poseTeethOnly;
+  only.append(cb, cbText);
+  const btns = document.createElement('div');
+  btns.className = 'ds-btns';
+  btns.append(btn);
+  box.append(sum, only, btns, msg);
+  return box;
+}
+
+async function runPose(f: string, btn: HTMLButtonElement, msg: HTMLElement): Promise<void> {
+  const src = loaded.get(f);
+  if (!src) return;
+  btn.disabled = true;
+  msg.textContent = t().poseRunning;
+  let res: PoseRes;
+  try {
+    const r = await fetch('/api/pose', {
+      method: 'POST',
+      headers: { 'X-Lobj-Requested': '1', 'Content-Type': 'application/json' },
+      // 有牙齒 label 時後端以 label 為準；沒有時用這裡的上 / 下顎（label → 各檔指定 → 檔名 regex）
+      body: JSON.stringify({
+        path: f,
+        jaw: src.labelJaw && src.labelJaw !== 'both' ? src.labelJaw : (src.jaw ?? effectiveJaw(f)),
+        teeth_only: poseTeethOnly,
+      }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    res = await r.json();
+  } catch (e) {
+    poseMsgOf.set(f, t().poseFail(e instanceof Error ? e.message : String(e)));
+    btn.disabled = false;
+    msg.textContent = poseMsgOf.get(f)!;
+    return;
+  }
+  if (loaded.get(f) !== src) return; // 期間來源被卸載 / 重載
+  const geom = (src.mesh.geometry as THREE.BufferGeometry).clone();
+  geom.applyMatrix4(new THREE.Matrix4().fromArray(res.matrix)); // 位置與法向量一起轉
+  geom.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: meshSide() }));
+  const built: Loaded = { ...src, mesh, info: { ...src.info }, poseFrom: f };
+  const key = `${f}#pose${++poseSeq}`;
+  active = activeFile(); // 固定作用中物件：新物件加入後，面板仍停在原本選的物件
+  selected.add(key);
+  loaded.set(key, built);
+  const sp = getProps(f); // 沿用來源的顏色設定
+  Object.assign(getProps(key), { color: sp.color, mix: sp.mix });
+  scene.add(mesh);
+  updateProps(key);
+  poseMsgOf.set(f, t().poseDone(res));
+  renderPanel();
 }
 
 // --- downsample（採樣試作）：後端（Rust，POST /api/downsample）採樣、算均勻度、附加到 downsamples.csv；

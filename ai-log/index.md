@@ -134,3 +134,11 @@ One entry per session log. Paths are relative to this file.
   Keywords: downsample, help, intro-help, help-dlg, Osada, FPS, PointNet++, Yuksel, Poisson disk, Open3D, 1.30.6
 - [2026/s4/261202l_curv_help_v1307.md](2026/s4/261202l_curv_help_v1307.md) — 1.30.7: curv help icon (formula, sources, modes, smoothing, clip), zh / en / vi.
   Keywords: curvature, curv, help, normal variation, Rusinkiewicz, Taubin, Meyer, mini-help, 1.30.7
+- [2026/s4/261203a_pose_normalization_v201.md](2026/s4/261203a_pose_normalization_v201.md) — 2.0.1: 「姿態正規化」 prototype: backend computes the canonical frame from FDI labels (tooth-centroid PCA, gingiva sign, left/right tooth pairs), frontend adds the transformed copy.
+  Keywords: pose normalization, canonical frame, occlusal plane, PCA, SVD, Jacobi, FDI, gingiva, tooth pairs, missing teeth, /api/pose, pose.rs, poseFrom, 2.0.1
+- [2026/s4/261203b_pose_anatomical_v202.md](2026/s4/261203b_pose_anatomical_v202.md) — 2.0.2: pose normalization switched to anatomical frame (upper cusps down) and the user's pipeline (area-weighted PCA, normal-sum cusp direction, quadratic U fit); teeth-only toggle; found ACom/BCom upper labels left/right opposite to geometry.
+  Keywords: pose normalization, anatomical frame, area-weighted PCA, vertex normals, quadratic fit, U shape, teeth_only, lr_deg, mirrored labels, ACom, BCom, Teeth3DS, 2.0.2
+- [2026/s4/261203c_pose_dir_v203.md](2026/s4/261203c_pose_dir_v203.md) — 2.0.3: `lobj-view pose-dir` batch pose normalization → poses.csv with label left/right verdict (ok / swap / check) and canonical axes; found 741 swapped files in ACom / BCom.
+  Keywords: pose-dir, poses.csv, batch, verdict, swap, lr_deg, fit_warn, canonical axes, ACom, BCom, Teeth3DS, 2.0.3
+- [2026/s4/261203d_swap_lr_v204.md](2026/s4/261203d_swap_lr_v204.md) — 2.0.4: `lobj-view swap-lr` FDI label left/right swap (byte-level, label section only); applied to the 741 swap files from poses.csv with backup; re-run pose-dir all ok.
+  Keywords: swap-lr, label swap, FDI, left right, poses.csv, backup, _lr_backup, idempotent recheck, pose-dir, 2.0.4
