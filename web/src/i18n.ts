@@ -223,14 +223,40 @@ const zh = {
   poseTip: '算出牙弓的標準座標系，產生一個轉到標準姿態的新物件（試作）',
   poseTeethOnly: '只用牙齒（需要 label）',
   poseTeethOnlyTip: '有牙齒 label 時只用牙齒的網格算；取消勾選 = 用全部網格（含牙齦、底座），等同沒有 label 時的作法，可用來比較',
+  poseRobust: '穩健（封閉模型看底座）',
+  poseRobustTip: '用全部網格時：封閉模型（有底座）改用「平坦底座朝牙根」判斷牙尖方向，並去掉底座那半邊重算咬合平面。開口掃描不受影響',
   poseRun: '正規化',
   poseRunning: '計算中…',
   poseFail: (m: string) => `姿態正規化失敗：${m}`,
   poseDone: (r: { jaw: string; used: string; teeth: number; z_from: string; planarity: number; fit_ratio: number; lr_deg: number | null; ms: number }) =>
-    `${r.jaw === 'upper' ? '上顎' : '下顎'}，${r.used === 'teeth' ? `只用牙齒（${r.teeth} 顆）` : '全部網格（沒有牙齒 label）'}，${r.ms.toFixed(2)} ms\n` +
-    `牙尖方向：${r.z_from === 'area-normals' ? '面積加權法向量' : '頂點法向量加總'}；平面度 ${r.planarity.toFixed(3)}\n` +
+    `${r.jaw === 'upper' ? '上顎' : '下顎'}，${r.used === 'teeth' ? `只用牙齒（${r.teeth} 顆）` : r.used === 'all-robust' ? '全部網格（穩健）' : '全部網格'}，${r.ms.toFixed(2)} ms\n` +
+    `牙尖方向：${r.z_from === 'area-normals' ? '面積加權法向量' : r.z_from === 'flat-base' ? '平坦底座（封閉模型）' : '頂點法向量加總'}；平面度 ${r.planarity.toFixed(3)}\n` +
     `U 形擬合殘差比 ${r.fit_ratio.toFixed(3)}${r.fit_ratio > 0.7 ? '　⚠ 前後方向不確定' : ''}\n` +
     `左右檢查 ${r.lr_deg == null ? '—（沒有兩側的牙齒 label）' : `${r.lr_deg.toFixed(1)}°${r.lr_deg > 90 ? '　⚠ 幾何與 label 左右相反' : ''}`}`,
+  poseAiTitle: 'AI 姿態（pose-ai）',
+  poseAiTip: '在伺服器上用內嵌模型算 AI 的標準座標系（不需要 Python），寫成網格旁的 <檔名>.pose.json 並套用；看過後可接受 / 退回，結果寫回 sidecar。也可以先用 lobj-view pose-ai 批次算好',
+  poseAiApply: '套用 AI 姿態',
+  poseAiReload: '重新讀取 sidecar',
+  poseAiAccept: '✓ 接受',
+  poseAiReject: '✗ 退回',
+  poseAiClear: '清除審核',
+  poseAiNote: '備註（退回原因，選填）',
+  poseAiLoading: '讀取 sidecar…',
+  poseAiRun: '計算 AI 姿態',
+  poseAiRerun: '重算',
+  poseAiRunning: '計算中…（TTA 16 次，約幾秒）',
+  poseAiRerunConfirm: '已有審核結果，重算會清除。繼續？',
+  poseAiK: 'TTA 次數',
+  poseAiKTip: 'TTA 次數（1–64，預設 16）：越多越穩、越慢；分散度（信心指標）至少要 2 次才有意義',
+  poseAiJawAuto: '上下顎：自動',
+  poseAiJawUpper: '上顎',
+  poseAiJawLower: '下顎',
+  poseAiInfo: (d: { jaw: string; jaw_from: string; scan: string; method: string; spread_deg: number; low_conf: boolean; model: string; created: string; review: null | { status: string; note: string; at: string } }) =>
+    `${d.jaw === 'upper' ? '上顎' : '下顎'}（${d.jaw_from === 'label' ? 'label' : d.jaw_from === 'name' ? '檔名' : d.jaw_from === 'arg' ? '指定' : '猜的'}），` +
+    `${d.scan === 'full' ? '全口' : '局部'}，${d.method}\n` +
+    `TTA 分散度 ${d.spread_deg.toFixed(1)}°${d.low_conf ? '　⚠ 低信心，請目測' : ''}\n` +
+    `模型 ${d.model}，${d.created.slice(0, 16).replace('T', ' ')}\n` +
+    `審核：${d.review == null ? '未審' : `${d.review.status === 'accept' ? '✓ 接受' : '✗ 退回'}（${d.review.at.slice(0, 16).replace('T', ' ')}）${d.review.note ? `：${d.review.note}` : ''}`}`,
   poseHelpTip: '姿態正規化怎麼算？',
   poseHelpTitle: '姿態正規化說明',
   poseHelpBody: `
@@ -246,7 +272,7 @@ const zh = {
 <h3>怎麼算</h3>
 <ol>
 <li>PCA：以三角形面積為權重做主成分分析（等同在表面上均勻取點，不受網格疏密影響）。最短的主軸 = 咬合面法向。</li>
-<li>牙尖朝哪邊：面積加權法向量總和（牙冠是開口朝牙根的殼，總和指向牙尖）。模型若是封閉的（有底座）總和接近 0，改用頂點法向量直接加總（牙齒網格較密，總和偏向牙尖）。</li>
+<li>牙尖朝哪邊：面積加權法向量總和（牙冠是開口朝牙根的殼，總和指向牙尖）。模型若是封閉的（有底座）總和接近 0，改用頂點法向量直接加總（牙齒網格較密，總和偏向牙尖）。勾選「穩健」時改看平坦底座：法向量幾乎平行咬合面法向的面積，多的那側是底座 = 牙根側（實測 240703 BCom 的封閉模型，頂點法向量法有 5–13% 選反，底座法降到約 1%）；再只留朝牙尖那半邊（去掉底座）重算咬合平面。開口掃描不做這步：留下的牙齦、上顎腭兩側不對稱，反而越修越歪。</li>
 <li>前後：在咬合平面上用二次曲線擬合牙弓（兩個主軸方向各試一次，取殘差小的），U 形開口朝後，頂點那側是前方。</li>
 <li>上下顎：下顎 z = 牙尖方向，上顎 z = 牙尖的反方向；x = y × z。</li>
 </ol>
@@ -929,14 +955,40 @@ const en: Dict = {
   poseTip: 'Compute the canonical frame of the arch and add a new object moved into the canonical pose (prototype)',
   poseTeethOnly: 'teeth only (needs labels)',
   poseTeethOnlyTip: 'With tooth labels, use only the tooth mesh; unchecked = whole mesh (gingiva, base included), the same as without labels, for comparison',
+  poseRobust: 'robust (closed models: use the base)',
+  poseRobustTip: 'Whole mesh only: for closed models (with a base) the flat base marks the root side for the cusp direction, and the base half is dropped before refitting the occlusal plane. Open scans are unaffected',
   poseRun: 'Normalize',
   poseRunning: 'Computing…',
   poseFail: (m) => `Pose normalization failed: ${m}`,
   poseDone: (r) =>
-    `${r.jaw === 'upper' ? 'upper' : 'lower'} jaw, ${r.used === 'teeth' ? `teeth only (${r.teeth})` : 'whole mesh (no tooth labels)'}, ${r.ms.toFixed(2)} ms\n` +
-    `cusp direction: ${r.z_from === 'area-normals' ? 'area-weighted normals' : 'sum of vertex normals'}; planarity ${r.planarity.toFixed(3)}\n` +
+    `${r.jaw === 'upper' ? 'upper' : 'lower'} jaw, ${r.used === 'teeth' ? `teeth only (${r.teeth})` : r.used === 'all-robust' ? 'whole mesh (robust)' : 'whole mesh'}, ${r.ms.toFixed(2)} ms\n` +
+    `cusp direction: ${r.z_from === 'area-normals' ? 'area-weighted normals' : r.z_from === 'flat-base' ? 'flat base (closed model)' : 'sum of vertex normals'}; planarity ${r.planarity.toFixed(3)}\n` +
     `U-fit residual ratio ${r.fit_ratio.toFixed(3)}${r.fit_ratio > 0.7 ? '  ⚠ front/back uncertain' : ''}\n` +
     `left/right check ${r.lr_deg == null ? '— (no tooth labels on both sides)' : `${r.lr_deg.toFixed(1)}°${r.lr_deg > 90 ? '  ⚠ geometry and labels are left/right opposite' : ''}`}`,
+  poseAiTitle: 'AI pose (pose-ai)',
+  poseAiTip: 'Computes the AI canonical frame on the server with the built-in model (no Python), writes <file>.pose.json next to the mesh and applies it; after checking you can accept / reject, written back to the sidecar. You can also batch it first with lobj-view pose-ai',
+  poseAiApply: 'Apply AI pose',
+  poseAiReload: 'Reload sidecar',
+  poseAiAccept: '✓ Accept',
+  poseAiReject: '✗ Reject',
+  poseAiClear: 'Clear review',
+  poseAiNote: 'note (reason for rejecting, optional)',
+  poseAiLoading: 'Reading sidecar…',
+  poseAiRun: 'Compute AI pose',
+  poseAiRerun: 'Recompute',
+  poseAiRunning: 'Computing… (TTA ×16, a few seconds)',
+  poseAiRerunConfirm: 'This file has a review; recomputing clears it. Continue?',
+  poseAiK: 'TTA runs',
+  poseAiKTip: 'Number of TTA runs (1–64, default 16): more = steadier but slower; the spread (confidence) needs at least 2',
+  poseAiJawAuto: 'Jaw: auto',
+  poseAiJawUpper: 'Upper',
+  poseAiJawLower: 'Lower',
+  poseAiInfo: (d) =>
+    `${d.jaw === 'upper' ? 'upper' : 'lower'} jaw (${d.jaw_from === 'label' ? 'labels' : d.jaw_from === 'name' ? 'file name' : d.jaw_from === 'arg' ? 'given' : 'guessed'}), ` +
+    `${d.scan === 'full' ? 'full arch' : 'partial'}, ${d.method}\n` +
+    `TTA spread ${d.spread_deg.toFixed(1)}°${d.low_conf ? '  ⚠ low confidence, check by eye' : ''}\n` +
+    `model ${d.model}, ${d.created.slice(0, 16).replace('T', ' ')}\n` +
+    `review: ${d.review == null ? 'not reviewed' : `${d.review.status === 'accept' ? '✓ accepted' : '✗ rejected'} (${d.review.at.slice(0, 16).replace('T', ' ')})${d.review.note ? `: ${d.review.note}` : ''}`}`,
   poseHelpTip: 'How is pose normalization computed?',
   poseHelpTitle: 'Pose normalization',
   poseHelpBody: `
@@ -952,7 +1004,7 @@ const en: Dict = {
 <h3>How</h3>
 <ol>
 <li>PCA weighted by triangle area (same as sampling the surface uniformly, so mesh density does not matter). Shortest axis = occlusal normal.</li>
-<li>Which way the cusps are: area-weighted normal sum (a crown is a shell open toward the root, so the sum points to the cusps). For a closed model (with a base) the sum is near 0, so the plain sum of vertex normals is used instead (teeth are meshed more densely, so it leans toward the cusps).</li>
+<li>Which way the cusps are: area-weighted normal sum (a crown is a shell open toward the root, so the sum points to the cusps). For a closed model (with a base) the sum is near 0, so the plain sum of vertex normals is used instead (teeth are meshed more densely, so it leans toward the cusps). With “robust” the flat base is used instead: the side with more area whose normals are almost parallel to the occlusal normal is the base = root side (on 240703 BCom closed models the vertex-normal rule picks the wrong side 5–13% of the time, the base rule about 1%); then only the cusp-side half is kept (base dropped) to refit the occlusal plane. Open scans skip this step: the remaining gingiva / palate is asymmetric and the plane gets worse.</li>
 <li>Front/back: fit a quadratic to the arch in the occlusal plane (both principal directions are tried, the smaller residual wins); the U opens backward, its apex is the front.</li>
 <li>Jaw: lower z = cusp direction, upper z = opposite; x = y × z.</li>
 </ol>
@@ -1630,14 +1682,40 @@ const vi: Dict = {
   poseTip: 'Tính hệ tọa độ chuẩn của cung răng và thêm một đối tượng mới đã đưa về tư thế chuẩn (thử nghiệm)',
   poseTeethOnly: 'chỉ dùng răng (cần nhãn)',
   poseTeethOnlyTip: 'Có nhãn răng thì chỉ dùng lưới răng; bỏ chọn = dùng toàn bộ lưới (gồm nướu, đế), giống như khi không có nhãn, để so sánh',
+  poseRobust: 'ổn định (mô hình kín: dựa vào đế)',
+  poseRobustTip: 'Chỉ khi dùng toàn bộ lưới: mô hình kín (có đế) dùng mặt đế phẳng (phía chân răng) để xác định hướng múi, và bỏ nửa phía đế rồi tính lại mặt nhai. Bản quét hở không bị ảnh hưởng',
   poseRun: 'Chuẩn hóa',
   poseRunning: 'Đang tính…',
   poseFail: (m) => `Chuẩn hóa tư thế thất bại: ${m}`,
   poseDone: (r) =>
-    `hàm ${r.jaw === 'upper' ? 'trên' : 'dưới'}, ${r.used === 'teeth' ? `chỉ dùng răng (${r.teeth})` : 'toàn bộ lưới (không có nhãn răng)'}, ${r.ms.toFixed(2)} ms\n` +
-    `hướng múi răng: ${r.z_from === 'area-normals' ? 'pháp tuyến có trọng số diện tích' : 'tổng pháp tuyến đỉnh'}; độ phẳng ${r.planarity.toFixed(3)}\n` +
+    `hàm ${r.jaw === 'upper' ? 'trên' : 'dưới'}, ${r.used === 'teeth' ? `chỉ dùng răng (${r.teeth})` : r.used === 'all-robust' ? 'toàn bộ lưới (ổn định)' : 'toàn bộ lưới'}, ${r.ms.toFixed(2)} ms\n` +
+    `hướng múi răng: ${r.z_from === 'area-normals' ? 'pháp tuyến có trọng số diện tích' : r.z_from === 'flat-base' ? 'đế phẳng (mô hình kín)' : 'tổng pháp tuyến đỉnh'}; độ phẳng ${r.planarity.toFixed(3)}\n` +
     `tỉ lệ sai số khớp chữ U ${r.fit_ratio.toFixed(3)}${r.fit_ratio > 0.7 ? '  ⚠ trước/sau chưa chắc chắn' : ''}\n` +
     `kiểm tra trái/phải ${r.lr_deg == null ? '— (không có nhãn răng hai bên)' : `${r.lr_deg.toFixed(1)}°${r.lr_deg > 90 ? '  ⚠ hình học và nhãn ngược trái/phải' : ''}`}`,
+  poseAiTitle: 'tư thế AI (pose-ai)',
+  poseAiTip: 'Tính hệ tọa độ chuẩn của AI trên máy chủ bằng mô hình tích hợp (không cần Python), ghi <tên tệp>.pose.json cạnh lưới và áp dụng; sau khi xem có thể chấp nhận / từ chối, kết quả ghi lại vào sidecar. Cũng có thể tính hàng loạt trước bằng lobj-view pose-ai',
+  poseAiApply: 'Áp dụng tư thế AI',
+  poseAiReload: 'Đọc lại sidecar',
+  poseAiAccept: '✓ Chấp nhận',
+  poseAiReject: '✗ Từ chối',
+  poseAiClear: 'Xóa đánh giá',
+  poseAiNote: 'ghi chú (lý do từ chối, tùy chọn)',
+  poseAiLoading: 'Đang đọc sidecar…',
+  poseAiRun: 'Tính tư thế AI',
+  poseAiRerun: 'Tính lại',
+  poseAiRunning: 'Đang tính… (TTA ×16, vài giây)',
+  poseAiRerunConfirm: 'Tệp đã có đánh giá; tính lại sẽ xóa. Tiếp tục?',
+  poseAiK: 'Số lần TTA',
+  poseAiKTip: 'Số lần TTA (1–64, mặc định 16): nhiều hơn = ổn định hơn nhưng chậm hơn; độ phân tán (độ tin cậy) cần ít nhất 2 lần',
+  poseAiJawAuto: 'Hàm: tự động',
+  poseAiJawUpper: 'Hàm trên',
+  poseAiJawLower: 'Hàm dưới',
+  poseAiInfo: (d) =>
+    `hàm ${d.jaw === 'upper' ? 'trên' : 'dưới'} (${d.jaw_from === 'label' ? 'nhãn' : d.jaw_from === 'name' ? 'tên tệp' : d.jaw_from === 'arg' ? 'chỉ định' : 'đoán'}), ` +
+    `${d.scan === 'full' ? 'toàn hàm' : 'một phần'}, ${d.method}\n` +
+    `độ phân tán TTA ${d.spread_deg.toFixed(1)}°${d.low_conf ? '  ⚠ độ tin cậy thấp, hãy kiểm tra bằng mắt' : ''}\n` +
+    `mô hình ${d.model}, ${d.created.slice(0, 16).replace('T', ' ')}\n` +
+    `đánh giá: ${d.review == null ? 'chưa xem' : `${d.review.status === 'accept' ? '✓ chấp nhận' : '✗ từ chối'} (${d.review.at.slice(0, 16).replace('T', ' ')})${d.review.note ? `: ${d.review.note}` : ''}`}`,
   poseHelpTip: 'Chuẩn hóa tư thế được tính thế nào?',
   poseHelpTitle: 'Chuẩn hóa tư thế',
   poseHelpBody: `
@@ -1653,7 +1731,7 @@ const vi: Dict = {
 <h3>Cách tính</h3>
 <ol>
 <li>PCA có trọng số diện tích tam giác (như lấy mẫu đều trên bề mặt, không phụ thuộc mật độ lưới). Trục ngắn nhất = pháp tuyến mặt nhai.</li>
-<li>Múi răng hướng về đâu: tổng pháp tuyến có trọng số diện tích (thân răng là vỏ hở về phía chân răng, tổng hướng về múi). Mô hình kín (có đế) thì tổng gần 0, khi đó dùng tổng pháp tuyến đỉnh (răng có lưới dày hơn nên tổng nghiêng về múi).</li>
+<li>Múi răng hướng về đâu: tổng pháp tuyến có trọng số diện tích (thân răng là vỏ hở về phía chân răng, tổng hướng về múi). Mô hình kín (có đế) thì tổng gần 0, khi đó dùng tổng pháp tuyến đỉnh (răng có lưới dày hơn nên tổng nghiêng về múi). Khi chọn “ổn định” thì dựa vào đế phẳng: phía có nhiều diện tích với pháp tuyến gần song song pháp tuyến mặt nhai là đế = phía chân răng (đo trên mô hình kín 240703 BCom: cách pháp tuyến đỉnh chọn sai 5–13%, cách đế khoảng 1%); sau đó chỉ giữ nửa phía múi (bỏ đế) để tính lại mặt nhai. Bản quét hở bỏ qua bước này: nướu / vòm miệng còn lại không đối xứng nên mặt phẳng càng lệch.</li>
 <li>Trước/sau: khớp đường cong bậc hai cho cung răng trên mặt nhai (thử cả hai trục chính, lấy sai số nhỏ hơn); chữ U mở về phía sau, đỉnh là phía trước.</li>
 <li>Hàm: hàm dưới z = hướng múi, hàm trên z = ngược lại; x = y × z.</li>
 </ol>

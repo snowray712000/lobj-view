@@ -23,7 +23,7 @@ const CSV_NAME: &str = "poses.csv";
 const HEADER: &str = "path,jaw,used,teeth,verdict,lr_deg,fit_ratio,fit_warn,planarity,z_from,ms,\
 ox,oy,oz,xx,xy,xz,yx,yy,yz,zx,zy,zz,error";
 
-fn collect(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+pub(crate) fn collect(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     let mut entries: Vec<_> = std::fs::read_dir(dir)?.collect::<Result<_, _>>()?;
     entries.sort_by_key(|e| e.file_name());
     for e in entries {
@@ -47,7 +47,7 @@ pub fn verdict(lr_deg: Option<f64>) -> &'static str {
     }
 }
 
-fn csv_cell(s: &str) -> String {
+pub(crate) fn csv_cell(s: &str) -> String {
     if s.contains([',', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() }
 }
 

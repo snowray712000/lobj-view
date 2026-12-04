@@ -1,7 +1,8 @@
 //! 姿態正規化（pose normalization）試作的後端：算出牙弓的「標準座標系」。
 //!
 //! `POST /api/pose`（只限本機、需 `X-Lobj-Requested`）
-//!   body：`{ "path": 相對 --dir 的檔案, "jaw": "upper"|"lower"|null, "teeth_only"?: bool（預設 true） }`
+//!   body：`{ "path": 相對 --dir 的檔案, "jaw": "upper"|"lower"|null, "teeth_only"?: bool（預設 true）,
+//!           "robust"?: bool（預設 false，見下面「穩健選項」） }`
 //!   （有牙齒 label 時以 label 判斷上下顎）
 //!   回應：`{ "matrix": [16 個數，column-major，原座標 → 標準座標], "jaw", "used", "teeth", "z_from",
 //!           "planarity", "fit_ratio", "lr_deg", "ms" }`
@@ -24,6 +25,14 @@
 //! 4. 前後：投影到咬合平面上，在兩個主軸方向各試一次二次曲線擬合（v = a·u² + b·u + c 與反過來），
 //!    殘差小的那個是 U 形；U 的開口朝後，所以「朝前」= −sign(a) × 擬合的應變數軸。
 //! 5. 上下顎：下顎 z = 朝牙尖；上顎 z = 朝牙尖的反方向。y 再與 z 正交化，x = y × z。
+//! 穩健選項（`PoseOpts::robust`，試作第 3 步；只在用全部網格時生效，GT 的「只用牙齒」不受影響）：
+//! - 封閉模型（有補底，面積加權法向量總和 ≈ 0）改用「平坦底座」判斷牙尖方向：法向量與咬合面法向
+//!   幾乎平行（|cos| > 0.95）的面積，兩側比較，平坦面積多的那側是底座 = 牙根側。
+//!   以前的「頂點法向量直接加總」只取決於網格疏密，在 240703 BCom 的封閉模型上約 5–13% 選反。
+//! - 去底座修正（只對封閉模型）：決定牙尖方向後，只保留朝牙尖那側上半部（面積加權高度中位數以上）的
+//!   三角形重做 PCA，疊代 3 次；原點、U 形擬合也改用保留的三角形。開口掃描不做：切掉下半部後
+//!   留下的牙齦 / 上顎腭兩側不對稱，疊代反而越修越歪（Teeth3DS 上顎實測 9.7° → 19°）。
+//!
 //! 6. 檢查值 `lr_deg`（有 label 才有）：病人右側牙（1、4、5、8 象限）重心 − 左側牙重心，投影後與 +x 的夾角。
 //!    接近 0 正常；接近 180 表示幾何與 label 的左右相反（label 左右標反，或模型本身是鏡像）。
 
@@ -49,7 +58,7 @@ pub fn router(shared: Arc<Shared>) -> Router {
     Router::new().route("/api/pose", post(pose)).with_state(shared)
 }
 
-type V3 = [f64; 3];
+pub(crate) type V3 = [f64; 3];
 fn sub(a: V3, b: V3) -> V3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
@@ -94,7 +103,7 @@ pub fn tooth(label: i32) -> Option<(i32, i32)> {
     }
     Some((q, t))
 }
-fn is_upper_q(q: i32) -> bool {
+pub(crate) fn is_upper_q(q: i32) -> bool {
     matches!(q, 1 | 2 | 5 | 6)
 }
 fn is_left_q(q: i32) -> bool {
@@ -152,11 +161,11 @@ pub struct Pose {
     pub z: V3,
     pub origin: V3,
     pub jaw: Jaw,
-    /// 用了哪些三角形："teeth"（只有牙齒）| "all"（沒有牙齒 label）
+    /// 用了哪些三角形："teeth"（只有牙齒）| "teeth+gum"（牙齒 + 膨脹的牙齦）| "all"（全部網格）| "all-robust"（全部網格 + 穩健作法）
     pub used: &'static str,
     /// 牙齒 label 的種類數（沒有 label 為 0；`used` 為 all 時也照算）
     pub teeth: usize,
-    /// 朝牙尖方向怎麼決定的："area-normals" | "vertex-normals"
+    /// 朝牙尖方向怎麼決定的："area-normals" | "flat-base" | "vertex-normals"
     pub z_from: &'static str,
     /// λ最小 / λ中間：越小越像平面（咬合面法向越可靠）
     pub planarity: f64,
@@ -228,9 +237,115 @@ fn quad_fit(uv: &[(f64, f64, f64)]) -> Option<(f64, f64)> {
     Some((coef[0], (res / wsum).sqrt()))
 }
 
+/// 姿態正規化的選項
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PoseOpts {
+    /// 有牙齒 label 時只用牙齒的三角形（false = 一律用全部網格，label 只拿來判斷上下顎與左右檢查）
+    pub teeth_only: bool,
+    /// 穩健作法（平坦底座判斷牙尖方向 + 去牙齦修正），只在用全部網格時生效
+    pub robust: bool,
+    /// 只用牙齒時，再加上與牙齒測地距離 ≤ 此值（mm）的牙齦：模擬不完美的牙齒遮罩（AI 分割往牙齦多切一圈）
+    pub dilate_mm: Option<f64>,
+}
+
 /// 算出標準座標系。`jaw_hint`：沒有牙齒 label 時用來決定上 / 下顎。
 /// `teeth_only`：有牙齒 label 時只用牙齒的三角形（false = 一律用全部網格，label 只拿來判斷上下顎與左右檢查）。
 pub fn normalize(obj: &lobj::LabeledObject, jaw_hint: Option<Jaw>, teeth_only: bool) -> Result<Pose, String> {
+    normalize_opts(obj, jaw_hint, PoseOpts { teeth_only, ..Default::default() })
+}
+
+/// 從所有牙齒頂點沿網格邊做 Dijkstra，回傳測地距離 ≤ `max` 的頂點（含牙齒本身）
+fn dilate(v: &[V3], tris: &[[u32; 3]], seed: &[bool], max: f64) -> Vec<bool> {
+    geodesic_within(v, tris, seed, None, max)
+}
+
+/// 從 `seed` 頂點沿網格邊做 Dijkstra，回傳測地距離 ≤ `max` 的頂點（含 seed）。
+/// `pass`：只能經過（並納入）這些頂點；None = 全部可經過。
+pub(crate) fn geodesic_within(v: &[V3], tris: &[[u32; 3]], seed: &[bool], pass: Option<&[bool]>, max: f64) -> Vec<bool> {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let n = v.len();
+    let mut deg = vec![0u32; n + 1];
+    for t in tris {
+        for k in 0..3 {
+            deg[t[k] as usize + 1] += 2;
+        }
+    }
+    for i in 0..n {
+        deg[i + 1] += deg[i];
+    }
+    let mut adj = vec![0u32; deg[n] as usize];
+    let mut fill = deg.clone();
+    for t in tris {
+        for k in 0..3 {
+            let (a, b, c) = (t[k] as usize, t[(k + 1) % 3], t[(k + 2) % 3]);
+            adj[fill[a] as usize] = b;
+            adj[fill[a] as usize + 1] = c;
+            fill[a] += 2;
+        }
+    }
+    let mut dist = vec![f64::INFINITY; n];
+    let mut heap = BinaryHeap::new();
+    for i in 0..n {
+        if seed[i] {
+            dist[i] = 0.0;
+            heap.push((Reverse(0u64), i));
+        }
+    }
+    while let Some((Reverse(dk), i)) = heap.pop() {
+        let d = f64::from_bits(dk);
+        if d > dist[i] {
+            continue;
+        }
+        for &j in &adj[deg[i] as usize..deg[i + 1] as usize] {
+            let j = j as usize;
+            if pass.is_some_and(|p| !p[j]) {
+                continue;
+            }
+            let nd = d + norm(sub(v[i], v[j]));
+            if nd <= max && nd < dist[j] {
+                dist[j] = nd;
+                heap.push((Reverse(nd.to_bits()), j)); // 非負 f64 的位元順序 = 數值順序
+            }
+        }
+    }
+    dist.iter().map(|d| d.is_finite()).collect()
+}
+
+/// 面積加權 PCA：回傳 (原點, 特徵值, 特徵向量)，由小到大
+pub(crate) fn wpca(tc: &[(V3, f64)], keep: &[bool]) -> Option<(V3, [f64; 3], [V3; 3])> {
+    let mut wsum = 0.0;
+    let mut o = [0.0; 3];
+    for ((g, w), &k) in tc.iter().zip(keep) {
+        if k {
+            wsum += w;
+            for i in 0..3 {
+                o[i] += w * g[i];
+            }
+        }
+    }
+    if wsum <= 0.0 {
+        return None;
+    }
+    o = scale(o, 1.0 / wsum);
+    let mut cov = [[0.0; 3]; 3];
+    for ((g, w), &k) in tc.iter().zip(keep) {
+        if k {
+            let d = sub(*g, o);
+            for i in 0..3 {
+                for j in 0..3 {
+                    cov[i][j] += w * d[i] * d[j];
+                }
+            }
+        }
+    }
+    let (vals, vecs) = eig_sym3(cov);
+    Some((o, vals, vecs))
+}
+
+/// 同 [`normalize`]，可指定選項
+pub fn normalize_opts(obj: &lobj::LabeledObject, jaw_hint: Option<Jaw>, opts: PoseOpts) -> Result<Pose, String> {
+    let teeth_only = opts.teeth_only;
     let v: Vec<V3> = obj.vertices.iter().map(|p| [p[0] as f64, p[1] as f64, p[2] as f64]).collect();
     let labels: Vec<i32> = match &obj.labels {
         Some(l) if l.len() == v.len() => l.iter().map(|&l| l as i32).collect(),
@@ -264,10 +379,15 @@ pub fn normalize(obj: &lobj::LabeledObject, jaw_hint: Option<Jaw>, teeth_only: b
 
     // 1. 選三角形
     let use_teeth = teeth_only && !sums.is_empty();
+    let robust = opts.robust && !use_teeth;
+    let mask: Vec<bool> = match opts.dilate_mm {
+        Some(d) if use_teeth && d > 0.0 => dilate(&v, &obj.triangles, &is_tooth, d),
+        _ => is_tooth.clone(),
+    };
     let tris: Vec<&[u32; 3]> = obj
         .triangles
         .iter()
-        .filter(|t| !use_teeth || t.iter().all(|&i| is_tooth[i as usize]))
+        .filter(|t| !use_teeth || t.iter().all(|&i| mask[i as usize]))
         .collect();
     if tris.is_empty() {
         return Err("沒有可用的三角形".into());
@@ -275,7 +395,6 @@ pub fn normalize(obj: &lobj::LabeledObject, jaw_hint: Option<Jaw>, teeth_only: b
 
     // 2. 面積加權 PCA
     let mut area_sum = 0.0;
-    let mut origin = [0.0; 3];
     let mut nsum = [0.0; 3]; // 面積加權法向量總和（×2）
     let mut tc: Vec<(V3, f64)> = Vec::with_capacity(tris.len());
     for t in &tris {
@@ -285,7 +404,6 @@ pub fn normalize(obj: &lobj::LabeledObject, jaw_hint: Option<Jaw>, teeth_only: b
         let g = scale([a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2]], 1.0 / 3.0);
         for k in 0..3 {
             nsum[k] += n[k];
-            origin[k] += w * g[k];
         }
         area_sum += w;
         tc.push((g, w));
@@ -293,23 +411,35 @@ pub fn normalize(obj: &lobj::LabeledObject, jaw_hint: Option<Jaw>, teeth_only: b
     if area_sum <= 0.0 {
         return Err("三角形面積為 0".into());
     }
-    origin = scale(origin, 1.0 / area_sum);
-    let mut cov = [[0.0; 3]; 3];
-    for (g, w) in &tc {
-        let d = sub(*g, origin);
-        for i in 0..3 {
-            for j in 0..3 {
-                cov[i][j] += w * d[i] * d[j];
-            }
-        }
-    }
-    let (vals, vecs) = eig_sym3(cov);
+    let mut keep = vec![true; tc.len()];
+    let (mut origin, mut vals, mut vecs) = wpca(&tc, &keep).ok_or("三角形面積為 0")?;
     let n0 = unit(vecs[0]).ok_or("咬合面法向退化")?;
-    let planarity = if vals[1] > 1e-12 { vals[0].max(0.0) / vals[1] } else { f64::INFINITY };
 
     // 3. 朝牙尖方向
+    // 平坦底座：法向量幾乎平行 n0 的面積，兩側各算
+    let flat = || {
+        let (mut pos, mut neg) = (0.0, 0.0);
+        for t in &tris {
+            let (a, b, c) = (v[t[0] as usize], v[t[1] as usize], v[t[2] as usize]);
+            let n = cross(sub(b, a), sub(c, a));
+            let l = norm(n);
+            if l <= 0.0 {
+                continue;
+            }
+            let cs = dot(n, n0) / l;
+            if cs > 0.95 {
+                pos += l * 0.5;
+            } else if cs < -0.95 {
+                neg += l * 0.5;
+            }
+        }
+        // 底座要夠大且明顯偏一側才採用
+        (pos.max(neg) > 0.02 * area_sum && pos.max(neg) > 2.0 * pos.min(neg)).then(|| if neg > pos { n0 } else { scale(n0, -1.0) })
+    };
     let (occl, z_from) = if norm(nsum) * 0.5 > 0.05 * area_sum {
         (if dot(nsum, n0) >= 0.0 { n0 } else { scale(n0, -1.0) }, "area-normals")
+    } else if let Some(o) = robust.then(flat).flatten() {
+        (o, "flat-base")
     } else {
         let vn = crate::downsample::vertex_normals(&obj.vertices, &obj.triangles);
         let mut s = [0.0; 3];
@@ -329,9 +459,38 @@ pub fn normalize(obj: &lobj::LabeledObject, jaw_hint: Option<Jaw>, teeth_only: b
         (if dot(s, n0) >= 0.0 { n0 } else { scale(n0, -1.0) }, "vertex-normals")
     };
 
+    // 3b. 去底座修正（只對封閉模型）：只留朝牙尖那側上半部重做 PCA。
+    //     開口掃描（Teeth3DS）不做：切掉下半部後留下的牙齦 / 上顎腭兩側不對稱，疊代會越修越歪（實測 9.7° → 19°）
+    let mut occl = occl;
+    if robust && z_from != "area-normals" {
+        for _ in 0..3 {
+            let mut hs: Vec<(f64, f64)> = tc.iter().map(|(g, w)| (dot(sub(*g, origin), occl), *w)).collect();
+            let mut sorted = hs.clone();
+            sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let half = sorted.iter().map(|x| x.1).sum::<f64>() * 0.5;
+            let mut acc = 0.0;
+            let mut thr = f64::NEG_INFINITY;
+            for (h, w) in &sorted {
+                acc += w;
+                if acc >= half {
+                    thr = *h;
+                    break;
+                }
+            }
+            for (k, (h, _)) in keep.iter_mut().zip(hs.drain(..)) {
+                *k = h >= thr;
+            }
+            let Some((o, va, ve)) = wpca(&tc, &keep) else { break };
+            let Some(z) = unit(ve[0]) else { break };
+            occl = if dot(z, occl) >= 0.0 { z } else { scale(z, -1.0) };
+            (origin, vals, vecs) = (o, va, ve);
+        }
+    }
+    let planarity = if vals[1] > 1e-12 { vals[0].max(0.0) / vals[1] } else { f64::INFINITY };
+
     // 4. 前後：咬合平面上兩個方向各做一次二次擬合
     let (e1, e2) = (vecs[2], vecs[1]); // 最長、次長
-    let uv: Vec<(f64, f64, f64)> = tc.iter().map(|(g, w)| {
+    let uv: Vec<(f64, f64, f64)> = tc.iter().zip(&keep).filter(|(_, k)| **k).map(|((g, w), _)| {
         let d = sub(*g, origin);
         (dot(d, e1), dot(d, e2), *w)
     }).collect();
@@ -358,7 +517,13 @@ pub fn normalize(obj: &lobj::LabeledObject, jaw_hint: Option<Jaw>, teeth_only: b
         _ => None,
     };
 
-    Ok(Pose { x, y, z, origin, jaw, used: if use_teeth { "teeth" } else { "all" }, teeth: sums.len(), z_from, planarity, fit_ratio, lr_deg })
+    let used = match (use_teeth, robust, opts.dilate_mm.is_some_and(|d| d > 0.0)) {
+        (true, _, true) => "teeth+gum",
+        (true, _, false) => "teeth",
+        (false, true, _) => "all-robust",
+        (false, false, _) => "all",
+    };
+    Ok(Pose { x, y, z, origin, jaw, used, teeth: sums.len(), z_from, planarity, fit_ratio, lr_deg })
 }
 
 async fn pose(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body): Json<serde_json::Value>) -> Response {
@@ -374,6 +539,7 @@ async fn pose(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body):
         _ => None,
     };
     let teeth_only = body.get("teeth_only").and_then(|v| v.as_bool()).unwrap_or(true);
+    let robust = body.get("robust").and_then(|v| v.as_bool()).unwrap_or(false);
     let root = shared.root();
     let unrestricted = shared.local_only();
     let job = move || -> Result<serde_json::Value, (StatusCode, String)> {
@@ -387,7 +553,7 @@ async fn pose(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body):
             lobj::load(&r.real, jaw).map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()))?
         };
         let t0 = Instant::now();
-        let p = normalize(&obj, jaw, teeth_only).map_err(|m| (StatusCode::UNPROCESSABLE_ENTITY, m))?;
+        let p = normalize_opts(&obj, jaw, PoseOpts { teeth_only, robust, ..Default::default() }).map_err(|m| (StatusCode::UNPROCESSABLE_ENTITY, m))?;
         let ms = t0.elapsed().as_secs_f64() * 1000.0;
         Ok(serde_json::json!({
             "matrix": p.matrix().to_vec(),
@@ -518,6 +684,79 @@ mod tests {
         let b = normalize(&o, None, false).unwrap();
         assert_eq!(b.used, "all");
         assert!(dot(a.y, b.y) > 0.99 && dot(a.z, b.z) > 0.99);
+    }
+
+    /// 封閉模型：牙齒 + 牙齦的法向量總和被一塊朝牙根的平坦底座抵銷（總和 = 0），要靠底座判斷牙尖方向
+    fn closed(lower: bool) -> lobj::LabeledObject {
+        let mut o = arch(lower, false);
+        // 拿掉牙齦小方塊（完全平坦、朝牙尖，真實牙齦不會這樣）
+        let gum: Vec<bool> = arch(lower, true).labels.unwrap().iter().map(|&l| l == 0).collect();
+        o.triangles.retain(|t| !t.iter().all(|&i| gum[i as usize]));
+        let s = if lower { 1.0 } else { -1.0 };
+        // 每顆牙投影面積 4，共 14 顆 → 56；底座 14 × 4，放在牙根側 z = −4
+        let b = o.vertices.len() as u32;
+        for (x, y) in [(-7.0, 8.0), (7.0, 8.0), (7.0, 12.0), (-7.0, 12.0)] {
+            let p = rigid([x, y, -4.0 * s]);
+            o.vertices.push([p[0] as f32, p[1] as f32, p[2] as f32]);
+        }
+        o.labels.as_mut().unwrap().extend([-1i8; 4]);
+        // 法向朝牙根（下顎 −z、上顎 +z）
+        o.triangles.extend(if lower { [[b, b + 2, b + 1], [b, b + 3, b + 2]] } else { [[b, b + 1, b + 2], [b, b + 2, b + 3]] });
+        o
+    }
+
+    #[test]
+    fn closed_model_uses_flat_base() {
+        for lower in [true, false] {
+            let o = closed(lower);
+            let jaw = Some(if lower { Jaw::Lower } else { Jaw::Upper });
+            let p = normalize_opts(&o, jaw, PoseOpts { robust: true, ..Default::default() }).unwrap();
+            assert_eq!(p.z_from, "flat-base");
+            assert_eq!(p.used, "all-robust");
+            // 解剖座標 z 軸 = rigid 的 z 軸
+            let ez = sub(rigid([0.0, 0.0, 1.0]), rigid([0.0; 3]));
+            assert!(dot(p.z, ez) > 0.99, "lower={lower} z·ez = {}", dot(p.z, ez));
+            let ey = sub(rigid([0.0, 1.0, 0.0]), rigid([0.0; 3]));
+            assert!(dot(p.y, ey) > 0.95, "lower={lower} y·ey = {}", dot(p.y, ey));
+            // 沒勾穩健：不會用底座
+            let q = normalize_opts(&o, jaw, PoseOpts::default()).unwrap();
+            assert_eq!(q.z_from, "vertex-normals");
+        }
+    }
+
+    #[test]
+    fn robust_is_noop_on_open_scans() {
+        let o = arch(true, false);
+        let a = normalize_opts(&o, Some(Jaw::Lower), PoseOpts::default()).unwrap();
+        let b = normalize_opts(&o, Some(Jaw::Lower), PoseOpts { robust: true, ..Default::default() }).unwrap();
+        assert_eq!(b.z_from, "area-normals");
+        assert!(dot(a.z, b.z) > 1.0 - 1e-12 && dot(a.y, b.y) > 1.0 - 1e-12);
+    }
+
+    #[test]
+    fn dilate_follows_mesh_distance() {
+        // 一條 1 mm 間隔的折線帶（兩排頂點），只有第 0 欄是種子
+        let mut v = Vec::new();
+        for i in 0..10 {
+            v.push([i as f64, 0.0, 0.0]);
+            v.push([i as f64, 1.0, 0.0]);
+        }
+        let mut t = Vec::new();
+        for i in 0..9u32 {
+            let (a, b, c, d) = (2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3);
+            t.push([a, c, b]);
+            t.push([b, c, d]);
+        }
+        let seed: Vec<bool> = (0..20).map(|k| k < 2).collect();
+        let m = dilate(&v, &t, &seed, 2.5);
+        let cols: Vec<usize> = (0..10).filter(|&i| m[2 * i] && m[2 * i + 1]).collect();
+        assert_eq!(cols, vec![0, 1, 2]);
+        // 遮罩膨脹後 GT 只能變一點點
+        let o = arch(true, true);
+        let g = normalize(&o, None, true).unwrap();
+        let d = normalize_opts(&o, None, PoseOpts { teeth_only: true, dilate_mm: Some(1.0), ..Default::default() }).unwrap();
+        assert_eq!(d.used, "teeth+gum");
+        assert!(dot(g.z, d.z) > 0.99);
     }
 
     #[test]

@@ -553,14 +553,16 @@ let poseSeq = 0;
 let poseOpen = false;
 /** 有牙齒 label 時只用牙齒（關掉 = 用全部網格，等同沒有 label 時的作法，用來比較） */
 let poseTeethOnly = true;
+/** 用全部網格時的穩健作法（封閉模型看平坦底座、去底座重算） */
+let poseRobust = true;
 /** 各來源檔最後一次姿態正規化的結果訊息 */
 const poseMsgOf = new Map<string, string>();
 interface PoseRes {
   matrix: number[];
   jaw: Jaw;
-  used: 'teeth' | 'all';
+  used: 'teeth' | 'teeth+gum' | 'all' | 'all-robust';
   teeth: number;
-  z_from: 'area-normals' | 'vertex-normals';
+  z_from: 'area-normals' | 'flat-base' | 'vertex-normals';
   planarity: number;
   fit_ratio: number;
   lr_deg: number | null;
@@ -593,11 +595,200 @@ function buildPose(f: string): HTMLElement {
   const cbText = document.createElement('span');
   cbText.textContent = t().poseTeethOnly;
   only.append(cb, cbText);
+  const rob = document.createElement('label');
+  rob.className = 'row';
+  rob.title = t().poseRobustTip;
+  const rcb = document.createElement('input');
+  rcb.type = 'checkbox';
+  rcb.checked = poseRobust;
+  rcb.addEventListener('change', () => (poseRobust = rcb.checked));
+  const rText = document.createElement('span');
+  rText.textContent = t().poseRobust;
+  rob.append(rcb, rText);
   const btns = document.createElement('div');
   btns.className = 'ds-btns';
   btns.append(btn);
-  box.append(sum, only, btns, msg);
+  box.append(sum, only, rob, btns, msg, buildPoseAi(f));
   return box;
+}
+
+// --- AI 姿態（第 7 步）：讀 pose-ai/infer.py 寫在網格旁的 `<檔名>.pose.json`（POST /api/pose-ai），
+// 套用其 matrix（同 /api/pose）產生新物件，並可「接受 / 退回」寫回 sidecar 的 review 欄（POST /api/pose-ai/review） ---
+interface PoseAiDoc {
+  matrix: number[];
+  jaw: Jaw;
+  jaw_from: string;
+  scan: 'full' | 'partial';
+  method: string;
+  spread_deg: number;
+  low_conf: boolean;
+  model: string;
+  created: string;
+  review: null | { status: 'accept' | 'reject'; note: string; at: string };
+}
+/** 各來源檔的 sidecar（已讀到）或錯誤訊息 */
+const poseAiOf = new Map<string, PoseAiDoc | string>();
+let poseAiNote = '';
+let poseAiK = 16;
+async function poseAiFetch(url: string, body: object): Promise<PoseAiDoc> {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'X-Lobj-Requested': '1', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+function buildPoseAi(f: string): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'pose-ai';
+  const head = document.createElement('div');
+  head.className = 'pose-ai-head';
+  head.textContent = t().poseAiTitle;
+  head.title = t().poseAiTip;
+  const msg = document.createElement('div');
+  msg.className = 'ds-msg';
+  const apply = document.createElement('button');
+  apply.type = 'button';
+  apply.textContent = t().poseAiApply;
+  const acc = document.createElement('button');
+  acc.type = 'button';
+  acc.textContent = t().poseAiAccept;
+  const rej = document.createElement('button');
+  rej.type = 'button';
+  rej.textContent = t().poseAiReject;
+  const clr = document.createElement('button');
+  clr.type = 'button';
+  clr.textContent = t().poseAiClear;
+  const note = document.createElement('input');
+  note.type = 'text';
+  note.className = 'pose-ai-note';
+  note.placeholder = t().poseAiNote;
+  note.value = poseAiNote;
+  note.addEventListener('input', () => (poseAiNote = note.value));
+  const run = document.createElement('button');
+  run.type = 'button';
+  const jawSel = document.createElement('select');
+  for (const [v, k] of [['', 'poseAiJawAuto'], ['upper', 'poseAiJawUpper'], ['lower', 'poseAiJawLower']] as const) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = t()[k];
+    jawSel.append(o);
+  }
+  const kIn = document.createElement('input');
+  kIn.type = 'number';
+  kIn.min = '1';
+  kIn.max = '64';
+  kIn.value = String(poseAiK);
+  kIn.className = 'pose-ai-k';
+  kIn.title = t().poseAiKTip;
+  kIn.addEventListener('change', () => {
+    poseAiK = Math.min(64, Math.max(1, Math.round(Number(kIn.value)) || 16));
+    kIn.value = String(poseAiK);
+  });
+  const kLab = document.createElement('label');
+  kLab.className = 'pose-ai-klab';
+  kLab.title = t().poseAiKTip;
+  kLab.append(t().poseAiK + ' ', kIn);
+  let running = false;
+  const show = () => {
+    const d = poseAiOf.get(f);
+    const has = d !== undefined && typeof d !== 'string';
+    for (const b of [apply, acc, rej, clr]) b.disabled = !has;
+    run.disabled = running;
+    run.textContent = has ? t().poseAiRerun : t().poseAiRun;
+    msg.textContent = d === undefined ? t().poseAiLoading : typeof d === 'string' ? d : t().poseAiInfo(d);
+    msg.classList.toggle('warn', has && (d.low_conf || d.review?.status === 'reject'));
+  };
+  const load = async () => {
+    try {
+      poseAiOf.set(f, await poseAiFetch('/api/pose-ai', { path: f }));
+    } catch (e) {
+      poseAiOf.set(f, e instanceof Error ? e.message : String(e));
+    }
+    show();
+  };
+  const compute = async () => {
+    const d = poseAiOf.get(f);
+    const has = d !== undefined && typeof d !== 'string';
+    if (has && d.review && !window.confirm(t().poseAiRerunConfirm)) return;
+    running = true;
+    show();
+    msg.textContent = t().poseAiRunning;
+    try {
+      const doc = await poseAiFetch('/api/pose-ai/run', { path: f, jaw: jawSel.value || undefined, k: poseAiK, overwrite: has });
+      poseAiOf.set(f, doc);
+      addPosed(f, doc.matrix);
+    } catch (e) {
+      running = false;
+      show();
+      msg.textContent = t().poseFail(e instanceof Error ? e.message : String(e));
+      msg.classList.add('warn');
+      return;
+    }
+    running = false;
+    show();
+  };
+  run.addEventListener('click', () => void compute());
+  const setReview = async (status: 'accept' | 'reject' | null) => {
+    try {
+      poseAiOf.set(f, await poseAiFetch('/api/pose-ai/review', { path: f, status, note: status ? poseAiNote : '' }));
+      if (status) {
+        poseAiNote = '';
+        note.value = '';
+      }
+    } catch (e) {
+      msg.textContent = t().poseFail(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    show();
+  };
+  apply.addEventListener('click', () => {
+    const d = poseAiOf.get(f);
+    if (d && typeof d !== 'string') addPosed(f, d.matrix);
+  });
+  acc.addEventListener('click', () => void setReview('accept'));
+  rej.addEventListener('click', () => void setReview('reject'));
+  clr.addEventListener('click', () => void setReview(null));
+  const reload = document.createElement('button');
+  reload.type = 'button';
+  reload.textContent = '⟳';
+  reload.title = t().poseAiReload;
+  reload.addEventListener('click', () => {
+    poseAiOf.delete(f);
+    show();
+    void load();
+  });
+  const row1 = document.createElement('div');
+  row1.className = 'ds-btns';
+  row1.append(run, jawSel, kLab, apply, reload);
+  const row2 = document.createElement('div');
+  row2.className = 'ds-btns';
+  row2.append(acc, rej, clr);
+  wrap.append(head, row1, msg, note, row2);
+  show();
+  if (!poseAiOf.has(f)) void load();
+  return wrap;
+}
+
+/** 複製來源網格、套上 4×4 矩陣（原座標 → 標準座標），加成新物件 */
+function addPosed(f: string, matrix: number[]): void {
+  const src = loaded.get(f);
+  if (!src) return;
+  const geom = (src.mesh.geometry as THREE.BufferGeometry).clone();
+  geom.applyMatrix4(new THREE.Matrix4().fromArray(matrix)); // 位置與法向量一起轉
+  geom.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: meshSide() }));
+  const built: Loaded = { ...src, mesh, info: { ...src.info }, poseFrom: f };
+  const key = `${f}#pose${++poseSeq}`;
+  active = activeFile(); // 固定作用中物件：新物件加入後，面板仍停在原本選的物件
+  selected.add(key);
+  loaded.set(key, built);
+  const sp = getProps(f); // 沿用來源的顏色設定
+  Object.assign(getProps(key), { color: sp.color, mix: sp.mix });
+  scene.add(mesh);
+  updateProps(key);
+  renderPanel();
 }
 
 async function runPose(f: string, btn: HTMLButtonElement, msg: HTMLElement): Promise<void> {
@@ -615,6 +806,7 @@ async function runPose(f: string, btn: HTMLButtonElement, msg: HTMLElement): Pro
         path: f,
         jaw: src.labelJaw && src.labelJaw !== 'both' ? src.labelJaw : (src.jaw ?? effectiveJaw(f)),
         teeth_only: poseTeethOnly,
+        robust: poseRobust,
       }),
     });
     if (!r.ok) throw new Error(await r.text());
@@ -626,21 +818,8 @@ async function runPose(f: string, btn: HTMLButtonElement, msg: HTMLElement): Pro
     return;
   }
   if (loaded.get(f) !== src) return; // 期間來源被卸載 / 重載
-  const geom = (src.mesh.geometry as THREE.BufferGeometry).clone();
-  geom.applyMatrix4(new THREE.Matrix4().fromArray(res.matrix)); // 位置與法向量一起轉
-  geom.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: meshSide() }));
-  const built: Loaded = { ...src, mesh, info: { ...src.info }, poseFrom: f };
-  const key = `${f}#pose${++poseSeq}`;
-  active = activeFile(); // 固定作用中物件：新物件加入後，面板仍停在原本選的物件
-  selected.add(key);
-  loaded.set(key, built);
-  const sp = getProps(f); // 沿用來源的顏色設定
-  Object.assign(getProps(key), { color: sp.color, mix: sp.mix });
-  scene.add(mesh);
-  updateProps(key);
   poseMsgOf.set(f, t().poseDone(res));
-  renderPanel();
+  addPosed(f, res.matrix);
 }
 
 // --- downsample（採樣試作）：後端（Rust，POST /api/downsample）採樣、算均勻度、附加到 downsamples.csv；

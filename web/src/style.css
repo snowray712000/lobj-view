@@ -1030,6 +1030,25 @@ body {
 .card .ds .ds-run {
   margin-top: 4px;
 }
+.card .ds .pose-ai {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed currentColor;
+  border-top-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+.card .ds .pose-ai-head {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.card .ds .pose-ai-note {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 4px 0;
+}
+.card .ds .ds-msg.warn {
+  color: #d9822b;
+  opacity: 1;
+}
 .card .ds .ds-msg {
   white-space: pre-wrap;
   word-break: break-all;
@@ -1037,3 +1056,6 @@ body {
   opacity: 0.8;
   margin-top: 4px;
 }
+
+.pose-ai-klab { font-size: 12px; white-space: nowrap; }
+.pose-ai-k { width: 3.5em; }

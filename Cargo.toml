@@ -1,11 +1,11 @@
 [package]
 name = "lobj-view"
-version = "2.0.5"
+version = "2.1.1"
 edition = "2024"
 description = "Web-based viewer for .lobj (labeled binary 3D object) files"
 # cargo install / cargo package 只帶這些檔案；web/dist 必須事先 build 好並一起發佈，
 # 安裝端就不需要 Node.js。
-include = ["src/**", "build.rs", "assets/lobj-view.ico", "web/dist/**", "Cargo.toml", "README.md", "doc/Versions.md"]
+include = ["src/**", "build.rs", "assets/lobj-view.ico", "assets/pose.onnx", "web/dist/**", "Cargo.toml", "README.md", "doc/Versions.md"]
 readme = "README.md"
 repository = "https://github.com/snowray712000/lobj-view"
 
@@ -43,6 +43,7 @@ self-replace = "1"
 tar = "0.4"
 flate2 = "1"
 sha2 = "0.11"
+tract-onnx = "0.21"
 hmac = "0.13"
 regex = "1.13.2"
 
@@ -51,3 +52,9 @@ winreg = "0.56.0"
 
 [target."cfg(windows)".build-dependencies]
 winresource = "0.1"
+
+# 開發（debug）建置下 tract 沒最佳化會慢 10 倍（一個檔 25 秒 vs 2.7 秒）：依賴套件一律最佳化（只在第一次編譯多花時間），自己的程式碼維持 debug
+[profile.dev.package."*"]
+opt-level = 3
+[profile.dev.package.lobj-view]
+opt-level = 1

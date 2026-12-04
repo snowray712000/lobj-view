@@ -2,8 +2,12 @@ mod assoc;
 mod convert_dir;
 mod dataset_stat;
 mod downsample;
+mod crop;
 mod pose;
+mod pose_ai;
+mod pose_onnx;
 mod pose_dir;
+mod pose_eval;
 mod swap_lr;
 mod instance;
 mod lobj_api;
@@ -149,6 +153,89 @@ enum Cmd {
         #[arg(long)]
         whole_mesh: bool,
     },
+    /// AI 姿態（Rust 內嵌模型，不需要 Python）：對檔案或資料夾推論，每個檔旁邊寫 `<檔名>.pose.json`，並輸出 poses_ai.csv。
+    PoseAi {
+        /// 檔案或資料夾（.lobj2 / .lobj / .stl / .obj / .ply）。
+        inputs: Vec<PathBuf>,
+        /// 檔案清單（一行一個，相對 --root）。
+        #[arg(long)]
+        list: Option<PathBuf>,
+        /// 清單與 csv 內路徑的基準資料夾（預設：第一個資料夾）。
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// poses_ai.csv 輸出位置。
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// 沒有 label、檔名也看不出時指定：upper / lower。
+        #[arg(long)]
+        jaw: Option<String>,
+        /// 已有 sidecar 也重算（審核結果會清空）。
+        #[arg(long)]
+        overwrite: bool,
+        /// 不寫 sidecar，只輸出 csv。
+        #[arg(long)]
+        no_sidecar: bool,
+        /// TTA 次數。
+        #[arg(long, default_value_t = 16)]
+        k: usize,
+    },
+    /// 姿態正規化方法的誤差評估：以「只用牙齒 label」的結果當 GT，對每個 .lobj2 在原姿態與隨機旋轉下
+    /// 跑受測方法，輸出 <資料夾>/pose_eval.csv（每列）與 pose_eval_summary.csv（方法 × 資料夾 × 上下顎）。
+    PoseEval {
+        /// 要評估的資料夾（含子資料夾）。
+        dir: PathBuf,
+        /// 內建方法，逗號分隔：pca-all（拿掉 label、全部網格）、pca-robust（同 pca-all + 平坦底座 / 去牙齦修正）、
+        /// pca-teeth（只用牙齒，等同 GT，檢查用）、pca-teeth-d<mm>（牙齒 + 測地距離 mm 內的牙齦，例如 pca-teeth-d1）。
+        #[arg(long, value_delimiter = ',', default_value = "pca-all,pca-teeth")]
+        methods: Vec<String>,
+        /// 外部預測 csv（欄位同 poses.csv：path、ox..zz，原始座標），可重複；只和原姿態比。
+        #[arg(long)]
+        pred: Vec<PathBuf>,
+        /// 每個檔額外做幾次隨機旋轉 + 平移（trial 0 一定是原姿態）。
+        #[arg(long, default_value_t = 1)]
+        rot: usize,
+        /// 隨機旋轉的種子（同一個種子結果可重現）。
+        #[arg(long, default_value_t = 0)]
+        seed: u64,
+        /// 旋轉誤差小於幾度算通過。
+        #[arg(long, default_value_t = 10.0)]
+        tol_deg: f64,
+        /// 局部掃描裁切種類，逗號分隔：full（不裁）、ant（前牙 1–3 號）、q-r / q-l（右 / 左象限）、
+        /// post-r / post-l（右 / 左後牙 4–8 號）、rand<k>（隨機連續 k 顆，每個 trial 換一段）。
+        /// GT 一律是整個牙弓的座標系。
+        #[arg(long, value_delimiter = ',', default_value = "full")]
+        crops: Vec<String>,
+        /// 裁切時保留的牙齦：與保留的牙齒測地距離 ≤ 幾 mm（不會長進沒選到的鄰牙）。
+        #[arg(long, default_value_t = 5.0)]
+        gum_mm: f64,
+        /// 只評估清單中的檔（相對路徑，一行一個；例如 pose-ai 的 val_files.txt）。
+        #[arg(long)]
+        subset: Option<PathBuf>,
+        /// pose_eval.csv / pose_eval_summary.csv 寫到這個資料夾（預設：評估的資料夾）。
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// 局部掃描產生器：從有 FDI label 的全口 .lobj2 裁出局部掃描（座標不動），存成 .lobj2，
+    /// 並輸出 <out>/crops.csv（來源、種類、保留牙號、整個牙弓的 GT 座標系），給 AI 對齊訓練用。
+    CropDir {
+        /// 來源資料夾（含子資料夾）。
+        dir: PathBuf,
+        /// 輸出資料夾（不能在來源資料夾裡面）；保留來源的相對路徑，檔名加 __<種類>。
+        #[arg(long)]
+        out: PathBuf,
+        /// 裁切種類，同 pose-eval --crops。
+        #[arg(long, value_delimiter = ',', default_value = "ant,q-r,q-l,post-r,post-l,rand3,rand5")]
+        crops: Vec<String>,
+        /// 保留的牙齦（測地距離 mm）。
+        #[arg(long, default_value_t = 5.0)]
+        gum_mm: f64,
+        /// rand<k> 每個檔裁幾份。
+        #[arg(long, default_value_t = 1)]
+        rand_n: usize,
+        /// 亂數種子（同一個種子結果可重現）。
+        #[arg(long, default_value_t = 0)]
+        seed: u64,
+    },
     /// 把 .lobj2 的 FDI label 左右對換（1x↔2x、3x↔4x、5x↔6x、7x↔8x），只改 label。
     /// 給 poses.csv 時只換 verdict = swap 的檔（動手前重新檢查，重跑不會換回去），
     /// 並預設備份到 csv 所在資料夾旁的 <資料夾名>_lr_backup；給 .lobj2 則直接對換。
@@ -186,6 +273,17 @@ async fn main() -> anyhow::Result<()> {
         Some(Cmd::Update { check }) => return update::run_cli(check),
         Some(Cmd::ConvertDir { dir, delete_old, dry_run }) => return convert_dir::run(&dir, delete_old, dry_run),
         Some(Cmd::PoseDir { dir, whole_mesh }) => return pose_dir::run(&dir, whole_mesh),
+        Some(Cmd::PoseAi { inputs, list, root, out, jaw, overwrite, no_sidecar, k }) => {
+            return pose_ai::run_cli(&inputs, list.as_deref(), root.as_deref(), out.as_deref(), jaw.as_deref(), overwrite, no_sidecar, k);
+        }
+        Some(Cmd::PoseEval { dir, methods, pred, rot, seed, tol_deg, crops, gum_mm, subset, out }) => {
+            let crops = crop::parse_kinds(&crops)?;
+            return pose_eval::run(&dir, pose_eval::Opts { methods, preds: pred, rot, seed, tol_deg, crops, gum_mm, subset, out });
+        }
+        Some(Cmd::CropDir { dir, out, crops, gum_mm, rand_n, seed }) => {
+            let kinds = crop::parse_kinds(&crops)?;
+            return crop::run_dir(&dir, crop::DirOpts { out, kinds, gum_mm, seed, rand_n });
+        }
         Some(Cmd::SwapLr { inputs, backup, dry_run }) => return swap_lr::run(&inputs, backup, dry_run),
         Some(Cmd::Trust { install, sans }) => return run_trust(install, &sans),
         Some(Cmd::Register { ext }) => {
@@ -291,6 +389,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(dataset_stat::router(shared.clone()))
         .merge(downsample::router(shared.clone()))
         .merge(pose::router(shared.clone()))
+        .merge(pose_ai::router(shared.clone()))
         .merge(assoc::router(shared.clone()))
         .merge(update::router(shared.clone()))
         .merge(zipsync::router(shared.clone()));
