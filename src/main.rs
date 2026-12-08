@@ -3,6 +3,7 @@ mod convert_dir;
 mod dataset_stat;
 mod downsample;
 mod crop;
+mod curvature;
 mod pose;
 mod pose_ai;
 mod pose_onnx;
@@ -153,6 +154,27 @@ enum Cmd {
         #[arg(long)]
         whole_mesh: bool,
     },
+    /// 對資料夾（含子資料夾）下所有 .lobj2 算每頂點凸凹曲率（同前端 curv 的 signed 模式），
+    /// 每檔輸出 <out>/<相對路徑>.curv.npy（float32），並寫 <out>/curvature.csv（含截斷範圍 clip_a）。
+    CurvatureDir {
+        /// 要處理的資料夾。
+        dir: PathBuf,
+        /// 輸出資料夾（sidecar 與 curvature.csv 放這裡，不動原資料夾）。
+        #[arg(long)]
+        out: PathBuf,
+        /// 法向量平滑次數（前端「平滑」滑桿）。
+        #[arg(long, default_value_t = 1)]
+        smooth: usize,
+        /// 截斷上界百分位（前端「截斷」滑桿），只影響 csv 的 clip_a，npy 存原值。
+        #[arg(long, default_value_t = 75.0)]
+        clip: f64,
+        /// 已有 sidecar 也重算。
+        #[arg(long)]
+        overwrite: bool,
+        /// 只處理前 N 個檔（試跑用）。
+        #[arg(long)]
+        limit: Option<usize>,
+    },
     /// AI 姿態（Rust 內嵌模型，不需要 Python）：對檔案或資料夾推論，每個檔旁邊寫 `<檔名>.pose.json`，並輸出 poses_ai.csv。
     PoseAi {
         /// 檔案或資料夾（.lobj2 / .lobj / .stl / .obj / .ply）。
@@ -273,6 +295,9 @@ async fn main() -> anyhow::Result<()> {
         Some(Cmd::Update { check }) => return update::run_cli(check),
         Some(Cmd::ConvertDir { dir, delete_old, dry_run }) => return convert_dir::run(&dir, delete_old, dry_run),
         Some(Cmd::PoseDir { dir, whole_mesh }) => return pose_dir::run(&dir, whole_mesh),
+        Some(Cmd::CurvatureDir { dir, out, smooth, clip, overwrite, limit }) => {
+            return curvature::run_dir(&dir, &out, smooth, clip, overwrite, limit);
+        }
         Some(Cmd::PoseAi { inputs, list, root, out, jaw, overwrite, no_sidecar, k }) => {
             return pose_ai::run_cli(&inputs, list.as_deref(), root.as_deref(), out.as_deref(), jaw.as_deref(), overwrite, no_sidecar, k);
         }
