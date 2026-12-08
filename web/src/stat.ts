@@ -6,6 +6,7 @@ import './style.css';
 import './to-lobj2.css';
 import './stat.css';
 import './help.css';
+import { attachLongPress } from './ctxmenu';
 import { listLobj, type LobjListing } from './lobj';
 import { applyStatic, onLangChange, t } from './i18n';
 import { currentDir, initPicker, recordRecent } from './picker';
@@ -102,6 +103,7 @@ function render(): void {
         b.type = 'button';
         b.textContent = `📁 ${d}`;
         b.addEventListener('dblclick', () => void browse(join(cur.path, d)));
+        attachLongPress(b, () => join(cur.path, d), true);
         return b;
       }),
   );

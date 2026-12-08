@@ -1,3 +1,4 @@
+import { attachLongPress } from './ctxmenu';
 import { currentDir, initPicker, recordRecent } from './picker';
 import './apple-color-ios.css';
 import './style.css';
@@ -1685,7 +1686,9 @@ async function browse(path: string): Promise<void> {
     for (const d of l.dirs) {
       // 資料夾 / zip：雙擊進入（同整理頁與 Windows 習慣；壓縮、同步、重新命名等整理操作在 /organize）
       const full = join(curDir, d);
-      addItem(`${zips.has(d) ? '📦' : '📁'} ${d}`, 'dir', () => {}).addEventListener('dblclick', () => void browse(full));
+      const li = addItem(`${zips.has(d) ? '📦' : '📁'} ${d}`, 'dir', () => {});
+      li.addEventListener('dblclick', () => void browse(full));
+      attachLongPress(li, () => full, !zips.has(d));
     }
     curFiles = l.files.map((f) => join(curDir, f.name));
     for (const f of l.files) {
@@ -1693,6 +1696,7 @@ async function browse(path: string): Promise<void> {
       const li = addItem(`${f.name} (${(f.size / 1048576).toFixed(1)} MB)`, '', (e) => clickFile(full, e));
       li.dataset.path = full;
       li.addEventListener('dblclick', () => openOnly(full));
+      attachLongPress(li, () => full);
       const badge = document.createElement('span');
       badge.className = 'jaw-badge';
       li.prepend(badge);

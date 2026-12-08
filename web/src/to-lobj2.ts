@@ -4,6 +4,7 @@
 import './apple-color-ios.css';
 import './style.css';
 import './to-lobj2.css';
+import { attachLongPress } from './ctxmenu';
 import { listLobj, type LobjListing } from './lobj';
 import { applyStatic, onLangChange, t } from './i18n';
 import { currentDir, initPicker, recordRecent } from './picker';
@@ -64,6 +65,7 @@ function render(): void {
         b.type = 'button';
         b.textContent = `📁 ${d}`;
         b.addEventListener('dblclick', () => void browse(join(cur.path, d)));
+        attachLongPress(b, () => join(cur.path, d), true);
         return b;
       }),
   );
@@ -96,6 +98,7 @@ function render(): void {
       else selected.delete(r.full);
       renderCount();
     });
+    attachLongPress(tr, () => r.full);
     tb.append(tr);
   }
   if (!rows.length) tb.innerHTML = `<tr><td colspan="5" class="hint">${esc(tt.l2Empty)}</td></tr>`;

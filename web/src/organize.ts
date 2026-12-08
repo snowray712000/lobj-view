@@ -7,6 +7,7 @@ import './style.css';
 import './to-lobj2.css';
 import './organize.css';
 import './help.css';
+import { attachLongPress } from './ctxmenu';
 import { listLobj, type LobjListing } from './lobj';
 import { initSortControls, sortListing } from './sort';
 import { applyStatic, onLangChange, t } from './i18n';
@@ -147,11 +148,14 @@ async function browse(path: string): Promise<void> {
         if (e.detail <= 1) clickDir(full, e);
       });
       li.addEventListener('dblclick', () => void browse(full));
+      attachLongPress(li, () => full, !zips.has(d));
       filesEl.appendChild(li);
     }
     for (const f of l.files) {
       const li = document.createElement('li');
       li.className = 'file';
+      const fileFull = join(curDir, f.name);
+      attachLongPress(li, () => fileFull);
       li.textContent = `${f.name} (${f.size >= 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.ceil(f.size / 1024)} KB`})`;
       filesEl.appendChild(li);
     }

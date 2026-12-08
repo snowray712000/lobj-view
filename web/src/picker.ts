@@ -2,6 +2,7 @@
 // 非遮蔽式浮動面板（可拖曳標題列移動）：點檔案＝即時加入選取、雙擊＝只開這一個、Ctrl/⌘ / Shift＝複選，
 // 與主畫面的清單一致（共用同一個 selected 集合）；按「開啟」才把主畫面的清單切到這個資料夾。
 
+import { attachLongPress } from './ctxmenu';
 import { listLobj, type LobjListing } from './lobj';
 import { t, onLangChange } from './i18n';
 
@@ -213,13 +214,16 @@ export function initPicker(d: PickerDeps): void {
       }
       const zips = new Set(l.zips ?? []);
       for (const n of l.dirs) {
-        addRow(`${zips.has(n) ? '📦' : '📁'} ${n}`, 'dir', () => {}).addEventListener('dblclick', () => void go(join(dir, n)));
+        const li = addRow(`${zips.has(n) ? '📦' : '📁'} ${n}`, 'dir', () => {});
+        li.addEventListener('dblclick', () => void go(join(dir, n)));
+        attachLongPress(li, () => join(dir, n), !zips.has(n));
       }
       files = l.files.map((f) => join(dir, f.name));
       for (const f of l.files) {
         const full = join(dir, f.name);
         const li = addRow(`${f.name} (${(f.size / 1048576).toFixed(1)} MB)`, '', (e) => clickFile(full, e));
         li.dataset.path = full;
+        attachLongPress(li, () => full);
         li.addEventListener('dblclick', () => {
           d.openOnly(full);
           markSel();

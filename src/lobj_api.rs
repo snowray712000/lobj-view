@@ -187,6 +187,11 @@ fn virt_of(root: &Path, real: &Path) -> String {
     if real.starts_with(root) {
         return rel_string(root, real);
     }
+    abs_string(real)
+}
+
+/// 絕對路徑一律用 `/`，並去掉 Windows 的 `\\?\` 前綴。
+fn abs_string(real: &Path) -> String {
     let s = real.to_string_lossy().replace('\\', "/");
     if let Some(r) = s.strip_prefix("//?/UNC/") {
         format!("//{r}")
@@ -432,6 +437,8 @@ async fn list(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<String,
     let unrestricted = shared.local_only();
     let input = q.get("path").cloned().unwrap_or_default();
     let all = q.get("all").is_some_and(|v| v == "1");
+    // 伺服器上的絕對根目錄：只給本機或 --admin 的使用者（前端「複製完整路徑」用）；其他人看不到
+    let abs_root = (unrestricted || shared.admin()).then(|| abs_string(&root));
     // 前端中斷連線時這個 future 會被丟棄，guard 隨之讓背景的解壓停下來
     let cancel = Arc::new(AtomicBool::new(false));
     let _guard = CancelOnDrop(cancel.clone());
@@ -450,10 +457,11 @@ async fn list(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<String,
             (
                 [(header::CONTENT_TYPE, "application/json")],
                 format!(
-                    "{{\"path\":{},\"parent\":{},\"up\":{},\"dirs\":[{dirs}],\"zips\":[{zips}],\"files\":[{files}],\"mtimes\":{{{mtimes}}},\"selected\":{selected}}}",
+                    "{{\"path\":{},\"parent\":{},\"up\":{},\"dirs\":[{dirs}],\"zips\":[{zips}],\"files\":[{files}],\"mtimes\":{{{mtimes}}},\"selected\":{selected},\"root\":{root}}}",
                     json_string(&l.path),
                     l.up.is_some(),
-                    l.up.as_deref().map(json_string).unwrap_or_else(|| "null".into())
+                    l.up.as_deref().map(json_string).unwrap_or_else(|| "null".into()),
+                    root = abs_root.as_deref().map(json_string).unwrap_or_else(|| "null".into())
                 ),
             )
                 .into_response()

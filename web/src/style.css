@@ -1073,3 +1073,44 @@ body {
 
 .pose-ai-klab { font-size: 12px; white-space: nowrap; }
 .pose-ai-k { width: 3.5em; }
+
+/* 長按選單 */
+.ctx-menu {
+  position: fixed;
+  z-index: 10000;
+  min-width: 9em;
+  padding: 4px 0;
+  background: var(--secondarySystemBackground);
+  color: var(--label);
+  border: 1px solid var(--separator);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+.ctx-menu button {
+  display: block;
+  width: 100%;
+  padding: 0.5em 1em;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ctx-menu button:hover {
+  background: var(--tertiarySystemFill);
+}
+.ctx-toast {
+  position: fixed;
+  z-index: 10001;
+  left: 50%;
+  bottom: 2em;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  padding: 0.5em 1em;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  word-break: break-all;
+  pointer-events: none;
+}
+li, tr, button { -webkit-touch-callout: none; }

@@ -2,17 +2,21 @@
 
 版本號規則：第 1 碼為大變動；第 2 碼為小變動，偶數 = 開發中、奇數 = 發佈（例如 1.1.1 發佈，之後小修為 1.1.2；繼續開發為 1.2.x，告一段落發佈 1.3.1）。介面預設只顯示「概要」（x.奇數.1），可切換成顯示全部細節。
 
+### 2.2.4
+- 新功能: 檢視、整理、轉 lobj2、統計四個分頁（以及檢視頁的「瀏覽…」對話框）的檔案與資料夾（含 zip）可長按約 0.5 秒（觸控 / 滑鼠按住皆可，平板沒有右鍵）跳出功能選單；右鍵也開同一個選單。第一個功能「複製完整路徑」：複製伺服器上的絕對路徑（--dir 的絕對路徑 + 相對路徑；zip 內為「…/x.zip/內部路徑」；資料夾結尾加 /，zip 與檔案不加），一律用 /（後端若回 \ 也換掉），並顯示提示；區網 http 沒有 clipboard API 時退回舊的複製方式。為此 `/api/lobj` 回應新增 `root`（--dir 的絕對路徑），只在本機或 `--admin` 時才給，其他區網使用者拿不到，這時只能複製相對 --dir 的路徑。「..」不出選單。長按結束後的 click 會被吃掉，不會誤選取或誤進入資料夾
+- 工程師筆記: 新增 `web/src/ctxmenu.ts`（`attachLongPress(el, getPath)`，按住 500 ms、移動超過 8 px 或拖放開始就取消；選單 `buildItems` 之後加功能就加一項），`i18n.ts`（ctxCopyPath / ctxCopied / ctxCopyFail），`style.css`（`.ctx-menu`、`.ctx-toast`）。tsc、vite build 通過；已實機驗證
+
 ### 2.2.3
 - 新功能: 命令列 `lobj-view curvature-dir <資料夾> --out <輸出資料夾> [--smooth 1] [--clip 75]`：後端批次計算每頂點凸凹曲率（同檢視頁 curv 的「凸凹」模式：先平滑法向量再算），每檔輸出 `<輸出資料夾>/<相對路徑>.curv.npy`（float32）與 `curvature.csv`（含截斷範圍 `clip_a`）；已有 sidecar 的檔略過，`--overwrite` 重算
 - 工程師筆記: `src/curvature.rs`（移植自 `web/src/curvature.ts`）。npy 存未截斷的原值，截斷只影響上色，要截斷後的值用 clamp(v, -clip_a, clip_a)。球面測試 = 1/R；`lower_00OMSZGW_.lobj2` 平滑 ×1 的 |κ| p90 / p99 = 1.28 / 4.04，與 `doc/curvature.md` 一致（尚未逐頂點對照前端）。訓練原始資料 3532 檔約 4.3 秒（16 執行緒）。詳見 ai-log 261208a
 
 ### 2.2.2
 - 新功能: 資料夾、.zip、「..」由單擊進入改為雙擊進入，與整理頁、Windows 操作習慣一致。範圍：檢視頁左側檔案清單、「瀏覽…」對話框的檔案清單、「轉 lobj2」頁與「統計」頁的資料夾按鈕；對話框左側的常用位置 / 釘選 / 最近仍是單擊
-- 工程師筆記: `web/src/main.ts`、`picker.ts`、`to-lobj2.ts`、`stat.ts`。單擊資料夾現在沒有反應（沒有選取高亮）。tsc、vite build 通過；瀏覽器內尚未實機操作
+- 工程師筆記: `web/src/main.ts`、`picker.ts`、`to-lobj2.ts`、`stat.ts`。單擊資料夾現在沒有反應（沒有選取高亮）。tsc、vite build 通過；已實機驗證
 
 ### 2.2.1
 - 新功能: 檢視頁右側物件清單在 h（hide）、s（solo）後多一欄 ×，點了把該物件從目前檢視移除（等同在左側清單取消選取，不刪檔案；hide / solo 勾選會保留，再選回來時還原）。表頭 x 與按鈕有中 / English / Tiếng Việt 提示（越南語為機器翻譯）
-- 工程師筆記: `web/src/main.ts`（`renderPanel`、`buildRow`）、`i18n.ts`（`removeTip`）、`style.css`（`.obj-remove`）。tsc、vite build 通過；瀏覽器內尚未實機操作
+- 工程師筆記: `web/src/main.ts`（`renderPanel`、`buildRow`）、`i18n.ts`（`removeTip`）、`style.css`（`.obj-remove`）。tsc、vite build 通過；已實機驗證
 
 ### 2.1.1
 統整 2.0.1 ～ 2.0.11 的開發版（姿態正規化），細節請看下方各舊版本。
@@ -28,7 +32,7 @@
 ### 2.0.10
 - 新功能: 姿態正規化試作第 7 步（接進正式前處理）。`pose-ai/infer.py`：對任意檔案或資料夾（.lobj2 / .lobj / .stl，不需要 label）跑第 6 步的 hybrid（TTA 16 次 → 全口用 AI 牙齒遮罩做網格頂點 PCA、局部用 TTA），在網格旁寫 sidecar `<檔名>.pose.json`（`matrix` 同 `/api/pose`：column-major、原座標 → 標準座標；另有原點 / 三軸、上下顎與來源、全口 / 局部、方法、TTA 分散度、低信心、模型與 sha、`review`），並輸出 `poses_ai.csv`（可直接給 `pose-eval --pred`）。原始網格不動；已有 sidecar 的檔預設略過（不蓋掉審核），`--overwrite` 重算
 - 新功能: 檢視頁「姿態正規化」新增「AI 姿態（pose-ai）」區塊：讀該檔的 sidecar，「套用 AI 姿態」產生轉正的新物件；「接受 / 退回 / 清除審核」（可填備註）寫回 sidecar 的 `review`（`POST /api/pose-ai`、`/api/pose-ai/review`，只限本機或 `--admin`）。低信心或已退回時訊息顯示橘色。`infer.py --reviews <資料夾>` 把審核結果整理成 `reviews.csv`
-- 工程師筆記: `src/pose_ai.rs`（只改 `review` 欄、其它欄位原樣保留、寫暫存檔再改名）；前端把 `runPose` 的「複製網格套矩陣」抽成 `addPosed`。上下顎：牙齒 label > 檔名 > `--jaw`，都沒有就報錯——試過「上下顎都推論、取 TTA 分散度小的」，驗證集全口只猜對 71/120、局部 75/150，不可靠，只保留成 `--guess-jaw`（一律標低信心）。低信心 = TTA 分散度 ≥ 12.4°（第 6 步驗證集 p95，該段 hybrid 通過率 48%）。驗證：驗證集 373 個全口檔（重新採樣，與第 6 步的 npz 無關）`pose-eval --pred poses_ai.csv`：96.8% / rot 中位 1.52° / p90 5.81° / 原點 0.47 mm，翻轉 0%（第 6 步 96.2% / 1.62° / 0.51 mm），36 秒；局部抽 600 個裁切：前牙 82%、象限 76–84%、後牙 82–86%、rand3 64%、rand5 76%，全口誤判 ≤ 0.8%，與第 6 步一致。case-test 的 .stl 與同名 .lobj2 結果相同（STL 頂點合併後）。curl 實測讀取 / 404 / 審核 / 缺標頭 403 / 越界 404，`.pose.json` 不會出現在檔案清單；cargo test 52（新增 3）、tsc、vite build；瀏覽器內尚未實機操作。詳見 ai-log 261203j
+- 工程師筆記: `src/pose_ai.rs`（只改 `review` 欄、其它欄位原樣保留、寫暫存檔再改名）；前端把 `runPose` 的「複製網格套矩陣」抽成 `addPosed`。上下顎：牙齒 label > 檔名 > `--jaw`，都沒有就報錯——試過「上下顎都推論、取 TTA 分散度小的」，驗證集全口只猜對 71/120、局部 75/150，不可靠，只保留成 `--guess-jaw`（一律標低信心）。低信心 = TTA 分散度 ≥ 12.4°（第 6 步驗證集 p95，該段 hybrid 通過率 48%）。驗證：驗證集 373 個全口檔（重新採樣，與第 6 步的 npz 無關）`pose-eval --pred poses_ai.csv`：96.8% / rot 中位 1.52° / p90 5.81° / 原點 0.47 mm，翻轉 0%（第 6 步 96.2% / 1.62° / 0.51 mm），36 秒；局部抽 600 個裁切：前牙 82%、象限 76–84%、後牙 82–86%、rand3 64%、rand5 76%，全口誤判 ≤ 0.8%，與第 6 步一致。case-test 的 .stl 與同名 .lobj2 結果相同（STL 頂點合併後）。curl 實測讀取 / 404 / 審核 / 缺標頭 403 / 越界 404，`.pose.json` 不會出現在檔案清單；cargo test 52（新增 3）、tsc、vite build；已實機驗證。詳見 ai-log 261203j
 
 ### 2.0.9
 - 新功能: 姿態正規化試作第 5 步（AI 對齊），新專案 `pose-ai/`（uv + PyTorch）：DGCNN 從全口或局部掃描的點雲預測整個牙弓的標準座標系（6D 旋轉 + 原點）與每點牙齒 / 牙齦。`prep.py` 把全口與 crop-dir 裁切採樣成 npz，`train.py train` 訓練，`train.py predict` 輸出 `pred_val.csv`（`--pred` 格式）給 `pose-eval` 比

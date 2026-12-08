@@ -101,6 +101,8 @@ export interface LobjListing {
   mtimes?: Record<string, number>;
   /** 輸入的路徑若指到檔案，這裡是該檔名 */
   selected: string | null;
+  /** 伺服器上 --dir 的絕對路徑（只有本機或 --admin 才有；否則 null） */
+  root?: string | null;
 }
 
 /** 列出資料夾；path 可用 / 或 \，也可以直接指到檔案。不可超出後端的 --dir。 */
@@ -108,7 +110,17 @@ export interface LobjListing {
 export async function listLobj(path = '', signal?: AbortSignal, all = false): Promise<LobjListing> {
   const r = await fetch(`/api/lobj?path=${encodeURIComponent(path)}${all ? '&all=1' : ''}`, { signal });
   if (!r.ok) throw new Error(await r.text());
-  return r.json();
+  const l: LobjListing = await r.json();
+  if (l.root) serverRoot = l.root;
+  return l;
+}
+
+let serverRoot = '';
+/** 把後端回的路徑（相對 --dir，或本機模式下的絕對路徑）變成伺服器上的完整路徑，一律用 /。拿不到根目錄時只能回相對路徑。 */
+export function fullPath(p: string): string {
+  p = p.replace(/\\/g, '/');
+  if (/^([a-zA-Z]:)?\//.test(p) || !serverRoot) return p;
+  return p ? `${serverRoot.replace(/\/$/, '')}/${p}` : serverRoot;
 }
 
 /** 從後端取一個檔案（binary stream）。`.lobj`（舊格式）可用 jaw 指定上 / 下顎。 */
