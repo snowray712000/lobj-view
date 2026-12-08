@@ -427,7 +427,10 @@ function renderPanel(): void {
   const sl = document.createElement('span');
   sl.textContent = 's';
   sl.title = t().soloTip;
-  head.append(h, sl);
+  const x = document.createElement('span');
+  x.textContent = 'x';
+  x.title = t().removeTip;
+  head.append(h, sl, x);
   panelBodyEl.appendChild(head);
   for (const f of selected) panelBodyEl.appendChild(buildRow(f));
   renderInfo();
@@ -461,7 +464,18 @@ function buildRow(f: string): HTMLElement {
     renderPanel();
     flashAabb(f);
   });
-  top.append(check(hiddenSet, t().hideTip), check(soloSet, t().soloTip), title);
+  // x：從目前檢視移除（取消選取，不刪檔案）
+  const rm = document.createElement('button');
+  rm.type = 'button';
+  rm.className = 'obj-remove';
+  rm.textContent = '×';
+  rm.title = t().removeTip;
+  rm.addEventListener('click', () => {
+    selected.delete(f);
+    markSelected();
+    void syncSelection();
+  });
+  top.append(check(hiddenSet, t().hideTip), check(soloSet, t().soloTip), rm, title);
   card.appendChild(top);
 
   return card;

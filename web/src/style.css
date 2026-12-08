@@ -738,6 +738,7 @@ body {
   font-size: 0.85em;
 }
 .obj-head span,
+.obj-top .obj-remove,
 .obj-top input[type='checkbox'] {
   width: 1.4em;
   margin: 0;
@@ -752,6 +753,19 @@ body {
 }
 .obj-top .card-title {
   cursor: pointer;
+}
+.obj-top .obj-remove {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  line-height: 1;
+}
+.obj-top .obj-remove:hover {
+  opacity: 1;
+  color: var(--systemRed, #ff453a);
 }
 .obj-row.active {
   outline: 1px solid var(--systemBlue, #0a84ff);
