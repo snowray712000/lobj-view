@@ -209,10 +209,12 @@ export function initPicker(d: PickerDeps): void {
       listEl.replaceChildren();
       if (l.parent) {
         const up = l.up ?? (dir.includes('/') ? dir.slice(0, dir.lastIndexOf('/')) : '');
-        addRow('📁 ..', 'dir', () => void go(up));
+        addRow('📁 ..', 'dir', () => {}).addEventListener('dblclick', () => void go(up));
       }
       const zips = new Set(l.zips ?? []);
-      for (const n of l.dirs) addRow(`${zips.has(n) ? '📦' : '📁'} ${n}`, 'dir', () => void go(join(dir, n)));
+      for (const n of l.dirs) {
+        addRow(`${zips.has(n) ? '📦' : '📁'} ${n}`, 'dir', () => {}).addEventListener('dblclick', () => void go(join(dir, n)));
+      }
       files = l.files.map((f) => join(dir, f.name));
       for (const f of l.files) {
         const full = join(dir, f.name);

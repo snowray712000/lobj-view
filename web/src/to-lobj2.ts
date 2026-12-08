@@ -63,7 +63,7 @@ function render(): void {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = `📁 ${d}`;
-        b.addEventListener('click', () => void browse(join(cur.path, d)));
+        b.addEventListener('dblclick', () => void browse(join(cur.path, d)));
         return b;
       }),
   );

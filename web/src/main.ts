@@ -1679,13 +1679,13 @@ async function browse(path: string): Promise<void> {
     filesEl.replaceChildren();
     if (l.parent) {
       const up = l.up ?? (curDir.includes('/') ? curDir.slice(0, curDir.lastIndexOf('/')) : '');
-      addItem('📁 ..', 'dir', () => void browse(up));
+      addItem('📁 ..', 'dir', () => {}).addEventListener('dblclick', () => void browse(up));
     }
     const zips = new Set(l.zips ?? []);
     for (const d of l.dirs) {
-      // 資料夾 / zip：單擊進入（壓縮、同步、重新命名等整理操作在 /organize）
+      // 資料夾 / zip：雙擊進入（同整理頁與 Windows 習慣；壓縮、同步、重新命名等整理操作在 /organize）
       const full = join(curDir, d);
-      addItem(`${zips.has(d) ? '📦' : '📁'} ${d}`, 'dir', () => void browse(full));
+      addItem(`${zips.has(d) ? '📦' : '📁'} ${d}`, 'dir', () => {}).addEventListener('dblclick', () => void browse(full));
     }
     curFiles = l.files.map((f) => join(curDir, f.name));
     for (const f of l.files) {
