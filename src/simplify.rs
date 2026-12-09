@@ -1,7 +1,7 @@
 //! 簡化網格（mesh simplification）的後端。
 //!
 //! `POST /api/simplify`（只限本機、需 `X-Lobj-Requested`）
-//!   body：`{ "protect_boundary"?: bool, "protect_label"?: bool, "path": 相對 --dir 的檔案, "jaw": "upper"|"lower"|null, "method": "qem", "target": 目標三角形數, "threshold"?: t }`
+//!   body：`{ "protect_boundary"?: bool, "protect_label"?: bool, "path": 相對 --dir 的檔案, "jaw": "upper"|"lower"|null, "method": "qem"|"cluster", "target": 目標三角形數, "threshold"?: t, "cells": 格數, "rep"?: "mean"|"max" }`
 //!   回應：`{ "new_path": 寫出的檔案（同資料夾 `<檔名>_simp<面數>.lobj2`，已存在則加 _2、_3…）,
 //!           "ms", "tris_before", "tris_after", "verts_after", "max_cost", "pairs_contracted" }`
 //!
@@ -14,6 +14,9 @@
 //!   另外加了兩個實務上必要的保護（論文也提到法向量翻轉要處理）：
 //!   法向量翻轉（跟原本夾角太大 / 退化）的收縮不做；邊收縮要通過 link 條件且不能把邊界捏起來，
 //!   以保持流形（manifold）與開放邊界（牙齦切面）。
+//!
+//! - cluster：Rossignac & Borrel 1993 的頂點叢集（見 `vertex_cluster.rs`）。用 `cells`（包圍盒最長邊切幾格）控制精細度，
+//!   `target` / `threshold` / 保護選項不適用；`rep` = "mean"（加權重心）或 "max"（最大權重頂點）。
 //!
 //! 新增方法時：加 `Method` variant、`run` 補一支。
 
@@ -49,6 +52,8 @@ pub fn router(shared: Arc<Shared>) -> Router {
 pub enum Method {
     /// Garland & Heckbert 1997 原始 QEM；`threshold` = t（0 = 只收縮邊）
     Qem { target: usize, threshold: f64, protect: Protect },
+    /// Rossignac & Borrel 1993 頂點叢集；`cells` = 最長邊切幾格
+    Cluster { cells: usize, rep: crate::vertex_cluster::Representative },
 }
 
 /// 保護選項（原始論文沒有；做法參考 Garland & Heckbert 1998 的邊界懲罰二次式）
@@ -73,6 +78,10 @@ pub struct Simplified {
     pub contracted: usize,
     /// 最後一次收縮的代價（= 該次增加的 quadric error）
     pub max_cost: f64,
+    /// 頂點叢集：叢集數、被消除步驟丟掉的懸邊 / 孤點數（輸出檔只有三角形，不寫入）
+    pub clusters: usize,
+    pub dangling_edges: usize,
+    pub isolated_points: usize,
 }
 
 impl Method {
@@ -82,6 +91,7 @@ impl Method {
                 let labels = if protect.label { obj.labels.as_deref() } else { None };
                 qem(&obj.vertices, &obj.triangles, target, threshold, protect.boundary, labels)
             }
+            Method::Cluster { cells, rep } => crate::vertex_cluster::vertex_cluster(&obj.vertices, &obj.triangles, cells, rep),
         }
     }
 }
@@ -574,6 +584,18 @@ fn parse_method(body: &serde_json::Value) -> Result<Method, &'static str> {
             let flag = |k: &str| body.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
             Ok(Method::Qem { target, threshold, protect: Protect { boundary: flag("protect_boundary"), label: flag("protect_label") } })
         }
+        "cluster" => {
+            let cells = body.get("cells").and_then(|v| v.as_u64()).ok_or("缺少 cells（包圍盒最長邊的格數）")? as usize;
+            if !(1..=100_000).contains(&cells) {
+                return Err("cells 必須在 1 ~ 100000");
+            }
+            let rep = match body.get("rep").and_then(|v| v.as_str()).unwrap_or("mean") {
+                "mean" => crate::vertex_cluster::Representative::WeightedMean,
+                "max" => crate::vertex_cluster::Representative::MaxWeight,
+                _ => return Err("未知的 rep"),
+            };
+            Ok(Method::Cluster { cells, rep })
+        }
         _ => Err("未知的 method"),
     }
 }
@@ -636,6 +658,9 @@ async fn simplify(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bo
             "verts_after": s.vertices.len(),
             "contracted": s.contracted,
             "max_cost": s.max_cost,
+            "clusters": s.clusters,
+            "dangling_edges": s.dangling_edges,
+            "isolated_points": s.isolated_points,
         }))
     };
     match tokio::task::spawn_blocking(job).await {

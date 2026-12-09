@@ -364,6 +364,32 @@ const zh = {
 </ul>
 <p>注意：原始 QEM 沒有保護邊界與 label 邊界，牙齦切面的邊緣與牙 / 牙齦的交界會稍微被磨平。</p>
 `,
+  smCluster: '頂點叢集（Rossignac & Borrel 1993）',
+  smCells: '格數',
+  smCellsTip: '包圍盒最長邊切成幾格（格子是正立方體），落在同一格的頂點合併成一個；愈小愈簡化，面數由格數決定、不能直接指定',
+  smRep: '代表頂點',
+  smRepMean: '加權重心（平滑）',
+  smRepMax: '最大權重頂點（保留細節位置）',
+  smRepTip: '每個叢集用什麼點取代：加權重心 = 以權重（銳利度 × 最長邊）加權平均，結果較平滑；最大權重頂點 = 直接用叢集內最重要的原頂點，不改變保留下來的面',
+  smClusterInfo: (c: number, e: number, p: number) => `叢集 ${c} 個；消除掉的懸邊 ${e}、孤點 ${p}（輸出檔只有三角形，不含懸邊 / 孤點）`,
+  smHelpTitleCluster: '簡化網格說明：頂點叢集',
+  smHelpBodyCluster: `
+<h3>頂點叢集（Rossignac &amp; Borrel 1993）</h3>
+<p>最原始、最快的簡化方法：把空間切成均勻的格子，落在同一格的頂點合併成一個代表頂點，再把三角形的頂點換成代表頂點，退化與重複的面丟掉。一趟掃描完成（約 O(n)），不需要鄰接結構或堆積，但品質不如 QEM；對牙齒這類細節，格子太大會把相鄰牙或牙縫黏在一起。</p>
+<h3>步驟（對應論文第 3 節）</h3>
+<ol>
+<li><b>Grading</b>：每個頂點一個權重 W = 相接邊最長長度 ÷ 相接邊兩兩夾角的最大值（弧度）。夾角小（尖銳、易在輪廓上）與靠近大面的頂點權重大。論文沒規定兩項怎麼合併，這裡取乘積。</li>
+<li><b>Triangulation</b>：本程式的網格本來就是三角形，略過。</li>
+<li><b>Clustering</b>：包圍盒最長邊切成「格數」格，格子為正立方體；同格頂點成一個叢集。</li>
+<li><b>Synthesis</b>：每個叢集的代表頂點——加權重心（較平滑）或最大權重的原頂點（不擾動保留下來的面）。label / 顏色取自離代表點最近（最大權重則為其本身）的原頂點，因此同一叢集內有不同 label 時會被併成其中一種。</li>
+<li><b>Elimination</b>：三個頂點落在同叢集的三角形變成點、兩個同叢集的變成邊；去掉重複三角形、被三角形包住的邊與點。懸邊與孤點在論文中另外繪製，本程式的輸出檔只有三角形，所以只回報數量。</li>
+</ol>
+<ul>
+<li><b>格數</b>：沒有「目標面數」，面數由格數決定（約與格數² 成正比）。先用 20 ～ 60 試，看結果面數再調。</li>
+<li>牙齦切面的邊緣、牙 / 牙齦交界沒有任何保護；需要保護時請用 QEM。</li>
+</ul>
+<p>論文也提到用八元樹把相鄰叢集再合併成多層級（LOD），這裡每次只做單一格數；要多層級就用不同格數各跑一次。</p>
+`,
   dsAlgo: {
     'random-vertex': {
       title: '隨機頂點（random vertex subsampling）',
@@ -1136,6 +1162,32 @@ const en: Dict = {
 </ul>
 <p>Note: original QEM has no boundary or label protection; untick both for the original behavior (the rim of the gum cut and the tooth / gum border get slightly eroded). Both are on by default.</p>
 `,
+  smCluster: 'Vertex clustering (Rossignac & Borrel 1993)',
+  smCells: 'cells',
+  smCellsTip: 'Number of cells along the longest side of the bounding box (cells are cubes); vertices in the same cell are merged. Smaller = more simplification; the face count follows from this and cannot be set directly',
+  smRep: 'representative',
+  smRepMean: 'weighted mean (smooth)',
+  smRepMax: 'max-weight vertex (keeps detail)',
+  smRepTip: 'What replaces a cluster: weighted mean = average weighted by (sharpness × longest edge), smoother; max-weight vertex = the most important original vertex of the cluster, which does not perturb the retained faces',
+  smClusterInfo: (c, e, p) => `${c} clusters; eliminated ${e} dangling edges and ${p} isolated points (the output file holds triangles only)`,
+  smHelpTitleCluster: 'Simplify mesh help: vertex clustering',
+  smHelpBodyCluster: `
+<h3>Vertex clustering (Rossignac &amp; Borrel 1993)</h3>
+<p>The oldest and fastest simplification: divide space into a uniform grid, merge the vertices in each cell into one representative vertex, replace triangle corners by the representatives and drop degenerate and duplicate faces. One pass (about O(n)), no adjacency structure or heap, but lower quality than QEM; for teeth, a coarse grid glues neighboring teeth or the gaps between them.</p>
+<h3>Steps (section 3 of the paper)</h3>
+<ol>
+<li><b>Grading</b>: each vertex gets a weight W = longest incident edge ÷ largest angle (radians) between any two incident edges. Sharp vertices (likely on the silhouette) and vertices next to large faces weigh more. The paper does not say how to combine the two factors; the product is used here.</li>
+<li><b>Triangulation</b>: the mesh is already triangles, skipped.</li>
+<li><b>Clustering</b>: the longest side of the bounding box is cut into <i>cells</i> cells (cubic cells); vertices in one cell form a cluster.</li>
+<li><b>Synthesis</b>: the representative of a cluster is the weighted mean (smoother) or the original vertex of maximal weight (does not perturb retained faces). Label / color come from the original vertex nearest to the representative (the vertex itself for max-weight), so a cluster with mixed labels takes one of them.</li>
+<li><b>Elimination</b>: a triangle whose three vertices fall in one cluster becomes a point, two in one cluster an edge; duplicate triangles, edges bounding a triangle and points bounding an edge or triangle are removed. The paper draws dangling edges and isolated points separately; the output file here holds triangles only, so only their counts are reported.</li>
+</ol>
+<ul>
+<li><b>cells</b>: there is no target face count; the face count follows from the cell count (roughly proportional to cells²). Try 20–60 first, then adjust.</li>
+<li>There is no protection of the gum-cut rim or the tooth / gum border; use QEM when you need it.</li>
+</ul>
+<p>The paper also merges neighboring clusters through an octree to build multiple levels of detail; here each run uses a single cell count — run it with different counts for several levels.</p>
+`,
   dsAlgo: {
     'random-vertex': {
       title: 'Random vertices (random vertex subsampling)',
@@ -1902,6 +1954,32 @@ const vi: Dict = {
 <li><b>Bảo vệ label</b>: hai điểm khác label không bao giờ được gộp; điểm có láng giềng khác label chỉ co về vị trí một đỉnh sẵn có và không trôi, nên ranh giới răng / nướu và răng / răng không bị mòn (đổi lại số mặt gần ranh giới khó giảm sâu).</li>
 </ul>
 <p>Lưu ý: QEM gốc không có bảo vệ biên và label; bỏ chọn cả hai để có hành vi gốc (mép cắt nướu và ranh giới răng / nướu bị mòn nhẹ). Mặc định cả hai được bật.</p>
+`,
+  smCluster: 'Gom cụm đỉnh (Rossignac & Borrel 1993)',
+  smCells: 'số ô',
+  smCellsTip: 'Số ô dọc theo cạnh dài nhất của hộp bao (ô là hình lập phương); các đỉnh trong cùng một ô được gộp. Càng nhỏ càng đơn giản; số mặt phụ thuộc vào đây, không đặt trực tiếp được',
+  smRep: 'đỉnh đại diện',
+  smRepMean: 'trọng tâm có trọng số (mượt)',
+  smRepMax: 'đỉnh trọng số lớn nhất (giữ chi tiết)',
+  smRepTip: 'Thay cụm bằng gì: trọng tâm có trọng số = trung bình theo (độ nhọn × cạnh dài nhất), mượt hơn; đỉnh trọng số lớn nhất = đỉnh gốc quan trọng nhất của cụm, không làm xê dịch các mặt còn lại',
+  smClusterInfo: (c, e, p) => `${c} cụm; đã loại ${e} cạnh treo và ${p} điểm cô lập (tệp xuất chỉ chứa tam giác)`,
+  smHelpTitleCluster: 'Hướng dẫn đơn giản hóa lưới: gom cụm đỉnh',
+  smHelpBodyCluster: `
+<h3>Gom cụm đỉnh (Rossignac &amp; Borrel 1993)</h3>
+<p>Phương pháp đơn giản hóa cổ điển và nhanh nhất: chia không gian thành lưới ô đều, gộp các đỉnh trong mỗi ô thành một đỉnh đại diện, thay các đỉnh của tam giác bằng đỉnh đại diện rồi bỏ các mặt suy biến và trùng lặp. Một lượt duyệt (khoảng O(n)), không cần cấu trúc kề hay heap, nhưng chất lượng kém QEM; với răng, ô quá lớn sẽ dính các răng kề nhau hoặc khe giữa chúng.</p>
+<h3>Các bước (mục 3 của bài báo)</h3>
+<ol>
+<li><b>Grading</b>: mỗi đỉnh có trọng số W = cạnh kề dài nhất ÷ góc lớn nhất (radian) giữa hai cạnh kề bất kỳ. Đỉnh nhọn (dễ nằm trên đường viền) và đỉnh cạnh mặt lớn có trọng số lớn. Bài báo không nêu cách kết hợp hai yếu tố; ở đây dùng tích.</li>
+<li><b>Triangulation</b>: lưới vốn là tam giác nên bỏ qua.</li>
+<li><b>Clustering</b>: cạnh dài nhất của hộp bao chia thành <i>số ô</i> ô (ô lập phương); các đỉnh cùng ô thành một cụm.</li>
+<li><b>Synthesis</b>: đại diện của cụm là trọng tâm có trọng số (mượt hơn) hoặc đỉnh gốc có trọng số lớn nhất (không làm xê dịch mặt còn lại). Label / màu lấy từ đỉnh gốc gần đại diện nhất (chính nó với trọng số lớn nhất), nên cụm có nhiều label sẽ lấy một trong số đó.</li>
+<li><b>Elimination</b>: tam giác có ba đỉnh cùng cụm thành điểm, hai đỉnh cùng cụm thành cạnh; loại tam giác trùng, cạnh nằm trong tam giác và điểm nằm trong cạnh hoặc tam giác. Bài báo vẽ riêng cạnh treo và điểm cô lập; tệp xuất ở đây chỉ chứa tam giác nên chỉ báo số lượng.</li>
+</ol>
+<ul>
+<li><b>Số ô</b>: không có số mặt mục tiêu; số mặt phụ thuộc số ô (xấp xỉ tỉ lệ với ô²). Thử 20–60 trước rồi điều chỉnh.</li>
+<li>Không bảo vệ mép cắt nướu hay ranh giới răng / nướu; cần bảo vệ thì dùng QEM.</li>
+</ul>
+<p>Bài báo còn dùng octree để gộp các cụm kề thành nhiều mức chi tiết; ở đây mỗi lần chạy dùng một số ô — chạy với các số ô khác nhau để có nhiều mức.</p>
 `,
   dsAlgo: {
     'random-vertex': {

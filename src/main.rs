@@ -3,6 +3,7 @@ mod convert_dir;
 mod dataset_stat;
 mod downsample;
 mod simplify;
+mod vertex_cluster;
 mod crop;
 mod curvature;
 mod pose;
