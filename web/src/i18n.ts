@@ -332,6 +332,38 @@ const zh = {
 <p>選了方法後，「方法」右邊的 <b>?</b> 有該演算法的來源論文與細節。</p>
 `,
   dsAlgoTip: '這個演算法的來源與用法',
+  smTitle: '簡化網格',
+  smTip: '簡化網格：由後端減少三角形數，產生新的網格物件（原模型不變）',
+  smMethod: '方法',
+  smQem: 'QEM（Garland & Heckbert 1997）',
+  smMethodTip: '簡化演算法',
+  smTarget: '目標面數',
+  smTargetTip: (v: number) => `目標三角形數（此模型 ${v} 個三角形）`,
+  smThreshold: 't 配對距離',
+  smThresholdTip: '0 = 只收縮網格的邊；> 0 = 距離小於 t 的兩點也可配對合併（單位同模型座標）',
+  smProtectBoundary: '邊界保護',
+  smProtectBoundaryTip: '保護開放邊界（例如牙齦切面的邊緣）：邊界上的點不會往內縮，只能沿邊界滑動',
+  smProtectLabel: 'label 保護',
+  smProtectLabelTip: '保護 label 交界（牙 / 牙齦、牙與牙）：不同 label 的點不會合併，交界上的點不會移動',
+  smRun: '簡化',
+  smRunning: '簡化中…',
+  smDone: (a: number, b: number, v: number, ms: string) => `${a} → ${b} 個三角形（頂點 ${v}），${ms} ms`,
+  smFail: (m: string) => `簡化失敗：${m}`,
+  smHelpTip: '簡化網格說明',
+  smHelpTitle: '簡化網格說明：QEM',
+  smHelpBody: `
+<h3>這是什麼</h3>
+<p>把網格的三角形數減少（例如 20 萬面降到 2 萬面），產生一個新的網格物件，原模型不變。頂點的 label / 顏色取自「離新位置最近的原始頂點」。</p>
+<h3>QEM（Garland &amp; Heckbert 1997，原始版本）</h3>
+<p>每個頂點累加它周圍所有三角形平面的「距離平方」二次式 Q；收縮一條邊 (v1, v2) 的代價 = v̄ᵀ(Q1+Q2)v̄，v̄ 是使代價最小的新位置（解 3×3 線性系統；矩陣不可逆時改選 v1、v2、中點中最小者）。每次都收縮代價最小的一對，直到三角形數 ≤ 目標。平坦處代價為 0，所以先被簡化；牙尖、牙縫等彎曲處最後才動。</p>
+<ul>
+<li><b>目標三角形數</b>：簡化到不超過這個數量。有些邊因會造成法向量翻轉或破壞流形而不能收縮，實際數量可能略多。</li>
+<li><b>t（配對距離）</b>：0 = 只收縮網格的邊；&gt; 0 時，距離小於 t 的兩點（即使不相連）也可以配對合併，可把相鄰的零碎部分接起來，但可能把牙縫兩側黏在一起，請從小值試起。</li>
+<li><b>邊界保護</b>：對開放邊界的每條邊加上很重的懲罰平面（Garland &amp; Heckbert 1998 的做法），邊界點只能沿邊界滑動。</li>
+<li><b>label 保護</b>：不同 label 的兩點不合併；有不同 label 鄰居的點只會收縮到原本某個頂點的位置，不會漂移，所以牙 / 牙齦與牙間的交界線不會被磨平（代價是交界附近的面數較難降到很低）。</li>
+</ul>
+<p>注意：原始 QEM 沒有保護邊界與 label 邊界，牙齦切面的邊緣與牙 / 牙齦的交界會稍微被磨平。</p>
+`,
   dsAlgo: {
     'random-vertex': {
       title: '隨機頂點（random vertex subsampling）',
@@ -470,6 +502,10 @@ const zh = {
   hideTip: 'hide：隱藏此物件',
   removeTip: '從目前檢視移除此物件（不會刪除檔案）',
   ctxCopyPath: '複製完整路徑',
+  ctxDelete: '刪除檔案',
+  ctxDeleteConfirm: (p: string) => `確定要刪除檔案？（無法復原）\n${p}`,
+  ctxDeleted: (p: string) => `已刪除：${p}`,
+  ctxDeleteFail: (m: string) => `刪除失敗：${m}`,
   ctxCopied: (p: string) => `已複製：${p}`,
   ctxCopyFail: '複製失敗（瀏覽器不允許存取剪貼簿）',
   soloTip: 'solo：只強調此物件；有任何 solo 勾選時，其他物件的 alpha 若高於 0.5 就以 0.5 顯示',
@@ -1064,10 +1100,42 @@ const en: Dict = {
 <tr><td>area + FPS ×10</td><td>0.11</td><td>~90 ms</td></tr>
 <tr><td>area + Yuksel ×10</td><td>0.11</td><td>~170 ms</td></tr>
 </table>
-<p>Note: with the normal condition on, points on both sides of a gap sit close in 3D, so CV rises (about 0.17–0.21). This is expected; do not compare it directly with runs where it is off.</p>
+<p>注意：原始 QEM 沒有邊界與 label 保護，兩個保護都取消勾選就是原始行為（牙齦切面的邊緣與牙 / 牙齦交界會稍微被磨平）。預設兩個都開啟。</p>
 <p>After choosing a method, the <b>?</b> next to “method” explains that algorithm, its source papers and details.</p>
 `,
   dsAlgoTip: 'Source and usage of this algorithm',
+  smTitle: 'Simplify mesh',
+  smTip: 'Simplify mesh: the backend reduces the triangle count and creates a new mesh object (the original is unchanged)',
+  smMethod: 'method',
+  smQem: 'QEM (Garland & Heckbert 1997)',
+  smMethodTip: 'Simplification algorithm',
+  smTarget: 'target faces',
+  smTargetTip: (v) => `Target triangle count (this model has ${v} triangles)`,
+  smThreshold: 't pair distance',
+  smThresholdTip: '0 = contract mesh edges only; > 0 = also allow vertices closer than t to be merged (model units)',
+  smProtectBoundary: 'protect boundary',
+  smProtectBoundaryTip: 'Protect open boundaries (e.g. the rim of the gum cut): boundary points cannot shrink inward, they only slide along the boundary',
+  smProtectLabel: 'protect label',
+  smProtectLabelTip: 'Protect label borders (tooth / gum, tooth / tooth): points with different labels are never merged and border points do not move',
+  smRun: 'Simplify',
+  smRunning: 'Simplifying…',
+  smDone: (a, b, v, ms) => `${a} → ${b} triangles (${v} vertices), ${ms} ms`,
+  smFail: (m) => `Simplify failed: ${m}`,
+  smHelpTip: 'Simplify mesh help',
+  smHelpTitle: 'Simplify mesh help: QEM',
+  smHelpBody: `
+<h3>What is this</h3>
+<p>Reduces the number of triangles (for example 200k faces down to 20k) and creates a new mesh object; the original model is unchanged. Each vertex takes its label / color from the original vertex nearest to its new position.</p>
+<h3>QEM (Garland &amp; Heckbert 1997, original version)</h3>
+<p>Each vertex accumulates a quadric Q (sum of squared distances to the planes of its surrounding triangles). Contracting an edge (v1, v2) costs v̄ᵀ(Q1+Q2)v̄, where v̄ is the position minimizing it (solving a 3×3 linear system; if the matrix is singular, the cheapest of v1, v2 and the midpoint is used). The cheapest pair is contracted each time until the triangle count is ≤ the target. Flat areas cost 0 so they go first; curved places such as cusps and gaps between teeth are touched last.</p>
+<ul>
+<li><b>Target triangles</b>: simplify until at most this many. Some edges cannot be contracted because they would flip normals or break the manifold, so the result may be slightly above the target.</li>
+<li><b>t (pair distance)</b>: 0 = contract mesh edges only; &gt; 0 also lets two vertices closer than t (even if not connected) be merged, which can join nearby fragments but may glue the two sides of a gap between teeth together — start with small values.</li>
+<li><b>Protect boundary</b>: adds a heavily weighted penalty plane for every open-boundary edge (as in Garland &amp; Heckbert 1998), so boundary points only slide along the boundary.</li>
+<li><b>Protect label</b>: two points with different labels are never merged; points with a neighbor of another label only collapse onto an existing vertex position and never drift, so tooth / gum and tooth / tooth borders are not eroded (at the cost that faces near borders are harder to reduce).</li>
+</ul>
+<p>Note: original QEM has no boundary or label protection; untick both for the original behavior (the rim of the gum cut and the tooth / gum border get slightly eroded). Both are on by default.</p>
+`,
   dsAlgo: {
     'random-vertex': {
       title: 'Random vertices (random vertex subsampling)',
@@ -1206,6 +1274,10 @@ const en: Dict = {
   hideTip: 'hide: hide this object',
   removeTip: 'Remove this object from the current view (the file is not deleted)',
   ctxCopyPath: 'Copy full path',
+  ctxDelete: 'Delete file',
+  ctxDeleteConfirm: (p) => `Delete this file? (cannot be undone)\n${p}`,
+  ctxDeleted: (p) => `Deleted: ${p}`,
+  ctxDeleteFail: (m) => `Delete failed: ${m}`,
   ctxCopied: (p: string) => `Copied: ${p}`,
   ctxCopyFail: 'Copy failed (the browser blocked clipboard access)',
   soloTip: 'solo: emphasize this object; while any solo is checked, other objects with alpha above 0.5 are shown at 0.5',
@@ -1799,6 +1871,38 @@ const vi: Dict = {
 <p>Sau khi chọn phương pháp, nút <b>?</b> cạnh “phương pháp” giải thích thuật toán đó, bài báo gốc và chi tiết.</p>
 `,
   dsAlgoTip: 'Nguồn gốc và cách dùng thuật toán này',
+  smTitle: 'Đơn giản hóa lưới',
+  smTip: 'Đơn giản hóa lưới: backend giảm số tam giác và tạo đối tượng lưới mới (mô hình gốc không đổi)',
+  smMethod: 'phương pháp',
+  smQem: 'QEM (Garland & Heckbert 1997)',
+  smMethodTip: 'Thuật toán đơn giản hóa',
+  smTarget: 'số mặt mục tiêu',
+  smTargetTip: (v) => `Số tam giác mục tiêu (mô hình có ${v} tam giác)`,
+  smThreshold: 't khoảng cách ghép',
+  smThresholdTip: '0 = chỉ thu gọn cạnh của lưới; > 0 = cho phép gộp các đỉnh gần nhau hơn t (đơn vị của mô hình)',
+  smProtectBoundary: 'bảo vệ biên',
+  smProtectBoundaryTip: 'Bảo vệ biên hở (ví dụ mép cắt nướu): điểm biên không co vào trong, chỉ trượt dọc theo biên',
+  smProtectLabel: 'bảo vệ label',
+  smProtectLabelTip: 'Bảo vệ ranh giới label (răng / nướu, răng / răng): điểm khác label không bao giờ được gộp và điểm ở ranh giới không di chuyển',
+  smRun: 'Đơn giản hóa',
+  smRunning: 'Đang đơn giản hóa…',
+  smDone: (a, b, v, ms) => `${a} → ${b} tam giác (${v} đỉnh), ${ms} ms`,
+  smFail: (m) => `Đơn giản hóa thất bại: ${m}`,
+  smHelpTip: 'Hướng dẫn đơn giản hóa lưới',
+  smHelpTitle: 'Hướng dẫn đơn giản hóa lưới: QEM',
+  smHelpBody: `
+<h3>Đây là gì</h3>
+<p>Giảm số tam giác của lưới (ví dụ từ 200k xuống 20k) và tạo một đối tượng lưới mới; mô hình gốc không đổi. Label / màu của mỗi đỉnh lấy từ đỉnh gốc gần vị trí mới nhất.</p>
+<h3>QEM (Garland &amp; Heckbert 1997, bản gốc)</h3>
+<p>Mỗi đỉnh cộng dồn một dạng toàn phương Q (tổng bình phương khoảng cách tới các mặt phẳng của tam giác xung quanh). Chi phí thu gọn cạnh (v1, v2) = v̄ᵀ(Q1+Q2)v̄, với v̄ là vị trí làm chi phí nhỏ nhất (giải hệ tuyến tính 3×3; nếu ma trận suy biến thì chọn nhỏ nhất trong v1, v2 và trung điểm). Mỗi lần thu gọn cặp có chi phí nhỏ nhất cho đến khi số tam giác ≤ mục tiêu. Vùng phẳng có chi phí 0 nên được đơn giản hóa trước; vùng cong như múi răng và khe giữa các răng được động đến sau cùng.</p>
+<ul>
+<li><b>Số tam giác mục tiêu</b>: đơn giản hóa đến không quá số này. Một số cạnh không thu gọn được vì sẽ làm lật pháp tuyến hoặc phá manifold nên kết quả có thể nhỉnh hơn mục tiêu một chút.</li>
+<li><b>t (khoảng cách ghép cặp)</b>: 0 = chỉ thu gọn cạnh của lưới; &gt; 0 cho phép gộp hai đỉnh gần nhau hơn t (dù không nối nhau), có thể nối các mảnh gần nhau nhưng cũng có thể dính hai bên khe giữa các răng — hãy thử từ giá trị nhỏ.</li>
+<li><b>Bảo vệ biên</b>: thêm mặt phẳng phạt trọng số lớn cho mỗi cạnh biên hở (như Garland &amp; Heckbert 1998), điểm biên chỉ trượt dọc biên.</li>
+<li><b>Bảo vệ label</b>: hai điểm khác label không bao giờ được gộp; điểm có láng giềng khác label chỉ co về vị trí một đỉnh sẵn có và không trôi, nên ranh giới răng / nướu và răng / răng không bị mòn (đổi lại số mặt gần ranh giới khó giảm sâu).</li>
+</ul>
+<p>Lưu ý: QEM gốc không có bảo vệ biên và label; bỏ chọn cả hai để có hành vi gốc (mép cắt nướu và ranh giới răng / nướu bị mòn nhẹ). Mặc định cả hai được bật.</p>
+`,
   dsAlgo: {
     'random-vertex': {
       title: 'Đỉnh ngẫu nhiên (random vertex subsampling)',
@@ -1937,6 +2041,10 @@ const vi: Dict = {
   hideTip: 'hide: ẩn đối tượng này',
   removeTip: 'Gỡ đối tượng này khỏi khung nhìn hiện tại (không xóa tệp)',
   ctxCopyPath: 'Sao chép đường dẫn đầy đủ',
+  ctxDelete: 'Xóa tệp',
+  ctxDeleteConfirm: (p) => `Xóa tệp này? (không thể hoàn tác)\n${p}`,
+  ctxDeleted: (p) => `Đã xóa: ${p}`,
+  ctxDeleteFail: (m) => `Xóa thất bại: ${m}`,
   ctxCopied: (p: string) => `Đã sao chép: ${p}`,
   ctxCopyFail: 'Sao chép thất bại (trình duyệt chặn clipboard)',
   soloTip: 'solo: nhấn mạnh đối tượng này; khi có solo được chọn, các đối tượng khác có alpha trên 0.5 sẽ hiện ở 0.5',

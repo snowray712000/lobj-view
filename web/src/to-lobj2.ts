@@ -98,7 +98,7 @@ function render(): void {
       else selected.delete(r.full);
       renderCount();
     });
-    attachLongPress(tr, () => r.full);
+    attachLongPress(tr, () => r.full, false, () => void browse(cur.path));
     tb.append(tr);
   }
   if (!rows.length) tb.innerHTML = `<tr><td colspan="5" class="hint">${esc(tt.l2Empty)}</td></tr>`;

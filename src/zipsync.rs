@@ -72,6 +72,7 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .route("/api/remote-ls", post(remote_ls))
         .route("/api/zip-sync", post(zip_sync))
         .route("/api/zip-delete", post(zip_delete))
+        .route("/api/file-delete", post(file_delete))
         .route("/api/dir-rename", post(dir_rename))
         .route("/api/dir-create", post(dir_create))
         .route("/api/entries-paste", post(entries_paste))
@@ -1030,6 +1031,22 @@ async fn zip_delete(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(
     .await)
 }
 
+
+/// 刪除磁碟上的單一檔案（長按選單的「刪除檔案」）。body：`{ "path": 相對 --dir 的檔案 }`。
+/// 不能刪資料夾、不能刪 zip 內的檔案（zip 請用 zip 的刪除）。
+async fn file_delete(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body): Json<serde_json::Value>) -> Response {
+    respond(async {
+        guard(&shared, &headers)?;
+        let input = str_of(&body, "path");
+        let r = resolve_ex(&shared.root(), &input, &AtomicBool::new(false), shared.local_only()).map_err(|(c, m)| (c, m.to_string()))?;
+        if r.in_zip || !r.real.is_file() {
+            return Err(bad("只能刪除磁碟上的檔案"));
+        }
+        std::fs::remove_file(&r.real).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        Ok("{}".to_string())
+    }
+    .await)
+}
 
 // ---------------------------------------------------------------------------------------------
 // 背景執行（tmux）

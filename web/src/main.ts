@@ -557,8 +557,9 @@ function buildDetail(card: HTMLElement): void {
     }
     card.appendChild(jawRow);
   }
-  if (loaded.has(f)) card.appendChild(buildDownsample(f));
   const lf = loaded.get(f);
+  if (lf) card.appendChild(buildDownsample(f));
+  if (lf && !lf.dsFrom && !lf.poseFrom) card.appendChild(buildSimplify(f));
   if (lf && !lf.dsFrom && !lf.poseFrom) card.appendChild(buildPose(f));
 }
 
@@ -835,6 +836,135 @@ async function runPose(f: string, btn: HTMLButtonElement, msg: HTMLElement): Pro
   if (loaded.get(f) !== src) return; // 期間來源被卸載 / 重載
   poseMsgOf.set(f, t().poseDone(res));
   addPosed(f, res.matrix);
+}
+
+// --- 簡化網格（simplify）：後端（Rust，POST /api/simplify）減少三角形數（目前只有原始 QEM），
+// 前端拿回新的頂點 / 三角形，以及每個新頂點的 label / 顏色來源（原始頂點索引），建立新的網格物件 ---
+type SmMethod = 'qem';
+interface SmParams {
+  method: SmMethod;
+  /** 目標三角形數 */
+  target: number;
+  /** qem：t，0 = 只收縮邊；> 0 = 距離小於 t 的兩點也可配對 */
+  threshold: number;
+  /** 保護開放邊界（牙齦切面的邊緣） */
+  protectBoundary: boolean;
+  /** 保護 label 交界（牙 / 牙齦、牙與牙） */
+  protectLabel: boolean;
+}
+const smParamsOf = new Map<string, SmParams>();
+const smMsgOf = new Map<string, string>();
+let smOpen = false;
+
+function buildSimplify(f: string): HTMLElement {
+  const l = loaded.get(f)!;
+  const p = smParamsOf.get(f) ?? { method: 'qem' as SmMethod, target: Math.max(1, Math.floor(l.info.tris / 2)), threshold: 0, protectBoundary: true, protectLabel: true };
+  smParamsOf.set(f, p);
+  const box = document.createElement('details');
+  box.className = 'ds';
+  box.open = smOpen;
+  box.addEventListener('toggle', () => (smOpen = box.open));
+  const sum = document.createElement('summary');
+  sum.textContent = t().smTitle;
+  sum.title = t().smTip;
+  sum.appendChild(helpBtn(t().smHelpTip, () => [t().smHelpTitle, t().smHelpBody]));
+  box.appendChild(sum);
+
+  const row = (label: string, el: HTMLElement, tip = '') => {
+    const r = document.createElement('label');
+    r.className = 'row';
+    r.title = tip;
+    const n = document.createElement('span');
+    n.textContent = label;
+    r.append(n, el);
+    box.appendChild(r);
+    return r;
+  };
+  const method = document.createElement('select');
+  const o = document.createElement('option');
+  o.value = 'qem';
+  o.textContent = t().smQem;
+  method.appendChild(o);
+  method.value = p.method;
+  row(t().smMethod, method, t().smMethodTip);
+  const num = (value: number, min: number, step: string, onChange: (v: number) => void) => {
+    const i = document.createElement('input');
+    i.type = 'number';
+    i.min = String(min);
+    i.step = step;
+    i.value = String(value);
+    i.addEventListener('change', () => {
+      const v = Math.max(min, Number(i.value) || 0);
+      const fixed = step === '1' ? Math.floor(v) : v;
+      i.value = String(fixed);
+      onChange(fixed);
+    });
+    return i;
+  };
+  row(t().smTarget, num(p.target, 1, '1', (v) => (p.target = v)), t().smTargetTip(l.info.tris));
+  row(t().smThreshold, num(p.threshold, 0, 'any', (v) => (p.threshold = v)), t().smThresholdTip);
+  const chk = (value: boolean, onChange: (v: boolean) => void) => {
+    const i = document.createElement('input');
+    i.type = 'checkbox';
+    i.checked = value;
+    i.addEventListener('change', () => onChange(i.checked));
+    return i;
+  };
+  row(t().smProtectBoundary, chk(p.protectBoundary, (v) => (p.protectBoundary = v)), t().smProtectBoundaryTip);
+  const labRow = row(t().smProtectLabel, chk(p.protectLabel, (v) => (p.protectLabel = v)), t().smProtectLabelTip);
+  if (l.unlabeled) labRow.style.display = 'none'; // 沒有 label 的模型沒有 label 交界可保護
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ds-run';
+  btn.textContent = t().smRun;
+  const msg = document.createElement('div');
+  msg.className = 'ds-msg';
+  msg.textContent = smMsgOf.get(f) ?? '';
+  btn.addEventListener('click', () => void runSimplify(f, { ...p }, btn, msg));
+  const btns = document.createElement('div');
+  btns.className = 'ds-btns';
+  btns.append(btn);
+  box.append(btns, msg);
+  return box;
+}
+
+interface SimplifyRes {
+  new_path: string;
+  ms: number;
+  tris_before: number;
+  tris_after: number;
+  verts_after: number;
+}
+
+/** 簡化結果由後端存成同資料夾的 .lobj2，這裡只要把它選起來載入——之後它就是一般檔案，可再簡化 / downsample / 姿態正規化。 */
+async function runSimplify(f: string, p: SmParams, btn: HTMLButtonElement, msg: HTMLElement): Promise<void> {
+  const src = loaded.get(f);
+  if (!src) return;
+  btn.disabled = true;
+  msg.textContent = t().smRunning;
+  try {
+    const r = await fetch('/api/simplify', {
+      method: 'POST',
+      headers: { 'X-Lobj-Requested': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: f, jaw: src.jaw ?? null, method: p.method, target: p.target, threshold: p.threshold, protect_boundary: p.protectBoundary, protect_label: p.protectLabel }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    const res: SimplifyRes = await r.json();
+    smMsgOf.set(f, t().smDone(res.tris_before, res.tris_after, res.verts_after, res.ms.toFixed(1)) + `\n→ ${res.new_path}`);
+    active = activeFile(); // 固定作用中物件：面板仍停在原本選的物件
+    selected.add(res.new_path);
+    await browse(curDir); // 重新整理清單（新檔出現），並維持選取
+    await syncSelection();
+    const sp = getProps(f); // 沿用來源的顏色設定
+    Object.assign(getProps(res.new_path), { color: sp.color, mix: sp.mix });
+    if (loaded.has(res.new_path)) updateProps(res.new_path);
+  } catch (e) {
+    smMsgOf.set(f, t().smFail(e instanceof Error ? e.message : String(e)));
+  }
+  btn.disabled = false;
+  msg.textContent = smMsgOf.get(f)!;
+  renderPanel();
 }
 
 // --- downsample（採樣試作）：後端（Rust，POST /api/downsample）採樣、算均勻度、附加到 downsamples.csv；
@@ -1696,7 +1826,10 @@ async function browse(path: string): Promise<void> {
       const li = addItem(`${f.name} (${(f.size / 1048576).toFixed(1)} MB)`, '', (e) => clickFile(full, e));
       li.dataset.path = full;
       li.addEventListener('dblclick', () => openOnly(full));
-      attachLongPress(li, () => full);
+      attachLongPress(li, () => full, false, () => {
+        selected.delete(full);
+        void browse(curDir).then(() => syncSelection());
+      });
       const badge = document.createElement('span');
       badge.className = 'jaw-badge';
       li.prepend(badge);

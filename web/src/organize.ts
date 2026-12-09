@@ -155,7 +155,7 @@ async function browse(path: string): Promise<void> {
       const li = document.createElement('li');
       li.className = 'file';
       const fileFull = join(curDir, f.name);
-      attachLongPress(li, () => fileFull);
+      attachLongPress(li, () => fileFull, false, () => void browse(curDir));
       li.textContent = `${f.name} (${f.size >= 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.ceil(f.size / 1024)} KB`})`;
       filesEl.appendChild(li);
     }

@@ -1,5 +1,5 @@
 // 長按（觸控 / 滑鼠按住）跳出功能選單：平板沒有右鍵，所以用長按；右鍵 / contextmenu 事件也一併接成同一個選單（順便擋掉瀏覽器內建選單）。
-// 目前只有「複製完整路徑」；新增功能就在 buildItems 加一項。
+// 「複製完整路徑」；檔案（非資料夾）且呼叫端給了 onDeleted 時另有「刪除檔案」；新增功能就在 buildItems 加一項。
 import { t } from './i18n';
 import { fullPath } from './lobj';
 
@@ -48,7 +48,7 @@ export function closeMenu(): void {
   offs = [];
 }
 
-function showMenu(x: number, y: number, getPath: () => string, isDir: boolean): void {
+function showMenu(x: number, y: number, getPath: () => string, isDir: boolean, onDeleted?: () => void): void {
   closeMenu();
   const m = document.createElement('div');
   m.className = 'ctx-menu';
@@ -62,6 +62,27 @@ function showMenu(x: number, y: number, getPath: () => string, isDir: boolean): 
       },
     ],
   ];
+  if (!isDir && onDeleted) {
+    items.push([
+      t().ctxDelete,
+      async () => {
+        const p = getPath();
+        if (!confirm(t().ctxDeleteConfirm(p))) return;
+        try {
+          const r = await fetch('/api/file-delete', {
+            method: 'POST',
+            headers: { 'X-Lobj-Requested': '1', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: p }),
+          });
+          if (!r.ok) throw new Error(await r.text());
+          toast(t().ctxDeleted(p));
+          onDeleted();
+        } catch (e) {
+          toast(t().ctxDeleteFail(e instanceof Error ? e.message : String(e)));
+        }
+      },
+    ]);
+  }
   for (const [label, fn] of items) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -96,7 +117,7 @@ function showMenu(x: number, y: number, getPath: () => string, isDir: boolean): 
 }
 
 /** 讓元素支援長按選單。`getPath` 回傳該項目的完整路徑；回傳空字串表示這個項目不要選單。 */
-export function attachLongPress(el: HTMLElement, getPath: () => string, isDir = false): void {
+export function attachLongPress(el: HTMLElement, getPath: () => string, isDir = false, onDeleted?: () => void): void {
   let timer = 0;
   let sx = 0;
   let sy = 0;
@@ -111,7 +132,7 @@ export function attachLongPress(el: HTMLElement, getPath: () => string, isDir = 
     timer = window.setTimeout(() => {
       if (!getPath()) return;
       fired = true;
-      showMenu(sx, sy, getPath, isDir);
+      showMenu(sx, sy, getPath, isDir, onDeleted);
     }, LONG_MS);
   });
   el.addEventListener('pointermove', (e) => {
@@ -134,6 +155,6 @@ export function attachLongPress(el: HTMLElement, getPath: () => string, isDir = 
     e.preventDefault(); // 觸控長按會觸發 contextmenu；右鍵也走同一個選單
     cancel();
     const p = getPath();
-    if (p) showMenu(e.clientX, e.clientY, getPath, isDir);
+    if (p) showMenu(e.clientX, e.clientY, getPath, isDir, onDeleted);
   });
 }

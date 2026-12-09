@@ -2,6 +2,7 @@ mod assoc;
 mod convert_dir;
 mod dataset_stat;
 mod downsample;
+mod simplify;
 mod crop;
 mod curvature;
 mod pose;
@@ -413,6 +414,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(lobj_api::router(shared.clone()))
         .merge(dataset_stat::router(shared.clone()))
         .merge(downsample::router(shared.clone()))
+        .merge(simplify::router(shared.clone()))
         .merge(pose::router(shared.clone()))
         .merge(pose_ai::router(shared.clone()))
         .merge(assoc::router(shared.clone()))

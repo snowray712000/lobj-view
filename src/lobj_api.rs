@@ -183,7 +183,7 @@ pub(crate) struct Resolved {
 }
 
 /// 前端看到的路徑：在 `root` 之內是相對路徑，否則（只有不限制範圍時才會發生）是絕對路徑，一律 `/` 分隔。
-fn virt_of(root: &Path, real: &Path) -> String {
+pub(crate) fn virt_of(root: &Path, real: &Path) -> String {
     if real.starts_with(root) {
         return rel_string(root, real);
     }

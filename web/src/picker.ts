@@ -223,7 +223,7 @@ export function initPicker(d: PickerDeps): void {
         const full = join(dir, f.name);
         const li = addRow(`${f.name} (${(f.size / 1048576).toFixed(1)} MB)`, '', (e) => clickFile(full, e));
         li.dataset.path = full;
-        attachLongPress(li, () => full);
+        attachLongPress(li, () => full, false, () => void go(dir));
         li.addEventListener('dblclick', () => {
           d.openOnly(full);
           markSel();
