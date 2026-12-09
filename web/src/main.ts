@@ -838,9 +838,9 @@ async function runPose(f: string, btn: HTMLButtonElement, msg: HTMLElement): Pro
   addPosed(f, res.matrix);
 }
 
-// --- 簡化網格（simplify）：後端（Rust，POST /api/simplify）減少三角形數（目前只有原始 QEM），
+// --- 簡化網格（simplify）：後端（Rust，POST /api/simplify）減少三角形數（QEM、頂點叢集、OoCS），
 // 前端拿回新的頂點 / 三角形，以及每個新頂點的 label / 顏色來源（原始頂點索引），建立新的網格物件 ---
-type SmMethod = 'qem' | 'cluster';
+type SmMethod = 'qem' | 'cluster' | 'oocs';
 interface SmParams {
   method: SmMethod;
   /** 目標三角形數 */
@@ -855,6 +855,8 @@ interface SmParams {
   cells: number;
   /** cluster：代表頂點（mean = 加權重心、max = 最大權重頂點） */
   rep: 'mean' | 'max';
+  /** oocs：解落在格子外時的處理（clamp = 座標各自夾進格子、pull = 往中心拉進格子） */
+  restrict: 'clamp' | 'pull';
 }
 const smParamsOf = new Map<string, SmParams>();
 const smMsgOf = new Map<string, string>();
@@ -862,7 +864,7 @@ let smOpen = false;
 
 function buildSimplify(f: string): HTMLElement {
   const l = loaded.get(f)!;
-  const p = smParamsOf.get(f) ?? { method: 'qem' as SmMethod, target: Math.max(1, Math.floor(l.info.tris / 2)), threshold: 0, protectBoundary: true, protectLabel: true, cells: 32, rep: 'mean' as const };
+  const p = smParamsOf.get(f) ?? { method: 'qem' as SmMethod, target: Math.max(1, Math.floor(l.info.tris / 2)), threshold: 0, protectBoundary: true, protectLabel: true, cells: 32, rep: 'mean' as const, restrict: 'clamp' as const };
   smParamsOf.set(f, p);
   const box = document.createElement('details');
   box.className = 'ds';
@@ -871,7 +873,7 @@ function buildSimplify(f: string): HTMLElement {
   const sum = document.createElement('summary');
   sum.textContent = t().smTitle;
   sum.title = t().smTip;
-  sum.appendChild(helpBtn(t().smHelpTip, () => (p.method === 'cluster' ? [t().smHelpTitleCluster, t().smHelpBodyCluster] : [t().smHelpTitle, t().smHelpBody])));
+  sum.appendChild(helpBtn(t().smHelpTip, () => (p.method === 'cluster' ? [t().smHelpTitleCluster, t().smHelpBodyCluster] : p.method === 'oocs' ? [t().smHelpTitleOocs, t().smHelpBodyOocs] : [t().smHelpTitle, t().smHelpBody])));
   box.appendChild(sum);
 
   const row = (label: string, el: HTMLElement, tip = '') => {
@@ -885,7 +887,7 @@ function buildSimplify(f: string): HTMLElement {
     return r;
   };
   const method = document.createElement('select');
-  for (const [v, label] of [['qem', t().smQem], ['cluster', t().smCluster]] as const) {
+  for (const [v, label] of [['qem', t().smQem], ['cluster', t().smCluster], ['oocs', t().smOocs]] as const) {
     const o = document.createElement('option');
     o.value = v;
     o.textContent = label;
@@ -895,9 +897,13 @@ function buildSimplify(f: string): HTMLElement {
   row(t().smMethod, method, t().smMethodTip);
   const qemRows: HTMLElement[] = [];
   const clusterRows: HTMLElement[] = [];
+  const oocsRows: HTMLElement[] = [];
+  const cellsRows: HTMLElement[] = []; // cluster 與 oocs 共用的「格數」
   const showMethod = () => {
     for (const r of qemRows) r.style.display = p.method === 'qem' ? '' : 'none';
     for (const r of clusterRows) r.style.display = p.method === 'cluster' ? '' : 'none';
+    for (const r of oocsRows) r.style.display = p.method === 'oocs' ? '' : 'none';
+    for (const r of cellsRows) r.style.display = p.method === 'cluster' || p.method === 'oocs' ? '' : 'none';
     if (l.unlabeled) labRowRef?.style.setProperty('display', 'none');
   };
   let labRowRef: HTMLElement | undefined;
@@ -921,7 +927,7 @@ function buildSimplify(f: string): HTMLElement {
   };
   qemRows.push(row(t().smTarget, num(p.target, 1, '1', (v) => (p.target = v)), t().smTargetTip(l.info.tris)));
   qemRows.push(row(t().smThreshold, num(p.threshold, 0, 'any', (v) => (p.threshold = v)), t().smThresholdTip));
-  clusterRows.push(row(t().smCells, num(p.cells, 1, '1', (v) => (p.cells = v)), t().smCellsTip));
+  cellsRows.push(row(t().smCells, num(p.cells, 1, '1', (v) => (p.cells = v)), t().smCellsTip));
   const rep = document.createElement('select');
   for (const [v, label] of [['mean', t().smRepMean], ['max', t().smRepMax]] as const) {
     const o = document.createElement('option');
@@ -932,6 +938,16 @@ function buildSimplify(f: string): HTMLElement {
   rep.value = p.rep;
   rep.addEventListener('change', () => (p.rep = rep.value as 'mean' | 'max'));
   clusterRows.push(row(t().smRep, rep, t().smRepTip));
+  const restrict = document.createElement('select');
+  for (const [v, label] of [['clamp', t().smRestrictClamp], ['pull', t().smRestrictPull]] as const) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = label;
+    restrict.appendChild(o);
+  }
+  restrict.value = p.restrict;
+  restrict.addEventListener('change', () => (p.restrict = restrict.value as 'clamp' | 'pull'));
+  oocsRows.push(row(t().smRestrict, restrict, t().smRestrictTip));
   const chk = (value: boolean, onChange: (v: boolean) => void) => {
     const i = document.createElement('input');
     i.type = 'checkbox';
@@ -969,6 +985,7 @@ interface SimplifyRes {
   clusters?: number;
   dangling_edges?: number;
   isolated_points?: number;
+  rank_deficient?: number;
 }
 
 /** 簡化結果由後端存成同資料夾的 .lobj2，這裡只要把它選起來載入——之後它就是一般檔案，可再簡化 / downsample / 姿態正規化。 */
@@ -981,12 +998,12 @@ async function runSimplify(f: string, p: SmParams, btn: HTMLButtonElement, msg: 
     const r = await fetch('/api/simplify', {
       method: 'POST',
       headers: { 'X-Lobj-Requested': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: f, jaw: src.jaw ?? null, method: p.method, target: p.target, threshold: p.threshold, cells: p.cells, rep: p.rep, protect_boundary: p.protectBoundary, protect_label: p.protectLabel }),
+      body: JSON.stringify({ path: f, jaw: src.jaw ?? null, method: p.method, target: p.target, threshold: p.threshold, cells: p.cells, rep: p.rep, restrict: p.restrict, protect_boundary: p.protectBoundary, protect_label: p.protectLabel }),
     });
     if (!r.ok) throw new Error(await r.text());
     const res: SimplifyRes = await r.json();
     smMsgOf.set(f, t().smDone(res.tris_before, res.tris_after, res.verts_after, res.ms.toFixed(1)) +
-      (p.method === 'cluster' ? '\n' + t().smClusterInfo(res.clusters ?? 0, res.dangling_edges ?? 0, res.isolated_points ?? 0) : '') + `\n→ ${res.new_path}`);
+      (p.method === 'cluster' ? '\n' + t().smClusterInfo(res.clusters ?? 0, res.dangling_edges ?? 0, res.isolated_points ?? 0) : p.method === 'oocs' ? '\n' + t().smOocsInfo(res.clusters ?? 0, res.rank_deficient ?? 0) : '') + `\n→ ${res.new_path}`);
     active = activeFile(); // 固定作用中物件：面板仍停在原本選的物件
     selected.add(res.new_path);
     await browse(curDir); // 重新整理清單（新檔出現），並維持選取

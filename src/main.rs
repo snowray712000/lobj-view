@@ -2,6 +2,7 @@ mod assoc;
 mod convert_dir;
 mod dataset_stat;
 mod downsample;
+mod lindstrom;
 mod simplify;
 mod vertex_cluster;
 mod crop;

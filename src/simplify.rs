@@ -1,7 +1,7 @@
 //! 簡化網格（mesh simplification）的後端。
 //!
 //! `POST /api/simplify`（只限本機、需 `X-Lobj-Requested`）
-//!   body：`{ "protect_boundary"?: bool, "protect_label"?: bool, "path": 相對 --dir 的檔案, "jaw": "upper"|"lower"|null, "method": "qem"|"cluster", "target": 目標三角形數, "threshold"?: t, "cells": 格數, "rep"?: "mean"|"max" }`
+//!   body：`{ "protect_boundary"?: bool, "protect_label"?: bool, "path": 相對 --dir 的檔案, "jaw": "upper"|"lower"|null, "method": "qem"|"cluster"|"oocs", "target": 目標三角形數, "threshold"?: t, "cells": 格數, "rep"?: "mean"|"max", "restrict"?: "clamp"|"pull" }`
 //!   回應：`{ "new_path": 寫出的檔案（同資料夾 `<檔名>_simp<面數>.lobj2`，已存在則加 _2、_3…）,
 //!           "ms", "tris_before", "tris_after", "verts_after", "max_cost", "pairs_contracted" }`
 //!
@@ -17,6 +17,10 @@
 //!
 //! - cluster：Rossignac & Borrel 1993 的頂點叢集（見 `vertex_cluster.rs`）。用 `cells`（包圍盒最長邊切幾格）控制精細度，
 //!   `target` / `threshold` / 保護選項不適用；`rep` = "mean"（加權重心）或 "max"（最大權重頂點）。
+//!
+//! - oocs：Lindstrom 2000 的 Out-of-Core Simplification（見 `lindstrom.rs`）：同樣用 `cells` 切格，
+//!   但每個叢集的代表頂點由面積加權的誤差二次式經 SVD 穩健求解（A 奇異時取離格子中心最近的解），
+//!   `restrict` = "clamp"（座標各自夾進格子）或 "pull"（往格子中心拉進格子）。
 //!
 //! 新增方法時：加 `Method` variant、`run` 補一支。
 
@@ -54,6 +58,8 @@ pub enum Method {
     Qem { target: usize, threshold: f64, protect: Protect },
     /// Rossignac & Borrel 1993 頂點叢集；`cells` = 最長邊切幾格
     Cluster { cells: usize, rep: crate::vertex_cluster::Representative },
+    /// Lindstrom 2000 OoCS：頂點叢集 + 誤差二次式定位
+    Oocs { cells: usize, restrict: crate::lindstrom::Restrict },
 }
 
 /// 保護選項（原始論文沒有；做法參考 Garland & Heckbert 1998 的邊界懲罰二次式）
@@ -82,6 +88,8 @@ pub struct Simplified {
     pub clusters: usize,
     pub dangling_edges: usize,
     pub isolated_points: usize,
+    /// OoCS：有奇異值被捨棄（A 病態 / 奇異）的叢集數
+    pub rank_deficient: usize,
 }
 
 impl Method {
@@ -92,6 +100,7 @@ impl Method {
                 qem(&obj.vertices, &obj.triangles, target, threshold, protect.boundary, labels)
             }
             Method::Cluster { cells, rep } => crate::vertex_cluster::vertex_cluster(&obj.vertices, &obj.triangles, cells, rep),
+            Method::Oocs { cells, restrict } => crate::lindstrom::oocs(&obj.vertices, &obj.triangles, cells, restrict),
         }
     }
 }
@@ -596,6 +605,18 @@ fn parse_method(body: &serde_json::Value) -> Result<Method, &'static str> {
             };
             Ok(Method::Cluster { cells, rep })
         }
+        "oocs" => {
+            let cells = body.get("cells").and_then(|v| v.as_u64()).ok_or("缺少 cells（包圍盒最長邊的格數）")? as usize;
+            if !(1..=100_000).contains(&cells) {
+                return Err("cells 必須在 1 ~ 100000");
+            }
+            let restrict = match body.get("restrict").and_then(|v| v.as_str()).unwrap_or("clamp") {
+                "clamp" => crate::lindstrom::Restrict::Clamp,
+                "pull" => crate::lindstrom::Restrict::Pull,
+                _ => return Err("未知的 restrict"),
+            };
+            Ok(Method::Oocs { cells, restrict })
+        }
         _ => Err("未知的 method"),
     }
 }
@@ -661,6 +682,7 @@ async fn simplify(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bo
             "clusters": s.clusters,
             "dangling_edges": s.dangling_edges,
             "isolated_points": s.isolated_points,
+            "rank_deficient": s.rank_deficient,
         }))
     };
     match tokio::task::spawn_blocking(job).await {

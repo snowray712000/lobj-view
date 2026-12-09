@@ -117,6 +117,23 @@
 <li>牙齦切面的邊緣、牙 / 牙齦交界沒有任何保護；需要保護時請用 QEM。</li>
 </ul>
 <p>論文也提到用八元樹把相鄰叢集再合併成多層級（LOD），這裡每次只做單一格數；要多層級就用不同格數各跑一次。</p>
+`,smOocs:`OoCS（Lindstrom 2000）`,smRestrict:`位置限制`,smRestrictClamp:`夾進格子（clamp）`,smRestrictPull:`往中心拉（pull）`,smRestrictTip:`二次式的解跑出格子外時怎麼辦：clamp = 三個座標各自夾在格子範圍內；pull = 沿著往格子中心的方向拉回，剛好進入格子`,smOocsInfo:(e,t)=>`叢集 ${e} 個，其中 ${t} 個的二次式奇異（有奇異值被捨棄，取離格子中心最近的解）`,smHelpTitleOocs:`簡化網格說明：OoCS`,smHelpBodyOocs:`
+<h3>OoCS（Lindstrom 2000）</h3>
+<p>在頂點叢集（同一格的頂點合併）的基礎上，用誤差二次式決定每個叢集的代表頂點，而不是取平均或挑一個原頂點，所以牙尖、邊緣等細節保留得比單純叢集好。一趟掃描、不需要鄰接結構，速度跟頂點叢集同等級。</p>
+<h3>步驟（對應論文第 3 節）</h3>
+<ol>
+<li><b>分格與丟面</b>：包圍盒最長邊切成「格數」格（正立方體）。三角形有兩個以上頂點在同一格就丟掉（變成邊或點），其餘保留。</li>
+<li><b>二次式</b>：每個保留的三角形算 Q = n nᵀ，n = (x₁×x₂ + x₂×x₃ + x₃×x₁ ; −[x₁,x₂,x₃])（面積加權法向量與三重積；面積大的三角形影響大），加到它三個頂點所在的叢集。每叢集只存 9 個數。</li>
+<li><b>求代表頂點</b>：解 A x = b，x 是使叢集內三角形與 x 形成的四面體體積平方和最小的點。</li>
+<li><b>穩健求逆</b>：平坦或圓柱狀的區域 A 是奇異的。程式對 A 做 SVD，奇異值 σᵢ/σ₁ ≤ 10⁻³ 的捨棄，取解空間中<b>離格子中心最近</b>的點（x = x̂ + VΣ⁺Uᵀ(b − A x̂)）；可逆時就是 A⁻¹b。有奇異值被捨棄的叢集數會顯示在結果訊息裡（平坦處多是正常的）。</li>
+<li><b>位置限制</b>：兩片幾乎平行的面可能使解跑到格子外很遠，所以要限制：<b>clamp</b> 把三個座標各自夾進格子；<b>pull</b> 往格子中心拉到剛好進入格子（方向不變）。</li>
+</ol>
+<ul>
+<li><b>格數</b>：同頂點叢集，沒有目標面數，面數由格數決定。</li>
+<li>label / 顏色取自叢集內離代表點最近的原頂點；叢集內有不同 label 時會併成其中一種。</li>
+<li>輸出只含三角形（去除完全重複的）；牙齦切面邊緣與牙 / 牙齦交界沒有保護，需要保護時請用 QEM。</li>
+</ul>
+<p>論文為 out-of-core 設計（三角形湯、單趟串流）；這裡網格已在記憶體，結果與串流版相同。</p>
 `,dsAlgo:{"random-vertex":{title:`隨機頂點（random vertex subsampling）`,body:`
 <h3>原理</h3>
 <p>從原始頂點中不重複地隨機抽出 N 個。沒有特定的出處，是最基本的做法。</p>
@@ -414,6 +431,23 @@ Separated by ;, case-insensitive. Each file can be overridden on its object card
 <li>There is no protection of the gum-cut rim or the tooth / gum border; use QEM when you need it.</li>
 </ul>
 <p>The paper also merges neighboring clusters through an octree to build multiple levels of detail; here each run uses a single cell count — run it with different counts for several levels.</p>
+`,smOocs:`OoCS (Lindstrom 2000)`,smRestrict:`position limit`,smRestrictClamp:`clamp to cell`,smRestrictPull:`pull to center`,smRestrictTip:`What to do when the quadric solution falls outside its cell: clamp = clamp each coordinate to the cell bounds; pull = move it toward the cell center until it just enters the cell`,smOocsInfo:(e,t)=>`${e} clusters, ${t} with a singular quadric (singular values discarded; the solution closest to the cell center was used)`,smHelpTitleOocs:`Simplify mesh help: OoCS`,smHelpBodyOocs:`
+<h3>OoCS (Lindstrom 2000)</h3>
+<p>Builds on vertex clustering (vertices in one grid cell are merged) but places each cluster's representative vertex with an error quadric instead of averaging or picking an original vertex, so cusps and edges survive better than with plain clustering. One pass, no connectivity structure, same speed class as vertex clustering.</p>
+<h3>Steps (paper section 3)</h3>
+<ol>
+<li><b>Grid and discarding</b>: the longest side of the bounding box is split into "cells" cubes. A triangle with two or more vertices in the same cell is dropped (it becomes an edge or a point); the others are kept.</li>
+<li><b>Quadric</b>: each kept triangle gets Q = n nᵀ with n = (x₁×x₂ + x₂×x₃ + x₃×x₁ ; −[x₁,x₂,x₃]) (area-weighted normal and triple product, so larger triangles count more) and Q is added to the clusters of its three vertices. Only 9 numbers per cluster.</li>
+<li><b>Representative</b>: solve A x = b; x minimizes the sum of squared volumes of the tetrahedra formed by x and the cluster's triangles.</li>
+<li><b>Robust inversion</b>: A is singular on flat or cylinder-like regions. A is decomposed with SVD, singular values with σᵢ/σ₁ ≤ 10⁻³ are zeroed, and the solution closest to the <b>cell center</b> is taken (x = x̂ + VΣ⁺Uᵀ(b − A x̂)); when A is invertible this is A⁻¹b. The number of clusters with discarded singular values is shown in the result (many on flat areas is normal).</li>
+<li><b>Position limit</b>: two nearly parallel sheets can push the solution far outside the cell, so it is limited: <b>clamp</b> clamps each coordinate to the cell; <b>pull</b> moves it toward the cell center until it just enters the cell (direction unchanged).</li>
+</ol>
+<ul>
+<li><b>cells</b>: as in vertex clustering, there is no target face count; the cell count decides it.</li>
+<li>Labels / colors come from the original vertex nearest to the representative; mixed-label clusters become one of them.</li>
+<li>The output has triangles only (exact duplicates removed). Gum-cut borders and tooth/gum boundaries are not protected; use QEM if you need that.</li>
+</ul>
+<p>The paper is designed for out-of-core use (triangle soup, one streaming pass); here the mesh is already in memory and the result is the same as the streaming version.</p>
 `,dsAlgo:{"random-vertex":{title:`Random vertices (random vertex subsampling)`,body:`
 <h3>How it works</h3>
 <p>Draws N distinct vertices at random from the original mesh. No specific source; it is the most basic approach.</p>
@@ -711,6 +745,23 @@ Phân cách bằng ;, không phân biệt hoa thường. Có thể chỉ định
 <li>Không bảo vệ mép cắt nướu hay ranh giới răng / nướu; cần bảo vệ thì dùng QEM.</li>
 </ul>
 <p>Bài báo còn dùng octree để gộp các cụm kề thành nhiều mức chi tiết; ở đây mỗi lần chạy dùng một số ô — chạy với các số ô khác nhau để có nhiều mức.</p>
+`,smOocs:`OoCS (Lindstrom 2000)`,smRestrict:`giới hạn vị trí`,smRestrictClamp:`kẹp vào ô (clamp)`,smRestrictPull:`kéo về tâm (pull)`,smRestrictTip:`Khi nghiệm của dạng toàn phương nằm ngoài ô: clamp = kẹp từng tọa độ vào phạm vi ô; pull = kéo về phía tâm ô cho đến khi vừa vào trong ô`,smOocsInfo:(e,t)=>`${e} cụm, trong đó ${t} cụm có dạng toàn phương suy biến (đã loại giá trị kỳ dị; dùng nghiệm gần tâm ô nhất)`,smHelpTitleOocs:`Hướng dẫn đơn giản hóa lưới: OoCS`,smHelpBodyOocs:`
+<h3>OoCS (Lindstrom 2000)</h3>
+<p>Dựa trên gom cụm đỉnh (các đỉnh trong cùng một ô được gộp) nhưng đặt đỉnh đại diện của mỗi cụm bằng dạng toàn phương sai số thay vì lấy trung bình hoặc chọn một đỉnh gốc, nên các chỏm và cạnh được giữ tốt hơn gom cụm thuần túy. Một lượt quét, không cần cấu trúc kề, tốc độ tương đương gom cụm đỉnh.</p>
+<h3>Các bước (mục 3 của bài báo)</h3>
+<ol>
+<li><b>Chia ô và bỏ mặt</b>: cạnh dài nhất của hộp bao được chia thành "số ô" khối lập phương. Tam giác có từ hai đỉnh trở lên trong cùng một ô bị bỏ (thành cạnh hoặc điểm); các tam giác còn lại được giữ.</li>
+<li><b>Dạng toàn phương</b>: mỗi tam giác được giữ có Q = n nᵀ, n = (x₁×x₂ + x₂×x₃ + x₃×x₁ ; −[x₁,x₂,x₃]) (pháp tuyến nhân diện tích và tích hỗn tạp, tam giác lớn có ảnh hưởng lớn hơn), cộng vào các cụm của ba đỉnh. Mỗi cụm chỉ lưu 9 số.</li>
+<li><b>Đỉnh đại diện</b>: giải A x = b; x làm cực tiểu tổng bình phương thể tích các tứ diện tạo bởi x và các tam giác của cụm.</li>
+<li><b>Nghịch đảo bền vững</b>: A suy biến ở vùng phẳng hoặc dạng trụ. A được phân rã SVD, các giá trị kỳ dị có σᵢ/σ₁ ≤ 10⁻³ bị loại, lấy nghiệm <b>gần tâm ô nhất</b> (x = x̂ + VΣ⁺Uᵀ(b − A x̂)); khi A khả nghịch thì đó là A⁻¹b. Số cụm bị loại giá trị kỳ dị được hiển thị trong kết quả (nhiều ở vùng phẳng là bình thường).</li>
+<li><b>Giới hạn vị trí</b>: hai tấm gần song song có thể đẩy nghiệm ra xa ngoài ô, nên cần giới hạn: <b>clamp</b> kẹp từng tọa độ vào ô; <b>pull</b> kéo về phía tâm ô cho đến khi vừa vào ô (giữ nguyên hướng).</li>
+</ol>
+<ul>
+<li><b>Số ô</b>: như gom cụm đỉnh, không có số mặt mục tiêu; số ô quyết định số mặt.</li>
+<li>Nhãn / màu lấy từ đỉnh gốc gần đỉnh đại diện nhất; cụm có nhiều nhãn sẽ thành một trong số đó.</li>
+<li>Kết quả chỉ có tam giác (đã loại mặt trùng hệt). Mép cắt nướu và ranh giới răng / nướu không được bảo vệ; cần bảo vệ thì dùng QEM.</li>
+</ul>
+<p>Bài báo thiết kế cho out-of-core (tam giác rời, một lượt streaming); ở đây lưới đã nằm trong bộ nhớ và kết quả giống bản streaming.</p>
 `,dsAlgo:{"random-vertex":{title:`Đỉnh ngẫu nhiên (random vertex subsampling)`,body:`
 <h3>Nguyên lý</h3>
 <p>Rút ngẫu nhiên N đỉnh không trùng từ lưới gốc. Không có nguồn cụ thể; đây là cách cơ bản nhất.</p>
