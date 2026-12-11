@@ -9,6 +9,7 @@ mod crop;
 mod curvature;
 mod pose;
 mod pose_ai;
+mod pose_norm;
 mod pose_onnx;
 mod pose_dir;
 mod pose_eval;
@@ -200,7 +201,10 @@ enum Cmd {
         /// 不寫 sidecar，只輸出 csv。
         #[arg(long)]
         no_sidecar: bool,
-        /// TTA 次數。
+        /// 模型：`pose`（自訓 DGCNN，預設）或 `normalizer`（IOS-Normalizer，Federico 2026：PCA + 4 類 180° 旋轉分類，只適合全口）。
+        #[arg(long, default_value = "pose")]
+        model: String,
+        /// TTA 次數（只對 pose 模型有效）。
         #[arg(long, default_value_t = 16)]
         k: usize,
     },
@@ -301,8 +305,8 @@ async fn main() -> anyhow::Result<()> {
         Some(Cmd::CurvatureDir { dir, out, smooth, clip, overwrite, limit }) => {
             return curvature::run_dir(&dir, &out, smooth, clip, overwrite, limit);
         }
-        Some(Cmd::PoseAi { inputs, list, root, out, jaw, overwrite, no_sidecar, k }) => {
-            return pose_ai::run_cli(&inputs, list.as_deref(), root.as_deref(), out.as_deref(), jaw.as_deref(), overwrite, no_sidecar, k);
+        Some(Cmd::PoseAi { inputs, list, root, out, jaw, overwrite, no_sidecar, model, k }) => {
+            return pose_ai::run_cli(&inputs, list.as_deref(), root.as_deref(), out.as_deref(), jaw.as_deref(), overwrite, no_sidecar, &model, k);
         }
         Some(Cmd::PoseEval { dir, methods, pred, rot, seed, tol_deg, crops, gum_mm, subset, out }) => {
             let crops = crop::parse_kinds(&crops)?;

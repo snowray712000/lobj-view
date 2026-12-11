@@ -76,6 +76,15 @@ pub fn apply_review(doc: &mut Value, status: Option<&str>, note: &str, at: &str)
 
 type Job = Result<Value, (StatusCode, String)>;
 
+/// `pose`：自訓 DGCNN（TTA + 網格 PCA）；`normalizer`：IOS-Normalizer（PCA + 4 類 180° 分類）
+fn run_model(model: &str, mesh: &Path, opts: &crate::pose_onnx::Opts) -> Result<Value, String> {
+    match model {
+        "pose" => crate::pose_onnx::run_file(mesh, opts),
+        "normalizer" => crate::pose_norm::run_file(mesh, opts),
+        x => Err(format!("model 只能是 pose / normalizer：{x}")),
+    }
+}
+
 fn resolve_mesh(shared: &Shared, body: &Value) -> Result<PathBuf, (StatusCode, String)> {
     let path = body.get("path").and_then(|v| v.as_str()).ok_or((StatusCode::BAD_REQUEST, "缺少 path".to_string()))?;
     let r = resolve_ex(&shared.root(), path, &AtomicBool::new(false), shared.local_only()).map_err(|(c, m)| (c, m.to_string()))?;
@@ -131,7 +140,8 @@ async fn run(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body): 
             Some("lower") => Some(false),
             _ => None,
         };
-        let doc = crate::pose_onnx::run_file(&mesh, &crate::pose_onnx::Opts { jaw, k: body.get("k").and_then(|v| v.as_u64()).map_or(16, |k| k.clamp(1, 64) as usize), ..Default::default() }).map_err(|m| (StatusCode::UNPROCESSABLE_ENTITY, m))?;
+        let model = body.get("model").and_then(|v| v.as_str()).unwrap_or("pose");
+        let doc = run_model(model, &mesh, &crate::pose_onnx::Opts { jaw, k: body.get("k").and_then(|v| v.as_u64()).map_or(16, |k| k.clamp(1, 64) as usize), ..Default::default() }).map_err(|m| (StatusCode::UNPROCESSABLE_ENTITY, m))?;
         write_doc(&sc, &doc)?;
         Ok(doc)
     })
@@ -211,7 +221,7 @@ fn collect_meshes(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// `lobj-view pose-ai <檔案或資料夾…>`：同 `pose-ai/infer.py`，但用 Rust 內嵌模型。寫 sidecar 與 `poses_ai.csv`。
-pub fn run_cli(inputs: &[PathBuf], list: Option<&Path>, root: Option<&Path>, out: Option<&Path>, jaw: Option<&str>, overwrite: bool, no_sidecar: bool, k: usize) -> anyhow::Result<()> {
+pub fn run_cli(inputs: &[PathBuf], list: Option<&Path>, root: Option<&Path>, out: Option<&Path>, jaw: Option<&str>, overwrite: bool, no_sidecar: bool, model: &str, k: usize) -> anyhow::Result<()> {
     let mut files = Vec::new();
     for i in inputs {
         if i.is_dir() {
@@ -234,7 +244,7 @@ pub fn run_cli(inputs: &[PathBuf], list: Option<&Path>, root: Option<&Path>, out
         Some(x) => anyhow::bail!("--jaw 只能是 upper / lower：{x}"),
     };
     let opts = crate::pose_onnx::Opts { k, jaw, ..Default::default() };
-    println!("{} 個檔，模型 {}（tract）", files.len(), crate::pose_onnx::model_sha());
+    println!("{} 個檔，模型 {}（tract）", files.len(), if model == "normalizer" { crate::pose_norm::model_sha() } else { crate::pose_onnx::model_sha() });
     let t0 = std::time::Instant::now();
     let mut rows = Vec::new();
     let (mut n_err, mut n_low) = (0, 0);
@@ -243,7 +253,7 @@ pub fn run_cli(inputs: &[PathBuf], list: Option<&Path>, root: Option<&Path>, out
         let doc = if sc.exists() && !overwrite && !no_sidecar {
             read_doc(&sc).map_err(|e| e.1)
         } else {
-            crate::pose_onnx::run_file(f, &opts).inspect(|d| {
+            run_model(model, f, &opts).inspect(|d| {
                 if !no_sidecar {
                     let _ = write_doc(&sc, d);
                 }

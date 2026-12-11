@@ -634,9 +634,10 @@ interface PoseAiDoc {
   matrix: number[];
   jaw: Jaw;
   jaw_from: string;
-  scan: 'full' | 'partial';
+  scan: 'full' | 'partial' | 'unknown';
   method: string;
   spread_deg: number;
+  confidence?: number;
   low_conf: boolean;
   model: string;
   created: string;
@@ -646,6 +647,7 @@ interface PoseAiDoc {
 const poseAiOf = new Map<string, PoseAiDoc | string>();
 let poseAiNote = '';
 let poseAiK = 16;
+let poseAiModel = 'pose';
 async function poseAiFetch(url: string, body: object): Promise<PoseAiDoc> {
   const r = await fetch(url, {
     method: 'POST',
@@ -691,6 +693,15 @@ function buildPoseAi(f: string): HTMLElement {
     o.textContent = t()[k];
     jawSel.append(o);
   }
+  const modelSel = document.createElement('select');
+  for (const [v, k] of [['pose', 'poseAiModelPose'], ['normalizer', 'poseAiModelNorm']] as const) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = t()[k];
+    modelSel.append(o);
+  }
+  modelSel.value = poseAiModel;
+  modelSel.addEventListener('change', () => (poseAiModel = modelSel.value));
   const kIn = document.createElement('input');
   kIn.type = 'number';
   kIn.min = '1';
@@ -732,7 +743,7 @@ function buildPoseAi(f: string): HTMLElement {
     show();
     msg.textContent = t().poseAiRunning;
     try {
-      const doc = await poseAiFetch('/api/pose-ai/run', { path: f, jaw: jawSel.value || undefined, k: poseAiK, overwrite: has });
+      const doc = await poseAiFetch('/api/pose-ai/run', { path: f, jaw: jawSel.value || undefined, k: poseAiK, model: poseAiModel, overwrite: has });
       poseAiOf.set(f, doc);
       addPosed(f, doc.matrix);
     } catch (e) {
@@ -777,7 +788,7 @@ function buildPoseAi(f: string): HTMLElement {
   });
   const row1 = document.createElement('div');
   row1.className = 'ds-btns';
-  row1.append(run, jawSel, kLab, apply, reload);
+  row1.append(run, jawSel, modelSel, kLab, apply, reload);
   const row2 = document.createElement('div');
   row2.className = 'ds-btns';
   row2.append(acc, rej, clr);

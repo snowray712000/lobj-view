@@ -139,7 +139,17 @@ impl Rng {
 
 // ---------- 模型 ----------
 
-type Plan = TypedRunnableModel<TypedModel>;
+type Plan = dyn Runnable;
+
+#[cfg(feature = "cuda")]
+extern crate tract_cuda;
+
+/// 以 tract runtime 準備模型。環境變數 `LOBJ_TRACT_RUNTIME`：`default`（CPU，預設）或 `cuda`（需 `--features cuda`）。
+pub fn prepare(m: TypedModel) -> TractResult<Arc<dyn Runnable>> {
+    let name = std::env::var("LOBJ_TRACT_RUNTIME").unwrap_or_else(|_| "default".into());
+    let rt = runtime_for_name(&name)?.ok_or_else(|| anyhow::anyhow!("找不到 tract runtime「{name}」（cuda 需要 --features cuda 且找得到 CUDA 13 函式庫）"))?;
+    Ok(Arc::from(rt.prepare(m)?))
+}
 
 fn model() -> Result<&'static Arc<Plan>, String> {
     static M: OnceLock<Result<Arc<Plan>, String>> = OnceLock::new();
@@ -149,9 +159,8 @@ fn model() -> Result<&'static Arc<Plan>, String> {
                 .model_for_read(&mut &ONNX[..])?
                 .with_input_fact(0, f32::fact([1, 6, NPTS]).into())?
                 .with_input_fact(1, f32::fact([1, 2]).into())?
-                .into_optimized()?
-                .into_runnable()?;
-            Ok(Arc::new(m))
+                .into_typed()?;
+            prepare(m)
         })()
         .map_err(|e| format!("載入 AI 模型失敗：{e}"))
     })
@@ -255,7 +264,7 @@ fn run_tta(pts: &[V3], nrm: &[V3], upper: bool, opts: &Opts) -> Result<Tta, Stri
                                 let x = tract_ndarray::Array3::from_shape_vec((1, 6, NPTS), jobs[i].x.clone())?;
                                 let j = tract_ndarray::Array2::from_shape_vec((1, 2), jaw.to_vec())?;
                                 let r = m.run(tvec!(x.into_tensor().into(), j.into_tensor().into()))?;
-                                Ok((r[0].to_array_view::<f32>()?.iter().copied().collect(), r[1].to_array_view::<f32>()?.iter().copied().collect()))
+                                Ok((r[0].to_plain_array_view::<f32>()?.iter().copied().collect(), r[1].to_plain_array_view::<f32>()?.iter().copied().collect()))
                             };
                             (i, go().map_err(|e| format!("AI 推論失敗：{e}")))
                         })
@@ -389,7 +398,7 @@ pub fn matrix_of(ax: &M3, o: V3) -> [f64; 16] {
 
 // ---------- 上下顎 ----------
 
-fn jaw_of(path: &Path, labels: Option<&[i8]>, arg: Option<bool>) -> Result<(bool, &'static str), String> {
+pub(crate) fn jaw_of(path: &Path, labels: Option<&[i8]>, arg: Option<bool>) -> Result<(bool, &'static str), String> {
     if let Some(l) = labels {
         let (mut up, mut lo) = (0usize, 0usize);
         for &x in l {

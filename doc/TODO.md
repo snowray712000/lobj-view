@@ -24,6 +24,8 @@
 - [x] 姿態正規化第 2 步：誤差指標與評估 `pose-eval`（2.0.6，261203e）
 - [x] 姿態正規化第 3 步：無 label 的 SVD 基準 `pca-robust` 與遮罩敏感度 `pca-teeth-d<mm>`（2.0.7，261203f）
 - [ ] 姿態正規化第 3 步殘留：240703 BCom 的 108266 / 108272 / 121488 上顎（9 檔）平坦底座判反、240306 Template20_lower_Stage1_step20 PCA 軸選錯，待在檢視頁目測原因；全網格前後軸誤差 p90 約 9°（U 形擬合被牙齦帶歪）未處理
+- [x] 姿態正規化：IOS-Normalizer（Federico 2026，2.4.7，261210a）：公開權重轉 ONNX + tract；驗證集全口 93.6% / 2.9°、2.4% 翻轉 180°、原點 2.8 mm（自訓 hybrid 94.4% / 2.55° / 0.83 mm、0% 翻轉）
+- [ ] 2.4.7 殘留：檢視頁模型下拉尚未在瀏覽器實機操作（只用 curl 測 API 與 CLI）；執行檔多約 56 MB（內嵌 normalizer.onnx；`cargo package` 的 10 MB 上限會超過，需改成執行時下載或換 release-only）；每檔 2.5 秒；可考慮兩模型合併：用 normalizer 的 180° 類別當 hybrid 的前後 / 上下仲裁，或以 hybrid 的牙齒遮罩算原點；局部掃描未評估（論文也只針對全口）
 - [ ] 姿態正規化「穩健」勾選框尚未在瀏覽器實機操作（只有 curl）
 - [x] 姿態正規化第 4 步：局部掃描產生器 `crop-dir` 與 `pose-eval --crops`（2.0.8，261203g）
 - [x] 局部掃描訓練資料：`/home/shared/訓練原始資料_crops`（31688 個 .lobj2、33 GB、`crops.csv`；ant / q-r / q-l / post-r / post-l + rand3、rand5 各 2 份，牙齦 5 mm，seed 0；略過 28 項：GT 不可用 9 檔、牙不夠 19 項）

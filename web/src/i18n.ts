@@ -249,12 +249,14 @@ const zh = {
   poseAiK: 'TTA 次數',
   poseAiKTip: 'TTA 次數（1–64，預設 16）：越多越穩、越慢；分散度（信心指標）至少要 2 次才有意義',
   poseAiJawAuto: '上下顎：自動',
+  poseAiModelPose: '模型：自訓 DGCNN',
+  poseAiModelNorm: '模型：IOS-Normalizer（只適合全口）',
   poseAiJawUpper: '上顎',
   poseAiJawLower: '下顎',
-  poseAiInfo: (d: { jaw: string; jaw_from: string; scan: string; method: string; spread_deg: number; low_conf: boolean; model: string; created: string; review: null | { status: string; note: string; at: string } }) =>
+  poseAiInfo: (d: { jaw: string; jaw_from: string; scan: string; method: string; spread_deg: number; confidence?: number; low_conf: boolean; model: string; created: string; review: null | { status: string; note: string; at: string } }) =>
     `${d.jaw === 'upper' ? '上顎' : '下顎'}（${d.jaw_from === 'label' ? 'label' : d.jaw_from === 'name' ? '檔名' : d.jaw_from === 'arg' ? '指定' : '猜的'}），` +
-    `${d.scan === 'full' ? '全口' : '局部'}，${d.method}\n` +
-    `TTA 分散度 ${d.spread_deg.toFixed(1)}°${d.low_conf ? '　⚠ 低信心，請目測' : ''}\n` +
+    `${d.scan === 'full' ? '全口' : d.scan === 'partial' ? '局部' : '全口（假設）'}，${d.method}\n` +
+    `${d.method === 'normalizer' ? '分類信心' : 'TTA 分散度'} ${d.method === 'normalizer' ? `${((d.confidence ?? 0) * 100).toFixed(0)}%` : `${d.spread_deg.toFixed(1)}°`}${d.low_conf ? '　⚠ 低信心，請目測' : ''}\n` +
     `模型 ${d.model}，${d.created.slice(0, 16).replace('T', ' ')}\n` +
     `審核：${d.review == null ? '未審' : `${d.review.status === 'accept' ? '✓ 接受' : '✗ 退回'}（${d.review.at.slice(0, 16).replace('T', ' ')}）${d.review.note ? `：${d.review.note}` : ''}`}`,
   poseHelpTip: '姿態正規化怎麼算？',
@@ -1072,12 +1074,14 @@ const en: Dict = {
   poseAiK: 'TTA runs',
   poseAiKTip: 'Number of TTA runs (1–64, default 16): more = steadier but slower; the spread (confidence) needs at least 2',
   poseAiJawAuto: 'Jaw: auto',
+  poseAiModelPose: 'Model: own DGCNN',
+  poseAiModelNorm: 'Model: IOS-Normalizer (full arch only)',
   poseAiJawUpper: 'Upper',
   poseAiJawLower: 'Lower',
   poseAiInfo: (d) =>
     `${d.jaw === 'upper' ? 'upper' : 'lower'} jaw (${d.jaw_from === 'label' ? 'labels' : d.jaw_from === 'name' ? 'file name' : d.jaw_from === 'arg' ? 'given' : 'guessed'}), ` +
-    `${d.scan === 'full' ? 'full arch' : 'partial'}, ${d.method}\n` +
-    `TTA spread ${d.spread_deg.toFixed(1)}°${d.low_conf ? '  ⚠ low confidence, check by eye' : ''}\n` +
+    `${d.scan === 'full' ? 'full arch' : d.scan === 'partial' ? 'partial' : 'full arch (assumed)'}, ${d.method}\n` +
+    `${d.method === 'normalizer' ? 'class confidence' : 'TTA spread'} ${d.method === 'normalizer' ? `${((d.confidence ?? 0) * 100).toFixed(0)}%` : `${d.spread_deg.toFixed(1)}°`}${d.low_conf ? '  ⚠ low confidence, check by eye' : ''}\n` +
     `model ${d.model}, ${d.created.slice(0, 16).replace('T', ' ')}\n` +
     `review: ${d.review == null ? 'not reviewed' : `${d.review.status === 'accept' ? '✓ accepted' : '✗ rejected'} (${d.review.at.slice(0, 16).replace('T', ' ')})${d.review.note ? `: ${d.review.note}` : ''}`}`,
   poseHelpTip: 'How is pose normalization computed?',
@@ -1890,12 +1894,14 @@ const vi: Dict = {
   poseAiK: 'Số lần TTA',
   poseAiKTip: 'Số lần TTA (1–64, mặc định 16): nhiều hơn = ổn định hơn nhưng chậm hơn; độ phân tán (độ tin cậy) cần ít nhất 2 lần',
   poseAiJawAuto: 'Hàm: tự động',
+  poseAiModelPose: 'Mô hình: DGCNN tự huấn luyện',
+  poseAiModelNorm: 'Mô hình: IOS-Normalizer (chỉ toàn hàm)',
   poseAiJawUpper: 'Hàm trên',
   poseAiJawLower: 'Hàm dưới',
   poseAiInfo: (d) =>
     `hàm ${d.jaw === 'upper' ? 'trên' : 'dưới'} (${d.jaw_from === 'label' ? 'nhãn' : d.jaw_from === 'name' ? 'tên tệp' : d.jaw_from === 'arg' ? 'chỉ định' : 'đoán'}), ` +
-    `${d.scan === 'full' ? 'toàn hàm' : 'một phần'}, ${d.method}\n` +
-    `độ phân tán TTA ${d.spread_deg.toFixed(1)}°${d.low_conf ? '  ⚠ độ tin cậy thấp, hãy kiểm tra bằng mắt' : ''}\n` +
+    `${d.scan === 'full' ? 'toàn hàm' : d.scan === 'partial' ? 'một phần' : 'toàn hàm (giả định)'}, ${d.method}\n` +
+    `${d.method === 'normalizer' ? 'độ tin cậy lớp' : 'độ phân tán TTA'} ${d.method === 'normalizer' ? `${((d.confidence ?? 0) * 100).toFixed(0)}%` : `${d.spread_deg.toFixed(1)}°`}${d.low_conf ? '  ⚠ độ tin cậy thấp, hãy kiểm tra bằng mắt' : ''}\n` +
     `mô hình ${d.model}, ${d.created.slice(0, 16).replace('T', ' ')}\n` +
     `đánh giá: ${d.review == null ? 'chưa xem' : `${d.review.status === 'accept' ? '✓ chấp nhận' : '✗ từ chối'} (${d.review.at.slice(0, 16).replace('T', ' ')})${d.review.note ? `: ${d.review.note}` : ''}`}`,
   poseHelpTip: 'Chuẩn hóa tư thế được tính thế nào?',

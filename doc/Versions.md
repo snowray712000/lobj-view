@@ -2,6 +2,10 @@
 
 版本號規則：第 1 碼為大變動；第 2 碼為小變動，偶數 = 開發中、奇數 = 發佈（例如 1.1.1 發佈，之後小修為 1.1.2；繼續開發為 1.2.x，告一段落發佈 1.3.1）。介面預設只顯示「概要」（x.奇數.1），可切換成顯示全部細節。
 
+### 2.4.7
+- 新功能: 姿態正規化新增第二個模型「IOS-Normalizer」（Federico 2026〈RegTeeth〉，作者公開的權重）：頂點置中並縮成單位球 → FPS 取 16384 點 → PCA → PointNet 式分類器從 4 類（恆等、繞 x / y / z 轉 180°）選修正旋轉。已轉成 ONNX 內嵌（`assets/normalizer.onnx`，約 56 MB），tract 純 Rust 推論，不需要 Python。檢視頁「AI 姿態」多一個模型下拉；命令列 `lobj-view pose-ai --model normalizer`；API `POST /api/pose-ai/run` 加 `model: "normalizer"`
+- 工程師筆記: `src/pose_norm.rs`；匯出腳本 `pose-ai/export_normalizer_onnx.py`（權重不受信任，只用 `weights_only=True` 載入；ONNX 與 PyTorch 差 7e-7）。官方座標系與本專案的關係實測（60 檔）：下顎相同，上顎 x、z 反號。驗證集 373 檔：旋轉 pass 93.6%（< 10°）、中位 2.9°，但有 2.4% 是 180° 翻轉（自訓 hybrid 為 0%）；原點取頂點平均（沒有牙齒遮罩），誤差中位 2.8 mm（hybrid 0.83 mm）。只適合全口；每檔約 2.5 秒（單執行緒，模型約 46 GMAC）
+
 ### 2.4.6
 - 新功能: 「簡化網格」新增第三個方法「OoCS」（Lindstrom 2000〈Out-of-Core Simplification of Large Polygonal Models〉）：同樣以「格數」切格、同格頂點合併，但每個叢集的代表頂點由面積加權的誤差二次式求出（不是平均），細節比頂點叢集保留得好；A 奇異（平坦、圓柱狀）時用 SVD 捨棄 σᵢ/σ₁ ≤ 10⁻³ 的奇異值，取離格子中心最近的解；解跑出格子時可選「夾進格子（clamp）」或「往中心拉（pull）」。後端 Rust（`POST /api/simplify`，`method: "oocs"`、`cells`、`restrict`: `clamp` | `pull`），矩陣以 faer 為核心。「?」說明隨方法切換（中 / English / Tiếng Việt）
 - 工程師筆記: `src/lindstrom.rs`，依論文 3.1、3.1.1、3.2 實作（式 1 ～ 4）。叢集二次式存成 k×9 的 faer `Mat`（A 上三角 6 + b 3），每叢集 3×3 的穩健求解用 faer SVD；累加時座標減去包圍盒中心，避免三重積在座標很大時失去精度。被丟掉（退化）的三角形不加進二次式（照論文流程）；輸出只去除完全重複的三角形。論文是 triangle soup 串流，這裡索引網格已在記憶體，只多了「頂點 → 叢集」快取，結果相同。實測 21.6 萬面：格數 20 / 40 / 80 / 160 → 1124 / 4621 / 17603 / 55259 面，約 10 ～ 44 ms。新增 11 個單元測試與手動 `real_file`

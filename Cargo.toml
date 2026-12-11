@@ -1,11 +1,11 @@
 [package]
 name = "lobj-view"
-version = "2.4.6"
+version = "2.4.7"
 edition = "2024"
 description = "Web-based viewer for .lobj (labeled binary 3D object) files"
 # cargo install / cargo package 只帶這些檔案；web/dist 必須事先 build 好並一起發佈，
 # 安裝端就不需要 Node.js。
-include = ["src/**", "build.rs", "assets/lobj-view.ico", "assets/pose.onnx", "web/dist/**", "Cargo.toml", "README.md", "doc/Versions.md"]
+include = ["src/**", "build.rs", "assets/lobj-view.ico", "assets/pose.onnx", "assets/normalizer.onnx", "web/dist/**", "Cargo.toml", "README.md", "doc/Versions.md"]
 readme = "README.md"
 repository = "https://github.com/snowray712000/lobj-view"
 
@@ -43,7 +43,8 @@ self-replace = "1"
 tar = "0.4"
 flate2 = "1"
 sha2 = "0.11"
-tract-onnx = "0.21"
+tract-onnx = "=0.23.10"
+tract-cuda = { version = "=0.23.10", optional = true, default-features = false, features = ["cuda-13000"] }
 hmac = "0.13"
 regex = "1.13.2"
 faer = "0.24.4"
@@ -59,3 +60,7 @@ winresource = "0.1"
 opt-level = 3
 [profile.dev.package.lobj-view]
 opt-level = 1
+
+[features]
+# tract 的 NVIDIA GPU 後端（執行時動態載入 CUDA 13 + cuDNN 9）；用環境變數 LOBJ_TRACT_RUNTIME=cuda 啟用
+cuda = ["dep:tract-cuda"]
