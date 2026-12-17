@@ -171,6 +171,8 @@ interface Loaded {
   dsFrom?: string;
   /** 姿態正規化產生的網格（不是從後端載入的檔案）；值為來源檔案 */
   poseFrom?: string;
+  /** 簡化網格產生、只存在記憶體的網格（沒登入不寫檔）；值為來源檔案 */
+  simpFrom?: string;
 }
 const loaded = new Map<string, Loaded>();
 // 各檔案的屬性（alpha / color）。取消選取後仍保留，再選回來時沿用。
@@ -560,8 +562,8 @@ function buildDetail(card: HTMLElement): void {
   }
   const lf = loaded.get(f);
   if (lf) card.appendChild(buildDownsample(f));
-  if (lf && !lf.dsFrom && !lf.poseFrom) card.appendChild(buildSimplify(f));
-  if (lf && !lf.dsFrom && !lf.poseFrom) card.appendChild(buildPose(f));
+  if (lf && !lf.dsFrom && !lf.poseFrom && !lf.simpFrom) card.appendChild(buildSimplify(f));
+  if (lf && !lf.dsFrom && !lf.poseFrom && !lf.simpFrom) card.appendChild(buildPose(f));
 }
 
 // --- 姿態正規化（試作）：後端（Rust，POST /api/pose）用 FDI label 算出標準座標系，回傳 4×4 矩陣；
@@ -989,7 +991,13 @@ function buildSimplify(f: string): HTMLElement {
 }
 
 interface SimplifyRes {
-  new_path: string;
+  /** false = 沒登入的遠端，後端不寫檔，改回傳幾何（vertices / triangles / src） */
+  saved: boolean;
+  new_path?: string;
+  vertices?: number[];
+  triangles?: number[];
+  /** 每個新頂點對應的原始頂點索引 */
+  src?: number[];
   ms: number;
   tris_before: number;
   tris_after: number;
@@ -998,6 +1006,41 @@ interface SimplifyRes {
   dangling_edges?: number;
   isolated_points?: number;
   rank_deficient?: number;
+}
+
+let simpSeq = 0;
+/** 沒登入時後端不寫檔：用回傳的頂點 / 三角形 / 來源索引在記憶體中建立新網格（label / 顏色取自來源頂點）。 */
+function addSimplified(f: string, src: Loaded, res: SimplifyRes): void {
+  const sIdx = res.src!;
+  const n = sIdx.length;
+  const srcLabels = src.labels;
+  const labels = srcLabels ? new Int8Array(n) : null;
+  const colors = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = sIdx[i];
+    colors.set(src.orig.subarray(v * 3, v * 3 + 3), i * 3);
+    if (labels) labels[i] = srcLabels![v];
+  }
+  const built = buildMesh({
+    vertices: new Float32Array(res.vertices!),
+    normals: null,
+    colors, // 一律沿用來源的 orig（沒有頂點色的檔案，後端已依 label 補色）
+    labels,
+    fileHasColors: src.fileHasColors,
+    tex2d: null,
+    triangles: new Uint32Array(res.triangles!),
+    texId: null,
+  });
+  built.simpFrom = f;
+  built.jaw = src.jaw;
+  const key = `${f}#simp${++simpSeq}:${built.info.tris}`;
+  active = activeFile(); // 固定作用中物件：新物件加入後，面板仍停在原本選的物件
+  selected.add(key);
+  loaded.set(key, built);
+  const sp = getProps(f); // 沿用來源的顏色設定
+  Object.assign(getProps(key), { color: sp.color, mix: sp.mix });
+  scene.add(built.mesh);
+  updateProps(key);
 }
 
 /** 簡化結果由後端存成同資料夾的 .lobj2，這裡只要把它選起來載入——之後它就是一般檔案，可再簡化 / downsample / 姿態正規化。 */
@@ -1015,14 +1058,22 @@ async function runSimplify(f: string, p: SmParams, btn: HTMLButtonElement, msg: 
     if (!r.ok) throw new Error(await r.text());
     const res: SimplifyRes = await r.json();
     smMsgOf.set(f, t().smDone(res.tris_before, res.tris_after, res.verts_after, res.ms.toFixed(1)) +
-      (p.method === 'cluster' ? '\n' + t().smClusterInfo(res.clusters ?? 0, res.dangling_edges ?? 0, res.isolated_points ?? 0) : p.method === 'oocs' ? '\n' + t().smOocsInfo(res.clusters ?? 0, res.rank_deficient ?? 0) : '') + `\n→ ${res.new_path}`);
+      (p.method === 'cluster' ? '\n' + t().smClusterInfo(res.clusters ?? 0, res.dangling_edges ?? 0, res.isolated_points ?? 0) : p.method === 'oocs' ? '\n' + t().smOocsInfo(res.clusters ?? 0, res.rank_deficient ?? 0) : '') + (res.saved ? `\n→ ${res.new_path}` : '\n' + t().smNotSaved));
+    if (!res.saved) {
+      if (loaded.get(f) === src) addSimplified(f, src, res);
+      btn.disabled = false;
+      msg.textContent = smMsgOf.get(f)!;
+      renderPanel();
+      return;
+    }
     active = activeFile(); // 固定作用中物件：面板仍停在原本選的物件
-    selected.add(res.new_path);
+    const np = res.new_path!;
+    selected.add(np);
     await browse(curDir); // 重新整理清單（新檔出現），並維持選取
     await syncSelection();
     const sp = getProps(f); // 沿用來源的顏色設定
-    Object.assign(getProps(res.new_path), { color: sp.color, mix: sp.mix });
-    if (loaded.has(res.new_path)) updateProps(res.new_path);
+    Object.assign(getProps(np), { color: sp.color, mix: sp.mix });
+    if (loaded.has(np)) updateProps(np);
   } catch (e) {
     smMsgOf.set(f, t().smFail(e instanceof Error ? e.message : String(e)));
   }

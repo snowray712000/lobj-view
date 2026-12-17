@@ -56,8 +56,8 @@ lobj-view update           # 下載並替換（執行中的 lobj-view 要重新�
 - **t（配對距離）**：0 = 只收縮網格的邊；> 0 = 距離小於 t 的兩點（即使不相連）也可配對合併。
 - **邊界保護**：開放邊界（例如牙齦切面的邊緣）加重權重的懲罰平面，邊界點只能沿邊界滑動。
 - **label 保護**：不同 label 的點不合併，交界上的點不漂移（牙 / 牙齦、牙與牙的交界不被磨平）。沒有 label 的模型不顯示。兩個保護都取消 = 原始 QEM。
-- 結果由後端存成同資料夾的 `<檔名>_simp<面數>.lobj2`（已存在則加 `_2`、`_3`…）並自動選起來；label / 顏色取自離新位置最近的原始頂點。zip 內的檔案不能簡化（請先解壓縮）。只在伺服器監聽本機位址或登入後開放。
-- API：`POST /api/simplify`，body `{ path, jaw?, method: "qem", target, threshold?, protect_boundary?, protect_label? }`。
+- 結果由後端存成同資料夾的 `<檔名>_simp<面數>.lobj2`（已存在則加 `_2`、`_3`…）並自動選起來；label / 顏色取自離新位置最近的原始頂點。zip 內的檔案不能簡化（請先解壓縮）。只在伺服器監聽本機位址或登入後才寫檔；沒登入的遠端仍可簡化，但不寫檔，結果只存在目前頁面的記憶體中（重新整理後消失）。
+- API：`POST /api/simplify`（沒寫入權限時回 `saved:false` 與頂點 / 三角形 / `src` 索引，而非 `new_path`），body `{ path, jaw?, method: "qem", target, threshold?, protect_boundary?, protect_label? }`。
 
 ## 批次姿態正規化
 

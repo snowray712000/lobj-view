@@ -622,8 +622,10 @@ fn parse_method(body: &serde_json::Value) -> Result<Method, &'static str> {
 }
 
 async fn simplify(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body): Json<serde_json::Value>) -> Response {
-    if let Err(e) = crate::assoc::guard_with(&shared, &headers, true, REMOTE_MSG) {
-        return e.into_response();
+    // 能寫檔（本機或已登入）→ 存成 .lobj2；否則不寫檔，把簡化結果直接回傳給前端（只在記憶體中顯示）
+    let can_write = crate::assoc::guard_with(&shared, &headers, true, REMOTE_MSG).is_ok();
+    if !can_write && headers.get("x-lobj-requested").and_then(|h| h.to_str().ok()) != Some("1") {
+        return (StatusCode::FORBIDDEN, "缺少 X-Lobj-Requested 標頭").into_response();
     }
     let Some(path) = body.get("path").and_then(|v| v.as_str()).map(str::to_owned) else {
         return (StatusCode::BAD_REQUEST, "缺少 path").into_response();
@@ -641,7 +643,7 @@ async fn simplify(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bo
     let unrestricted = shared.local_only();
     let job = move || -> Result<serde_json::Value, (StatusCode, String)> {
         let r = resolve_ex(&root, &path, &AtomicBool::new(false), unrestricted).map_err(|(c, m)| (c, m.to_string()))?;
-        if r.in_zip {
+        if r.in_zip && can_write {
             return Err((StatusCode::BAD_REQUEST, "zip 內的檔案無法寫出簡化結果（請先解壓縮）".into()));
         }
         if !r.real.is_file() {
@@ -651,6 +653,28 @@ async fn simplify(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bo
         let t0 = Instant::now();
         let s = method.run(&obj);
         let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        let stats = serde_json::json!({
+            "ms": ms,
+            "tris_before": obj.triangles.len(),
+            "tris_after": s.triangles.len(),
+            "verts_before": obj.vertices.len(),
+            "verts_after": s.vertices.len(),
+            "contracted": s.contracted,
+            "max_cost": s.max_cost,
+            "clusters": s.clusters,
+            "dangling_edges": s.dangling_edges,
+            "isolated_points": s.isolated_points,
+            "rank_deficient": s.rank_deficient,
+        });
+        if !can_write {
+            // 沒登入的遠端：不寫檔，回傳幾何（頂點、三角形、每個新頂點對應的原始頂點索引）
+            let mut v = stats;
+            v["saved"] = false.into();
+            v["vertices"] = s.vertices.iter().flatten().copied().collect::<Vec<f32>>().into();
+            v["triangles"] = s.triangles.iter().flatten().copied().collect::<Vec<u32>>().into();
+            v["src"] = s.src.clone().into();
+            return Ok(v);
+        }
         // 存成同資料夾的 .lobj2（label 取自 src 指的原始頂點），之後就是一般檔案：可再簡化 / downsample / 姿態正規化
         let out = LabeledObject {
             vertices: s.vertices.clone(),
@@ -670,20 +694,10 @@ async fn simplify(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bo
             new = dir.join(format!("{base}_{k}.lobj2"));
         }
         lobj::save(&new, &out).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("寫 {} 失敗：{e}", new.display())))?;
-        Ok(serde_json::json!({
-            "new_path": crate::lobj_api::virt_of(&root, &new),
-            "ms": ms,
-            "tris_before": obj.triangles.len(),
-            "tris_after": s.triangles.len(),
-            "verts_before": obj.vertices.len(),
-            "verts_after": s.vertices.len(),
-            "contracted": s.contracted,
-            "max_cost": s.max_cost,
-            "clusters": s.clusters,
-            "dangling_edges": s.dangling_edges,
-            "isolated_points": s.isolated_points,
-            "rank_deficient": s.rank_deficient,
-        }))
+        let mut v = stats;
+        v["saved"] = true.into();
+        v["new_path"] = crate::lobj_api::virt_of(&root, &new).into();
+        Ok(v)
     };
     match tokio::task::spawn_blocking(job).await {
         Ok(Ok(v)) => ([(header::CONTENT_TYPE, "application/json")], v.to_string()).into_response(),
