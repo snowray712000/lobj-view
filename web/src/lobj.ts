@@ -101,7 +101,7 @@ export interface LobjListing {
   mtimes?: Record<string, number>;
   /** 輸入的路徑若指到檔案，這裡是該檔名 */
   selected: string | null;
-  /** 伺服器上 --dir 的絕對路徑（只有本機或 --admin 才有；否則 null） */
+  /** 伺服器上 --dir 的絕對路徑（只有本機或已登入才有；否則 null） */
   root?: string | null;
 }
 

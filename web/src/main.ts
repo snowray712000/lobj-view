@@ -3,6 +3,7 @@ import { currentDir, initPicker, recordRecent } from './picker';
 import './apple-color-ios.css';
 import './style.css';
 import './help.css';
+import './auth';
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { fetchLobj, labelCounts, listLobj, type LobjData } from './lobj';

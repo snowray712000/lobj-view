@@ -41,7 +41,7 @@ use lobj::Jaw;
 use crate::instance::Shared;
 use crate::lobj_api::resolve_ex;
 
-const REMOTE_MSG: &str = "downsample 會寫入伺服器上的 downsamples.csv，只在伺服器監聽本機位址或以 --admin 啟動時開放";
+const REMOTE_MSG: &str = "downsample 會寫入伺服器上的 downsamples.csv，只在伺服器監聽本機位址或登入後開放";
 const CSV_NAME: &str = "downsamples.csv";
 const HEADER: &str = "case,filename,vertices,triangles,target_points,time_ms,nn_mean,nn_var,method,param1,param2,param3";
 

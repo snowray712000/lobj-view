@@ -432,13 +432,13 @@ fn list_dir_ex(root: &Path, input: &str, cancel: &AtomicBool, unrestricted: bool
     Ok(Listing { path: dir_virt, dirs, zips, files, mtimes, selected, up })
 }
 
-async fn list(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<String, String>>) -> Response {
+async fn list(State(shared): State<Arc<Shared>>, headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Response {
     let root = shared.root();
     let unrestricted = shared.local_only();
     let input = q.get("path").cloned().unwrap_or_default();
     let all = q.get("all").is_some_and(|v| v == "1");
-    // 伺服器上的絕對根目錄：只給本機或 --admin 的使用者（前端「複製完整路徑」用）；其他人看不到
-    let abs_root = (unrestricted || shared.admin()).then(|| abs_string(&root));
+    // 伺服器上的絕對根目錄：只給本機或已登入的使用者（前端「複製完整路徑」用）；其他人看不到
+    let abs_root = (unrestricted || crate::auth::logged_in(&headers)).then(|| abs_string(&root));
     // 前端中斷連線時這個 future 會被丟棄，guard 隨之讓背景的解壓停下來
     let cancel = Arc::new(AtomicBool::new(false));
     let _guard = CancelOnDrop(cancel.clone());
@@ -520,7 +520,7 @@ async fn fetch(
     }
 }
 
-const CONVERT_REMOTE_MSG: &str = "轉檔會寫入並可能刪除伺服器上的檔案，只在伺服器監聽本機位址或以 --admin 啟動時開放";
+const CONVERT_REMOTE_MSG: &str = "轉檔會寫入並可能刪除伺服器上的檔案，只在伺服器監聽本機位址或登入後開放";
 
 /// 把新檔的時間設成與舊檔相同（Windows 連建立時間一起）。
 fn copy_times(from: &std::fs::Metadata, to: &Path) -> std::io::Result<()> {
@@ -931,7 +931,7 @@ fn zip_add_dir<W: std::io::Write + std::io::Seek>(
     Ok(())
 }
 
-const ZIP_REMOTE_MSG: &str = "壓縮會在伺服器上寫入檔案，只在伺服器監聽本機位址或以 --admin 啟動時開放";
+const ZIP_REMOTE_MSG: &str = "壓縮會在伺服器上寫入檔案，只在伺服器監聽本機位址或登入後開放";
 
 /// 壓縮前的檢查結果（這段失敗時還能回一般的 HTTP 錯誤）。
 struct ZipPlan {
@@ -1002,7 +1002,7 @@ async fn zip_dir(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bod
     ndjson_response(rx)
 }
 
-const UNZIP_REMOTE_MSG: &str = "解壓縮會在伺服器上寫入檔案，只在伺服器監聽本機位址或以 --admin 啟動時開放";
+const UNZIP_REMOTE_MSG: &str = "解壓縮會在伺服器上寫入檔案，只在伺服器監聽本機位址或登入後開放";
 
 /// 解壓縮前的檢查結果。
 struct UnzipPlan {

@@ -1,6 +1,6 @@
 [package]
 name = "lobj-view"
-version = "2.4.7"
+version = "2.4.8"
 edition = "2024"
 description = "Web-based viewer for .lobj (labeled binary 3D object) files"
 # cargo install / cargo package 只帶這些檔案；web/dist 必須事先 build 好並一起發佈，
@@ -20,6 +20,8 @@ pkg-fmt = "zip"
 
 [dependencies]
 anyhow = "1.0.104"
+argon2 = "0.5"
+getrandom = "0.4"
 axum = "0.8.9"
 axum-server = { version = "0.9.2", default-features = false, features = ["tls-rustls-ring"] }
 clap = { version = "4.6.8", features = ["derive"] }

@@ -2,6 +2,12 @@
 
 版本號規則：第 1 碼為大變動；第 2 碼為小變動，偶數 = 開發中、奇數 = 發佈（例如 1.1.1 發佈，之後小修為 1.1.2；繼續開發為 1.2.x，告一段落發佈 1.3.1）。介面預設只顯示「概要」（x.奇數.1），可切換成顯示全部細節。
 
+### 2.4.8
+- 新功能: 網頁登入。四個頁面最上方新增「登入 / 登出」；登入後權限等同過去的 `--admin`（更新、壓縮、同步、刪除、轉檔、輸出統計等），沒登入時原本能做的事照常。`--admin` 改為無效（只印警告）。單一管理密碼，預設 `admin`，只存 argon2 雜湊；非本機登入必須 HTTPS、錯 5 次鎖 1 分鐘
+- 新功能: `--host` 可重複或逗號分隔，同時監聽多個位址（同一個 port）
+- 新功能: `start.sh` / `stop.sh`（tmux）：詢問模式、dir、host（列出本機所有 IP + 0.0.0.0，可多選）、port、管理密碼，預設為上次的輸入；tmux session 已是 Pane is dead 時直接清掉。dev 模式：前景 `cargo run --release`、預設 port 8079、不用 tmux，不與 8080 的 tmux 實例衝突
+- 工程師筆記: `src/auth.rs`（全域 `OnceLock`，`assoc::guard_with` 改看 session cookie）；`Shared.admin` 移除；`lobj_api::list` 的 `abs_root` 改看登入。實測：本機 https 登入 / 錯誤密碼 / 登入後管理操作 / 未登入 403、多 host 同 port 監聽；別台電腦的瀏覽器未實測
+
 ### 2.4.7
 - 新功能: 姿態正規化新增第二個模型「IOS-Normalizer」（Federico 2026〈RegTeeth〉，作者公開的權重）：頂點置中並縮成單位球 → FPS 取 16384 點 → PCA → PointNet 式分類器從 4 類（恆等、繞 x / y / z 轉 180°）選修正旋轉。已轉成 ONNX 內嵌（`assets/normalizer.onnx`，約 56 MB），tract 純 Rust 推論，不需要 Python。檢視頁「AI 姿態」多一個模型下拉；命令列 `lobj-view pose-ai --model normalizer`；API `POST /api/pose-ai/run` 加 `model: "normalizer"`
 - 工程師筆記: `src/pose_norm.rs`；匯出腳本 `pose-ai/export_normalizer_onnx.py`（權重不受信任，只用 `weights_only=True` 載入；ONNX 與 PyTorch 差 7e-7）。官方座標系與本專案的關係實測（60 檔）：下顎相同，上顎 x、z 反號。驗證集 373 檔：旋轉 pass 93.6%（< 10°）、中位 2.9°，但有 2.4% 是 180° 翻轉（自訓 hybrid 為 0%）；原點取頂點平均（沒有牙齒遮罩），誤差中位 2.8 mm（hybrid 0.83 mm）。只適合全口；每檔約 2.5 秒（單執行緒，模型約 46 GMAC）

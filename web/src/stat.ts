@@ -4,6 +4,7 @@
 import './apple-color-ios.css';
 import './style.css';
 import './to-lobj2.css';
+import './auth';
 import './stat.css';
 import './help.css';
 import { attachLongPress } from './ctxmenu';

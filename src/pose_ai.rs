@@ -1,6 +1,6 @@
 //! 姿態正規化第 7 步：讀 / 審核 `pose-ai/infer.py` 產生的 sidecar（`<網格檔名>.pose.json`，放在網格旁邊）。
 //!
-//! `POST /api/pose-ai`（只限本機或 `--admin`）
+//! `POST /api/pose-ai`（只限本機或已登入）
 //!   body：`{ "path": 相對 --dir 的網格檔 }`
 //!   回應：sidecar 原文（JSON）；沒有 sidecar → 404。
 //!   sidecar 的 `matrix` 與 `/api/pose` 相同（16 個數、column-major，原座標 → 標準座標），前端用同一套方式套用。
@@ -26,7 +26,7 @@ use serde_json::Value;
 use crate::instance::Shared;
 use crate::lobj_api::resolve_ex;
 
-const REMOTE_MSG: &str = "AI 姿態只在伺服器監聽本機位址或以 --admin 啟動時開放";
+const REMOTE_MSG: &str = "AI 姿態只在伺服器監聽本機位址或登入後開放";
 pub const SIDECAR: &str = ".pose.json";
 
 pub fn router(shared: Arc<Shared>) -> Router {

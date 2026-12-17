@@ -45,7 +45,7 @@ use lobj::{Jaw, LabeledObject};
 use crate::instance::Shared;
 use crate::lobj_api::resolve_ex;
 
-const REMOTE_MSG: &str = "simplify 會在伺服器上寫檔，只在伺服器監聽本機位址或以 --admin 啟動時開放";
+const REMOTE_MSG: &str = "simplify 會在伺服器上寫檔，只在伺服器監聽本機位址或登入後開放";
 
 pub fn router(shared: Arc<Shared>) -> Router {
     Router::new().route("/api/simplify", post(simplify)).with_state(shared)

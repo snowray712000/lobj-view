@@ -1,4 +1,5 @@
 mod assoc;
+mod auth;
 mod convert_dir;
 mod dataset_stat;
 mod downsample;
@@ -70,10 +71,8 @@ struct Args {
     #[arg(long)]
     no_browser: bool,
 
-    /// 管理模式：即使 --host 0.0.0.0，網頁也能做自動更新、壓縮、同步、刪除、轉檔、輸出統計等
-    /// 原本只限本機的操作（不含副檔名關聯，也不放寬瀏覽範圍，仍限 --dir 內）。
-    /// 能開這個網頁的人都能改動、刪除伺服器上的檔案，請只在信任的網路使用。
-    #[arg(long)]
+    /// 已淘汰、無效：改為在網頁上登入（登入後即有管理權限）。保留只是讓舊的啟動指令不會出錯。
+    #[arg(long, hide = true)]
     admin: bool,
 
     /// 允許非本機的網頁觸發線上更新（搭配 --host 0.0.0.0 時）。預設關閉：
@@ -81,10 +80,11 @@ struct Args {
     #[arg(long)]
     allow_remote_update: bool,
 
-    /// 監聽位址。預設只聽本機；0.0.0.0 會對外開放且沒有任何驗證。
-    /// 非本機位址預設自動啟用 HTTPS（WebGPU 需要 secure context）。
-    #[arg(long, default_value = "127.0.0.1")]
-    host: IpAddr,
+    /// 監聽位址。預設只聽本機；0.0.0.0 會對外開放（管理操作需登入）。
+    /// 可重複指定或用逗號分隔，同時監聽多個位址（同一個 port），例如 `--host 127.0.0.1,192.168.1.5`。
+    /// 只要有非本機位址就預設自動啟用 HTTPS（WebGPU 需要 secure context）。
+    #[arg(long, default_value = "127.0.0.1", value_delimiter = ',')]
+    host: Vec<IpAddr>,
 
     /// 偏好的 port，被佔用時會自動往上找。開發（debug）建置預設 8079，發行（release）建置預設 8080。
     #[arg(short, long, default_value_t = DEFAULT_PORT)]
@@ -381,17 +381,21 @@ async fn main() -> anyhow::Result<()> {
     stats::start();
     std::thread::spawn(zipfs::cleanup_cache); // 清掉殘留與過期的 zip 解壓快取
     let shared = instance::Shared::new(dir, initial);
-    shared.set_local_only(args.host.is_loopback());
-    shared.set_admin(args.admin);
-    if args.admin && !args.host.is_loopback() {
-        println!("注意: 已開啟 --admin，區網上的網頁也能更新、壓縮、同步、刪除與轉檔（沒有驗證，請只在信任的網路使用）");
+    let all_loopback = args.host.iter().all(|h| h.is_loopback());
+    shared.set_local_only(all_loopback);
+    if args.admin {
+        eprintln!("警告: --admin 已無效；請在網頁上登入（登入後才有管理權限）。密碼見 README，預設為 admin");
     }
     update::set_allow_remote(args.allow_remote_update);
-    if args.allow_remote_update && !args.host.is_loopback() {
+    if args.allow_remote_update && !all_loopback {
         println!("注意: 已開啟 --allow-remote-update，區網上的網頁也能觸發線上更新與重新啟動");
     }
 
-    let use_tls = !args.http && (args.https || args.cert.is_some() || !args.host.is_loopback());
+    let use_tls = !args.http && (args.https || args.cert.is_some() || !all_loopback);
+    auth::init(use_tls)?;
+    if auth::is_default_password() && !all_loopback {
+        println!("警告: 管理密碼還是預設的 admin，區網上的人登入後能改動、刪除伺服器上的檔案；請用 ./start.sh 或 {} 設定新密碼", auth::PASSWORD_ENV);
+    }
 
     // 先備妥憑證，失敗就不要繼續啟動
     let material = if use_tls {
@@ -417,6 +421,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/version", get(|| async { env!("CARGO_PKG_VERSION") }))
         .route("/api/versions", get(|| async { include_str!("../doc/Versions.md") }))
         .route("/trust", get(trust_page))
+        .merge(auth::router())
         .merge(lobj_api::router(shared.clone()))
         .merge(dataset_stat::router(shared.clone()))
         .merge(downsample::router(shared.clone()))
@@ -445,18 +450,21 @@ async fn main() -> anyhow::Result<()> {
     }
     let app = app.fallback(static_handler);
 
-    let listener = match restart {
-        Some((_, port)) => bind_retry(args.host, port).await?,
-        None => bind(args.host, args.port).await?,
+    let listeners = match restart {
+        Some((_, port)) => bind_retry(&args.host, port).await?,
+        None => bind(&args.host, args.port).await?,
     };
-    let addr = listener.local_addr()?;
+    let addrs: Vec<SocketAddr> = listeners.iter().map(|l| l.local_addr()).collect::<Result<_, _>>()?;
+    let addr = addrs[0];
     if addr.port() != args.port {
         println!("port {} 已被佔用，改用 {}", args.port, addr.port());
     }
-    print_urls(addr, material.as_ref());
+    for a in &addrs {
+        print_urls(*a, material.as_ref());
+    }
 
     let scheme = if material.is_some() { "https" } else { "http" };
-    let host = if addr.ip().is_unspecified() || addr.ip().is_loopback() {
+    let host = if addrs.iter().any(|a| a.ip().is_unspecified() || a.ip().is_loopback()) {
         format!("localhost:{}", addr.port())
     } else {
         addr.to_string()
@@ -481,14 +489,29 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let serve = async {
-        match material {
-            Some(m) => {
-                let config = RustlsConfig::from_pem_file(&m.cert, &m.key).await?;
-                axum_server::from_tcp_rustls(listener.into_std()?, config)?
-                    .serve(app.into_make_service_with_connect_info::<SocketAddr>())
-                    .await?;
-            }
-            None => axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?,
+        let tls_config = match &material {
+            Some(m) => Some(RustlsConfig::from_pem_file(&m.cert, &m.key).await?),
+            None => None,
+        };
+        // 每個位址一個 listener，共用同一個 app；任何一個結束（出錯）就整體結束
+        let mut set = tokio::task::JoinSet::new();
+        for listener in listeners {
+            let app = app.clone();
+            let cfg = tls_config.clone();
+            set.spawn(async move {
+                match cfg {
+                    Some(config) => {
+                        axum_server::from_tcp_rustls(listener.into_std()?, config)?
+                            .serve(app.into_make_service_with_connect_info::<SocketAddr>())
+                            .await?;
+                    }
+                    None => axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?,
+                }
+                anyhow::Ok(())
+            });
+        }
+        while let Some(r) = set.join_next().await {
+            r??;
         }
         anyhow::Ok(())
     };
@@ -532,29 +555,49 @@ async fn trust_page() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], body)
 }
 
-async fn bind(host: IpAddr, port: u16) -> anyhow::Result<TcpListener> {
+/// 所有位址綁同一個 port：從 `port` 往上找第一個每個位址都能綁的；找不到就讓作業系統分配（第一個位址取得後，其餘用同一個）。
+async fn bind(hosts: &[IpAddr], port: u16) -> anyhow::Result<Vec<TcpListener>> {
     let last = port.saturating_add(PORT_SEARCH_RANGE);
     for p in port..=last {
-        match TcpListener::bind(SocketAddr::new(host, p)).await {
-            Ok(l) => return Ok(l),
-            Err(e) if matches!(e.kind(), ErrorKind::AddrInUse | ErrorKind::PermissionDenied) => {
-                continue;
-            }
+        match bind_all(hosts, p).await {
+            Ok(v) => return Ok(v),
+            Err(e) if matches!(e.kind(), ErrorKind::AddrInUse | ErrorKind::PermissionDenied) => continue,
             Err(e) => return Err(e.into()),
         }
     }
-    Ok(TcpListener::bind(SocketAddr::new(host, 0)).await?)
+    for _ in 0..20 {
+        let first = TcpListener::bind(SocketAddr::new(hosts[0], 0)).await?;
+        let p = first.local_addr()?.port();
+        let mut v = vec![first];
+        match bind_all(&hosts[1..], p).await {
+            Ok(rest) => {
+                v.extend(rest);
+                return Ok(v);
+            }
+            Err(e) if e.kind() == ErrorKind::AddrInUse => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    anyhow::bail!("找不到所有位址都能使用的 port")
+}
+
+async fn bind_all(hosts: &[IpAddr], port: u16) -> std::io::Result<Vec<TcpListener>> {
+    let mut v = Vec::new();
+    for h in hosts {
+        v.push(TcpListener::bind(SocketAddr::new(*h, port)).await?);
+    }
+    Ok(v)
 }
 
 /// 重新啟動時舊程序可能還沒完全放掉 port：同一個 port 重試幾秒，不行才照一般規則往上找。
-async fn bind_retry(host: IpAddr, port: u16) -> anyhow::Result<TcpListener> {
+async fn bind_retry(hosts: &[IpAddr], port: u16) -> anyhow::Result<Vec<TcpListener>> {
     for _ in 0..50 {
-        if let Ok(l) = TcpListener::bind(SocketAddr::new(host, port)).await {
+        if let Ok(l) = bind_all(hosts, port).await {
             return Ok(l);
         }
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     }
-    bind(host, port).await
+    bind(hosts, port).await
 }
 
 fn print_urls(addr: SocketAddr, tls: Option<&tls::Material>) {

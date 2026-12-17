@@ -84,7 +84,7 @@ const zh = {
 </table>
 <p>注意：<code>$1</code> 後面緊接字母或數字時要寫成 <code>\${1}</code>；要輸出真正的 $ 寫 <code>$$</code>；不支援 lookaround。</p>
 <h3>其他</h3>
-<p>遮蔽 / 還原名稱：用密碼把資料夾名稱編碼（與 no_user_info.py 相容）。拿掉這層：把資料夾裡的東西移到上一層並刪掉空的資料夾。這些整理操作只在伺服器監聽本機位址（或用 --admin）時可用。</p>`,
+<p>遮蔽 / 還原名稱：用密碼把資料夾名稱編碼（與 no_user_info.py 相容）。拿掉這層：把資料夾裡的東西移到上一層並刪掉空的資料夾。這些整理操作只在伺服器監聽本機位址（或登入後）可用。</p>`,
   dirRename: '重新命名',
   dirRenameTip: '重新命名所選的資料夾',
   dirRenamePrompt: (n: string) => `「${n}」的新名稱：`,
@@ -913,7 +913,7 @@ const en: Dict = {
 </table>
 <p>Notes: write <code>\${1}</code> when a letter or digit follows the group; write <code>$$</code> for a literal $; lookaround is not supported.</p>
 <h3>More</h3>
-<p>Mask / unmask names encodes folder names with a password (compatible with no_user_info.py). Flatten moves a folder's contents up one level and removes the empty folder. These operations are only available when the server listens on a local address (or with --admin).</p>`,
+<p>Mask / unmask names encodes folder names with a password (compatible with no_user_info.py). Flatten moves a folder's contents up one level and removes the empty folder. These operations are only available when the server listens on a local address (or after logging in).</p>`,
   dirRename: 'Rename',
   dirRenameTip: 'Rename the selected folder',
   dirRenamePrompt: (n) => `New name for "${n}":`,
@@ -1733,7 +1733,7 @@ const vi: Dict = {
 </table>
 <p>Lưu ý: viết <code>\${1}</code> khi sau nhóm là chữ hoặc số; viết <code>$$</code> cho dấu $ thật; không hỗ trợ lookaround.</p>
 <h3>Khác</h3>
-<p>Che / khôi phục tên: mã hóa tên thư mục bằng mật khẩu (tương thích no_user_info.py). Gỡ một cấp: chuyển nội dung thư mục lên cấp trên và xóa thư mục rỗng. Các thao tác này chỉ dùng được khi máy chủ lắng nghe địa chỉ cục bộ (hoặc có --admin).</p>`,
+<p>Che / khôi phục tên: mã hóa tên thư mục bằng mật khẩu (tương thích no_user_info.py). Gỡ một cấp: chuyển nội dung thư mục lên cấp trên và xóa thư mục rỗng. Các thao tác này chỉ dùng được khi máy chủ lắng nghe địa chỉ cục bộ (hoặc sau khi đăng nhập).</p>`,
   dirRename: 'Đổi tên',
   dirRenameTip: 'Đổi tên thư mục đã chọn',
   dirRenamePrompt: (n) => `Tên mới cho "${n}":`,
