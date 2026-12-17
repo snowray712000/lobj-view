@@ -83,6 +83,14 @@ function showMenu(x: number, y: number, getPath: () => string, isDir: boolean, o
       },
     ]);
   }
+  showItemsMenu(x, y, items);
+}
+
+/** 顯示一個只有指定項目的選單（複選時用）。 */
+export function showItemsMenu(x: number, y: number, items: [string, () => void][]): void {
+  closeMenu();
+  const m = document.createElement('div');
+  m.className = 'ctx-menu';
   for (const [label, fn] of items) {
     const b = document.createElement('button');
     b.type = 'button';

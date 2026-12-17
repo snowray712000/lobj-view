@@ -388,7 +388,7 @@ fn copy_tree(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()
     Ok(())
 }
 
-/// 刪除資料夾（或 zip）。body：`{ "paths": [...], "recursive"?: bool }`。
+/// 刪除資料夾或檔案（.zip、.lobj2 等）。body：`{ "paths": [...], "recursive"?: bool }`。
 /// 預設只刪**空資料夾**（`remove_dir`）；有任何一個不是空的就整批不動，回 409 與 `{ "not_empty": [路徑…] }`，
 /// 由前端問過使用者後帶 `recursive: true` 再送一次（連同內容刪除，不跟著符號連結）。zip 檔直接刪。
 /// 不能刪根資料夾或它的上層。回 `{ "count": N }`。
@@ -406,9 +406,9 @@ async fn entries_delete(State(shared): State<Arc<Shared>>, headers: HeaderMap, J
         for i in &inputs {
             let r = resolve_ex(&root, i, &AtomicBool::new(false), shared.local_only()).map_err(|(c, m)| (c, m.to_string()))?;
             let p = r.real;
-            let is_zip = p.is_file() && p.file_name().is_some_and(|n| crate::zipfs::is_zip_name(&n.to_string_lossy()));
-            if r.in_zip || !(p.is_dir() || is_zip) {
-                return Err(bad("只能刪除磁碟上的資料夾或 .zip 檔"));
+            // 磁碟上的資料夾或一般檔案（.zip、.lobj2…）都可刪；zip 裡面的項目不行
+            if r.in_zip || !(p.is_dir() || p.is_file()) {
+                return Err(bad("只能刪除磁碟上的資料夾或檔案"));
             }
             if p.parent().is_none() || root.starts_with(&p) {
                 return Err(bad("不能刪除根資料夾（或它的上層）"));

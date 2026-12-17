@@ -8,7 +8,7 @@ import './to-lobj2.css';
 import './auth';
 import './organize.css';
 import './help.css';
-import { attachLongPress } from './ctxmenu';
+import { attachLongPress, showItemsMenu } from './ctxmenu';
 import { listLobj, type LobjListing } from './lobj';
 import { initSortControls, sortListing } from './sort';
 import { applyStatic, onLangChange, t } from './i18n';
@@ -46,7 +46,7 @@ let browseCtl: AbortController | null = null;
 let selDir: string | null = null; // 剛好選了一個項目時才有值（單項操作用）
 let selSet = new Set<string>();
 let anchor: string | null = null;
-let order: { full: string; isZip: boolean }[] = []; // 目前清單的順序（Shift 範圍選取用）
+let order: { full: string; isZip: boolean; isFile?: boolean }[] = []; // 目前清單的順序（Shift 範圍選取用）
 // 剪貼簿：Ctrl+X / Ctrl+C 記住路徑，Ctrl+V 貼到目前資料夾
 let clip: { paths: string[]; mode: 'move' | 'copy' } | null = null;
 const zipActionsEl = document.getElementById('zip-actions')!;
@@ -57,6 +57,7 @@ const inZip = () => /\.zip(\/|$)/i.test(curDir);
 function applySel(): void {
   selDir = selSet.size === 1 ? [...selSet][0] : null;
   const isZip = selDir ? (order.find((o) => o.full === selDir)?.isZip ?? false) : false;
+  const isFileSel = (p: string) => !!order.find((o) => o.full === p)?.isFile;
   for (const li of filesEl.querySelectorAll<HTMLLIElement>('li[data-dir]')) {
     li.classList.toggle('sel', selSet.has(li.dataset.dir!));
     li.classList.toggle('cut', clip?.mode === 'move' && clip.paths.includes(li.dataset.dir!));
@@ -66,11 +67,26 @@ function applySel(): void {
   document.getElementById('file-actions')!.hidden = inZip();
   document.getElementById('zip-sel')!.textContent = selDir ? selDir.split('/').pop()! : '';
   // 資料夾操作列：選了任何資料夾就出現（複選時只剩「刪除」；改名、拿掉這層、遮蔽等只在單選時）
-  const dirs = [...selSet].filter((p) => !order.find((o) => o.full === p)?.isZip);
-  const single = !!selDir && !isZip && !inZip();
-  dirActionsEl.hidden = !(dirs.length > 0 && !inZip());
+  // 選了任何項目（資料夾、zip、檔案）就出現刪除；改名等只在單選資料夾時
+  const single = !!selDir && !isZip && !isFileSel(selDir) && !inZip();
+  dirActionsEl.hidden = !(selSet.size > 0 && !inZip());
   for (const b of dirActionsEl.querySelectorAll<HTMLElement>('button:not(#sel-del), label, select')) b.hidden = !single;
   document.getElementById('dir-sel')!.textContent = selSet.size > 1 ? t().selCount(selSet.size) : single ? selDir!.split('/').pop()! : '';
+}
+
+/** 在已複選的項目上按右鍵（長按）：選單改成對整批操作（先於單項選單處理）。 */
+function multiMenu(li: HTMLElement, full: string): void {
+  const open = (x: number, y: number, e: Event) => {
+    if (selSet.size < 2 || !selSet.has(full) || inZip()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    showItemsMenu(x, y, [[t().selDelete(selSet.size), () => void deleteSel()]]);
+  };
+  li.addEventListener('contextmenu', (e) => open(e.clientX, e.clientY, e), true);
+  li.addEventListener('pointerdown', (e) => {
+    // 觸控長按會先觸發單項選單的計時器：複選時擋掉它
+    if (selSet.size >= 2 && selSet.has(full)) e.stopImmediatePropagation();
+  }, true);
 }
 
 /** 點擊：一般＝只選這個（再點取消）；Ctrl＝加減；Shift＝從上次點的到這個。 */
@@ -149,6 +165,7 @@ async function browse(path: string): Promise<void> {
         if (e.detail <= 1) clickDir(full, e);
       });
       li.addEventListener('dblclick', () => void browse(full));
+      multiMenu(li, full);
       attachLongPress(li, () => full, !zips.has(d));
       filesEl.appendChild(li);
     }
@@ -156,6 +173,29 @@ async function browse(path: string): Promise<void> {
       const li = document.createElement('li');
       li.className = 'file';
       const fileFull = join(curDir, f.name);
+      li.dataset.dir = fileFull;
+      order.push({ full: fileFull, isZip: false, isFile: true });
+      if (!inZip()) {
+        li.draggable = true;
+        li.addEventListener('dragstart', (e) => {
+          if (!selSet.has(fileFull)) {
+            selSet = new Set([fileFull]);
+            anchor = fileFull;
+            applySel();
+          }
+          e.dataTransfer!.effectAllowed = 'copyMove';
+          e.dataTransfer!.setData('text/plain', [...selSet].join('\n'));
+          dragging = [...selSet];
+        });
+        li.addEventListener('dragend', () => {
+          dragging = null;
+          clearDropMarks();
+        });
+      }
+      li.addEventListener('click', (e) => {
+        if (e.detail <= 1) clickDir(fileFull, e);
+      });
+      multiMenu(li, fileFull);
       attachLongPress(li, () => fileFull, false, () => void browse(curDir));
       li.textContent = `${f.name} (${f.size >= 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.ceil(f.size / 1024)} KB`})`;
       filesEl.appendChild(li);
