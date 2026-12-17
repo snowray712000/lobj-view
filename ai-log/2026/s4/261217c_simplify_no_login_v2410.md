@@ -12,7 +12,7 @@ Simplify (簡化網格) was refused when not logged in because it writes a `.lob
 - Follow-up: after simplify / downsample / pose-normalize, `active` (the object the right panel edits) now switches to the newly created object instead of staying on the source (4 sites in `main.ts`, was `active = activeFile()`).
 
 ## Verification
-- `cargo check`, `npm run build` (tsc + vite) pass. User tested in the browser: simplify works without login, label colors correct after the fix.
+- `cargo check`, `npm run build` (tsc + vite) pass. User tested in the browser: simplify works without login, label colors correct after the fix; the active-object switch to the newly created object was also confirmed correct by the user.
 
 ## Not done
 - `downsample` still uses the same guard (writes `downsamples.csv`); not changed.
