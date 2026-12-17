@@ -9,6 +9,7 @@ Simplify (簡化網格) was refused when not logged in because it writes a `.lob
 - `POST /api/simplify` no longer 403s on `guard_with`; it computes `can_write` instead. Without write rights it still requires `X-Lobj-Requested`, runs the simplifier, and returns `saved:false` plus `vertices` / `triangles` / `src` (source vertex index per new vertex) as JSON. With rights it behaves as before (`saved:true`, `new_path`).
 - Frontend `addSimplified` builds the mesh in memory (like `addPosed`), tagged `simpFrom`, so the simplify panel is hidden on it. Labels/colors are taken from the source vertices via `src`.
 - Bug found in user testing: first version passed `colors: null` when `fileHasColors` was false, giving a grey mesh (label colors "gone"). For files without vertex colors the backend already fills label colors into `orig`, so colors are now always copied from `src.orig`.
+- Follow-up: after simplify / downsample / pose-normalize, `active` (the object the right panel edits) now switches to the newly created object instead of staying on the source (4 sites in `main.ts`, was `active = activeFile()`).
 
 ## Verification
 - `cargo check`, `npm run build` (tsc + vite) pass. User tested in the browser: simplify works without login, label colors correct after the fix.

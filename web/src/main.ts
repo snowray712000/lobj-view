@@ -811,7 +811,7 @@ function addPosed(f: string, matrix: number[]): void {
   const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: meshSide() }));
   const built: Loaded = { ...src, mesh, info: { ...src.info }, poseFrom: f };
   const key = `${f}#pose${++poseSeq}`;
-  active = activeFile(); // 固定作用中物件：新物件加入後，面板仍停在原本選的物件
+  active = key; // 產生後把作用中物件切到新物件
   selected.add(key);
   loaded.set(key, built);
   const sp = getProps(f); // 沿用來源的顏色設定
@@ -1034,7 +1034,7 @@ function addSimplified(f: string, src: Loaded, res: SimplifyRes): void {
   built.simpFrom = f;
   built.jaw = src.jaw;
   const key = `${f}#simp${++simpSeq}:${built.info.tris}`;
-  active = activeFile(); // 固定作用中物件：新物件加入後，面板仍停在原本選的物件
+  active = key; // 產生後把作用中物件切到新物件
   selected.add(key);
   loaded.set(key, built);
   const sp = getProps(f); // 沿用來源的顏色設定
@@ -1066,7 +1066,7 @@ async function runSimplify(f: string, p: SmParams, btn: HTMLButtonElement, msg: 
       renderPanel();
       return;
     }
-    active = activeFile(); // 固定作用中物件：面板仍停在原本選的物件
+    active = res.new_path!; // 產生後把作用中物件切到新檔
     const np = res.new_path!;
     selected.add(np);
     await browse(curDir); // 重新整理清單（新檔出現），並維持選取
@@ -1312,7 +1312,7 @@ async function runDs(f: string, p: DsParams, btn: HTMLButtonElement, msg: HTMLEl
   const key = `${f}#ds${++dsSeq}:${p.method}:${n}`;
   const built = buildPoints(pts, cols, labels, res.nn_mean);
   built.dsFrom = f;
-  active = activeFile(); // 固定作用中物件：新物件加入後，面板仍停在原本選的物件
+  active = key; // 產生後把作用中物件切到新物件
   selected.add(key);
   loaded.set(key, built);
   const sp = getProps(f); // 沿用來源的顏色設定
