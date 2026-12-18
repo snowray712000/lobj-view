@@ -4,6 +4,7 @@
 #
 #   ./stop.sh                 預設 session 名稱 lobj-view
 #   ./stop.sh --name other
+#   lobj-view --stop          內嵌版（同上）
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -11,7 +12,7 @@ NAME=lobj-view
 while [ $# -gt 0 ]; do
   case "$1" in
     --name) [ $# -ge 2 ] || { echo "--name 需要值" >&2; exit 1; }; NAME=$2; shift 2 ;;
-    -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "未知參數: $1" >&2; exit 1 ;;
   esac
 done

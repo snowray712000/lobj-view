@@ -4,6 +4,7 @@
 #   .\start.ps1 -Yes                  全部用上次的值或預設
 #   .\start.ps1 -Dir D:\data -BindHost 127.0.0.1,192.168.1.5 -Port 8080 -Yes
 #   .\start.ps1 -Restart              已在執行時直接關閉並重啟
+#   lobj-view --start [同上的參數]    用內嵌在執行檔裡的這支腳本啟動（不需要另外下載）；停止：lobj-view --stop
 #   .\start.ps1 -Name other           自訂名稱（預設 lobj-view；PID 檔與 log 以此命名）
 #
 # 預設值：上次的輸入（記在 .start.env，不含密碼）；沒有的話 dir = 執行時所在資料夾，host = 127.0.0.1。
@@ -15,16 +16,23 @@ param(
   [string]$Dir = '',
   [string]$BindHost = '',
   [string]$Port = '',
-  [switch]$Restart,
-  [switch]$Yes
+  [Alias('r')][switch]$Restart,
+  [Alias('y')][switch]$Yes
 )
 $ErrorActionPreference = 'Stop'
 $OrigPwd = (Get-Location).Path
 Set-Location -LiteralPath $PSScriptRoot
 
+# 由 `lobj-view --start` 啟動時，LOBJ_VIEW_EXE 是執行檔路徑、LOBJ_VIEW_STATE_DIR 是設定資料夾
+$Embedded = $env:LOBJ_VIEW_EXE
+$StateDir = $env:LOBJ_VIEW_STATE_DIR
+if (-not $StateDir) { $StateDir = $PSScriptRoot }
+if ($Embedded) { $StopHint = 'lobj-view --stop' } else { $StopHint = '.\stop.ps1' }
+
 $App = 'lobj-view'
 $PwEnv = 'LOBJ_VIEW_ADMIN_PASSWORD'
-$StateFile = '.start.env'
+$StateFile = Join-Path $StateDir 'start.env'
+$LegacyFile = Join-Path $PSScriptRoot '.start.env'
 $DefPort = '8080'
 
 function Die($msg) { Write-Host "錯誤: $msg" -ForegroundColor Red; exit 1 }
@@ -34,8 +42,10 @@ if (-not [Environment]::UserInteractive -or [Console]::IsInputRedirected) { $Yes
 
 $setDir = $Dir -ne ''; $setHost = $BindHost -ne ''; $setPort = $Port -ne ''
 $savedPort = ''
-if (Test-Path -LiteralPath $StateFile) {
-  foreach ($line in Get-Content -LiteralPath $StateFile -Encoding UTF8) {
+$readFile = $StateFile
+if (-not (Test-Path -LiteralPath $readFile)) { $readFile = $LegacyFile }
+if (Test-Path -LiteralPath $readFile) {
+  foreach ($line in Get-Content -LiteralPath $readFile -Encoding UTF8) {
     if ($line -match '^START_DIR=(.*)$'  -and -not $setDir)  { $Dir = $Matches[1] }
     if ($line -match '^START_HOST=(.*)$' -and -not $setHost) { $BindHost = $Matches[1] }
     if ($line -match '^START_PORT=(.*)$') { $savedPort = $Matches[1] }
@@ -47,14 +57,16 @@ if (-not $setPort) { if ($savedPort -ne '') { $Port = $savedPort } else { $Port 
 
 # ---------------------------------------------------------------- 執行檔
 $exe = $null
+if ($Embedded) { $exe = $Embedded }
 foreach ($c in @(".\$App.exe", ".\target\release\$App.exe")) {
+  if ($exe) { break }
   if (Test-Path -LiteralPath $c) { $exe = (Resolve-Path -LiteralPath $c).Path; break }
 }
 if (-not $exe) { Die "找不到 $App.exe（應與 start.ps1 放在同一層）" }
 
-$PidFile = ".$Name.pid"
-$LogOut = "$Name.log"
-$LogErr = "$Name.err.log"
+$PidFile = Join-Path $StateDir ".$Name.pid"
+$LogOut = Join-Path $StateDir "$Name.log"
+$LogErr = Join-Path $StateDir "$Name.err.log"
 
 # ---------------------------------------------------------------- 已在執行？
 function Get-Running {
@@ -79,7 +91,7 @@ if ($running) {
   if ($Restart) {
     & "$PSScriptRoot\stop.ps1" -Name $Name
   } else {
-    Write-Host "「$Name」已在執行。查看 log: Get-Content $LogOut -Wait    重啟: .\start.ps1 -Restart"
+    Write-Host "「$Name」已在執行。查看 log: Get-Content $LogOut -Wait    重啟: 加 -Restart"
     exit 0
   }
 }
@@ -146,7 +158,7 @@ if ($Port -notmatch '^\d+$') { Die "Port 必須是數字: $Port" }
 
 # 記住這次的輸入（不含密碼）；格式與 start.sh 的 .start.env 相同
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-[IO.File]::WriteAllText((Join-Path $PSScriptRoot $StateFile),
+[IO.File]::WriteAllText($StateFile,
   "# start 上次的輸入（自動產生，不含密碼）`nSTART_DIR=$Dir`nSTART_HOST=$BindHost`nSTART_PORT=$Port`nSTART_MODE=release`n", $utf8)
 
 # ---------------------------------------------------------------- 啟動
@@ -209,7 +221,7 @@ while ($true) {
 Write-Host "已啟動 $App（PID $($proc.Id)）"
 Write-Host "  資料夾: $Dir"
 Write-Host "  log:    $LogOut"
-if ($Name -eq $App) { Write-Host '  停止:   .\stop.ps1' } else { Write-Host "  停止:   .\stop.ps1 -Name $Name" }
+if ($Name -eq $App) { Write-Host "  停止:   $StopHint" } else { Write-Host "  停止:   $StopHint -Name $Name" }
 foreach ($l in ($shown -split "`r?`n")) {
   if ($l -match 'lobj-view[: ]|本機:|區網:|警告|注意|管理密碼') { Write-Host "  $l" }
 }

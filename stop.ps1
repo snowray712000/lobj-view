@@ -2,10 +2,13 @@
 #
 #   .\stop.ps1                預設名稱 lobj-view
 #   .\stop.ps1 -Name other
+#   lobj-view --stop          內嵌版（同上）
 param([string]$Name = 'lobj-view')
 Set-Location -LiteralPath $PSScriptRoot
 
-$PidFile = ".$Name.pid"
+$StateDir = $env:LOBJ_VIEW_STATE_DIR
+if (-not $StateDir) { $StateDir = $PSScriptRoot }
+$PidFile = Join-Path $StateDir ".$Name.pid"
 $p = $null
 if (Test-Path -LiteralPath $PidFile) {
   $id = Get-Content -LiteralPath $PidFile -TotalCount 1

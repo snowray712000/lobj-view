@@ -8,8 +8,9 @@
 #   ./start.sh --restart             已在執行時直接關閉並重啟（-r 也可）；互動模式不加也會問
 #   ./start.sh --name other          自訂 tmux session 名稱（預設 lobj-view）
 #   ./start.sh --dev                 dev 模式：前景 cargo run --release，預設 port 8079，不用 tmux（--release 回到預設模式）
+#   lobj-view --start [同上的參數]    用內嵌在執行檔裡的這支腳本啟動（不需要另外下載；--dev 不能用）；停止：lobj-view --stop
 #
-# 預設值：上次的輸入（記在 .start.env，不含密碼）；沒有的話 dir = 執行 ./start.sh 時所在的資料夾，host = 127.0.0.1。
+# 預設值：上次的輸入（記在 ~/.config/lobj-view/start.env，不含密碼）；沒有的話 dir = 執行時所在的資料夾，host = 127.0.0.1。
 # host 可多選（例如輸入 1,3,4 或 1 3 4，也可直接輸入 IP）；選 0.0.0.0 就不用再選其他。
 # 管理密碼：登入網頁後才有管理權限（更新、壓縮、同步、刪除、轉檔…）。只存 argon2 雜湊，不存明文。
 # 只用 bash 3.2 相容語法（macOS 內建 bash）。
@@ -19,13 +20,22 @@ cd "$(dirname "$0")"
 
 APP=lobj-view
 PW_ENV=LOBJ_VIEW_ADMIN_PASSWORD
-STATE_FILE=.start.env
+# 由 `lobj-view --start` 啟動時，LOBJ_VIEW_EXE 是執行檔的完整路徑、LOBJ_VIEW_STATE_DIR 是設定資料夾
+EMBEDDED=${LOBJ_VIEW_EXE:-}
+STATE_DIR=${LOBJ_VIEW_STATE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/lobj-view}
+mkdir -p "$STATE_DIR"
+STATE_FILE=$STATE_DIR/start.env
+if [ -n "$EMBEDDED" ]; then
+  START_HINT="lobj-view --start"; STOP_HINT="lobj-view --stop"; STOP_CMD=("$EMBEDDED" --stop)
+else
+  START_HINT="./start.sh"; STOP_HINT="./stop.sh"; STOP_CMD=(./stop.sh)
+fi
 DEF_PORT=8080
 DEF_PORT_DEV=8079
 
 die() { echo "錯誤: $*" >&2; exit 1; }
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # ---------------------------------------------------------------- 參數
 NAME=$APP
@@ -45,7 +55,7 @@ while [ $# -gt 0 ]; do
     --dir)  [ $# -ge 2 ] || die "--dir 需要值";  DIR=$2;  SET_DIR=1;  shift 2 ;;
     --host) [ $# -ge 2 ] || die "--host 需要值"; HOST=$2; SET_HOST=1; shift 2 ;;
     --port) [ $# -ge 2 ] || die "--port 需要值"; PORT=$2; SET_PORT=1; shift 2 ;;
-    --dev) MODE=dev; SET_MODE=1; shift ;;
+    --dev) [ -z "$EMBEDDED" ] || die "--dev 需要原始碼與 cargo，請在原始碼資料夾執行 ./start.sh --dev"; MODE=dev; SET_MODE=1; shift ;;
     --release) MODE=release; SET_MODE=1; shift ;;
     -r|--restart) RESTART=1; shift ;;
     -y|--yes) YES=1; shift ;;
@@ -57,8 +67,15 @@ done
 # 沒有 TTY（例如 ssh host ./start.sh）時自動視為 -y
 if [ ! -t 0 ]; then YES=1; fi
 
-# 上次的值（.start.env），只填沒被指定的
-if [ -f "$STATE_FILE" ]; then
+# 上次的值（start.env），只填沒被指定的
+# 新位置還沒有檔案時，沿用舊位置（腳本旁或執行檔旁）的 .start.env
+READ_FILE=$STATE_FILE
+if [ ! -f "$READ_FILE" ]; then
+  for f in ./.start.env "${EMBEDDED:+$(dirname "$EMBEDDED")/.start.env}"; do
+    if [ -n "$f" ] && [ -f "$f" ]; then READ_FILE=$f; break; fi
+  done
+fi
+if [ -f "$READ_FILE" ]; then
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
       START_DIR=*)  [ -n "$SET_DIR" ]  || DIR=${line#*=} ;;
@@ -67,8 +84,9 @@ if [ -f "$STATE_FILE" ]; then
       START_PORT_DEV=*) SAVED_PORT_dev=${line#*=} ;;
       START_MODE=*) [ -n "$SET_MODE" ] || MODE=${line#*=} ;;
     esac
-  done <"$STATE_FILE"
+  done <"$READ_FILE"
 fi
+if [ -n "$EMBEDDED" ]; then MODE=release; SET_MODE=1; fi
 
 # 預設值
 [ -n "$DIR" ]  || DIR=$ORIG_PWD
@@ -116,11 +134,11 @@ if tmux has-session -t "=$NAME" 2>/dev/null; then
     esac
   fi
   if [ $RESTART = 1 ]; then
-    ./stop.sh --name "$NAME"
+    "${STOP_CMD[@]}" --name "$NAME"
   else
     echo "tmux session「$NAME」已在執行。"
     echo "  查看: tmux attach -t $NAME"
-    echo "  重啟: ./start.sh --restart"
+    echo "  重啟: $START_HINT --restart"
     exit 0
   fi
 fi
@@ -198,7 +216,7 @@ case "$PORT" in ''|*[!0-9]*) die "Port 必須是數字: $PORT" ;; esac
 
 # 記住這次的輸入（不含密碼）
 {
-  echo "# ./start.sh 上次的輸入（自動產生，不含密碼）"
+  echo "# start.sh / lobj-view --start 上次的輸入（自動產生，不含密碼）"
   echo "START_DIR=$DIR"
   echo "START_HOST=$HOST"
   if [ "$MODE" = dev ]; then
@@ -220,7 +238,11 @@ if [ "$MODE" = dev ]; then
   if [ -n "$PW" ]; then export "$PW_ENV=$PW"; fi
   exec cargo run --release -- "${ARGS[@]}"
 fi
-if [ -x "./$APP" ]; then
+if [ -n "$EMBEDDED" ]; then
+  # lobj-view --start：直接用目前這個執行檔
+  CMD=("$EMBEDDED")
+  WAIT=10
+elif [ -x "./$APP" ]; then
   # 發佈包：執行檔與 start.sh 在同一層
   CMD=("./$APP")
   WAIT=10
@@ -268,7 +290,7 @@ fail() {
   echo "---- tmux 畫面最後 40 行 ----" >&2
   tmux capture-pane -p -t "=$NAME:" -S -40 2>/dev/null | grep -v "^$" >&2 || true
   echo "----" >&2
-  echo "查看: tmux attach -t $NAME    清除: ./stop.sh --name $NAME" >&2
+  echo "查看: tmux attach -t $NAME    清除: $STOP_HINT --name $NAME" >&2
   exit 1
 }
 
@@ -302,6 +324,6 @@ echo "已啟動 $APP"
 echo "  資料夾:       $DIR"
 echo "  tmux session: $NAME"
 echo "  查看畫面:     tmux attach -t $NAME   （離開按 Ctrl+b 再按 d）"
-if [ "$NAME" = "$APP" ]; then echo "  停止:         ./stop.sh"; else echo "  停止:         ./stop.sh --name $NAME"; fi
+if [ "$NAME" = "$APP" ]; then echo "  停止:         $STOP_HINT"; else echo "  停止:         $STOP_HINT --name $NAME"; fi
 printf '%s\n' "$pane" | grep -E 'lobj-view[: ]|本機:|區網:|警告|注意|管理密碼' | sed 's/^/  /' || true
 echo "  管理權限：在網頁右上方「登入」（沒登入仍可做原本就能做的事）"

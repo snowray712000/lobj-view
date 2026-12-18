@@ -2,6 +2,10 @@
 
 版本號規則：第 1 碼為大變動；第 2 碼為小變動，偶數 = 開發中、奇數 = 發佈（例如 1.1.1 發佈，之後小修為 1.1.2；繼續開發為 1.2.x，告一段落發佈 1.3.1）。介面預設只顯示「概要」（x.奇數.1），可切換成顯示全部細節。
 
+### 2.5.3
+- 新功能: `lobj-view --start` / `--stop`：啟動 / 停止背景執行的腳本（start.sh / stop.sh，Windows 為 start.ps1 / stop.ps1）已內嵌在執行檔裡，不必另外下載；其餘參數原樣轉給腳本（例如 `lobj-view --start -y --port 8081`）。`lobj-view --get-start [資料夾]` 可把腳本展開出來自行修改
+- 優化: 「上次的輸入」改存在設定資料夾的 `start.env`（Linux `~/.config/lobj-view/`），新位置沒有檔案時會沿用舊的 `.start.env`；只有單一一份，不分實例
+
 ### 2.5.2
 - 新功能: GitHub 發佈包附啟動腳本：Linux / macOS 附 `start.sh` / `stop.sh`（需要 tmux），Windows 附 `start.ps1` / `stop.ps1` 與 `start.bat` / `stop.bat` 啟動器（背景執行、PID 檔、log）；`start.sh` 會優先使用同一層的 `lobj-view` 執行檔
 

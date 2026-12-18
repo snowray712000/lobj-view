@@ -16,6 +16,7 @@ mod pose_dir;
 mod pose_eval;
 mod swap_lr;
 mod instance;
+mod launcher;
 mod lobj_api;
 mod stats;
 mod tls;
@@ -53,7 +54,12 @@ const DEFAULT_PORT: u16 = if cfg!(debug_assertions) { 8079 } else { 8080 };
 const PORT_SEARCH_RANGE: u16 = 50;
 
 #[derive(Parser)]
-#[command(version, about, args_conflicts_with_subcommands = true)]
+#[command(
+    version,
+    about,
+    args_conflicts_with_subcommands = true,
+    after_help = "背景執行（內嵌腳本，Linux/macOS 需要 tmux）：\n  lobj-view --start [參數]   啟動（互動詢問 dir / host / port / 密碼；-y 全用預設）\n  lobj-view --stop           停止\n  lobj-view --get-start [資料夾]   把腳本展開出來（想自己改時用）"
+)]
 struct Args {
     #[command(subcommand)]
     cmd: Option<Cmd>,
@@ -296,6 +302,15 @@ async fn main() -> anyhow::Result<()> {
         return Ok(()); // 被 ssh 當 SSH_ASKPASS 叫起來：只印出金鑰密碼就結束
     }
     update::remember_exe();
+    {
+        // --start / --stop / --get-start：其餘參數原樣交給腳本，不經 clap
+        let raw: Vec<String> = std::env::args().skip(1).collect();
+        if let Some(first) = raw.first() {
+            if matches!(first.as_str(), "--start" | "--stop" | "--get-start") {
+                return launcher::run(first, &raw[1..]);
+            }
+        }
+    }
     let args = Args::parse();
 
     match args.cmd {
