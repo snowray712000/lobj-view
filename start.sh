@@ -220,7 +220,11 @@ if [ "$MODE" = dev ]; then
   if [ -n "$PW" ]; then export "$PW_ENV=$PW"; fi
   exec cargo run --release -- "${ARGS[@]}"
 fi
-if [ -x "target/release/$APP" ]; then
+if [ -x "./$APP" ]; then
+  # 發佈包：執行檔與 start.sh 在同一層
+  CMD=("./$APP")
+  WAIT=10
+elif [ -x "target/release/$APP" ]; then
   CMD=("target/release/$APP")
   WAIT=10
 else

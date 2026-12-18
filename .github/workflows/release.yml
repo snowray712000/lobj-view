@@ -58,6 +58,13 @@ jobs:
           [[ "${{ matrix.target }}" == *windows* ]] && ext=".exe"
           cp "target/${{ matrix.target }}/release/lobj-view$ext" "$name/"
           cp README.md "$name/"
+          # Linux / macOS：start.sh / stop.sh（需要 tmux）；Windows：start.ps1 / stop.ps1 + .bat 啟動器
+          if [[ -z "$ext" ]]; then
+            cp start.sh stop.sh "$name/"
+            chmod +x "$name/start.sh" "$name/stop.sh"
+          else
+            cp start.ps1 stop.ps1 start.bat stop.bat "$name/"
+          fi
           if [[ -n "$ext" ]]; then
             7z a "$name.zip" "$name" > /dev/null
             echo "ASSET=$name.zip" >> "$GITHUB_ENV"
