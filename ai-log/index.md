@@ -166,3 +166,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: login, auth, argon2, session cookie, --admin removed, LOBJ_VIEW_ADMIN_PASSWORD, guard_with, multi-host, JoinSet, start.sh, stop.sh, tmux, dev mode, FIFO password, 2.4.8
 - [2026/s4/261218a_release_scripts_embedded_start_v253.md](2026/s4/261218a_release_scripts_embedded_start_v253.md) — 2.5.2 / 2.5.3: release packages ship start/stop scripts (Windows: .ps1 + .bat launchers); scripts are then embedded in the exe (`include_str!`) and run with `lobj-view --start` / `--stop` / `--get-start`, saved defaults moved to `config_dir/lobj-view/start.env`.
   Keywords: start.sh, stop.sh, start.ps1, release.yml, launcher.rs, include_str, --start, --stop, --get-start, LOBJ_VIEW_EXE, LOBJ_VIEW_STATE_DIR, start.env, cargo binstall, ExecutionPolicy, UTF-8 BOM, 2.5.2, 2.5.3
+- [2026/s4/261222a_ct_tab_v261.md](2026/s4/261222a_ct_tab_v261.md) — 2.6.1: new CT tab (`/ct`) showing DICOM series (dicom-rs, window/level, HU readout, tags; zip .dcm).
+  Keywords: CT, DICOM, dicom-rs, ct.rs, ct.ts, window level, HU, ImagePositionPatient, zipfs, LUNG004, NSCLC-Radiomics, 2.6.1

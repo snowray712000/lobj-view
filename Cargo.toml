@@ -1,6 +1,6 @@
 [package]
 name = "lobj-view"
-version = "2.5.3"
+version = "2.6.1"
 edition = "2024"
 description = "Web-based viewer for .lobj (labeled binary 3D object) files"
 # cargo install / cargo package 只帶這些檔案；web/dist 必須事先 build 好並一起發佈，
@@ -50,6 +50,9 @@ tract-cuda = { version = "=0.23.10", optional = true, default-features = false, 
 hmac = "0.13"
 regex = "1.13.2"
 faer = "0.24.4"
+dicom-object = "0.10.1"
+dicom-dictionary-std = "0.10.1"
+dicom-core = "0.10.1"
 
 [target."cfg(windows)".dependencies]
 winreg = "0.56.0"

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>lobj-view · CT</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+  </head>
+  <body>
+    <main id="ct">
+      <header>
+        <div class="row">
+          <nav class="topnav" data-i18n-title="navTip" title="切換頁面"><a href="/" data-i18n="navView">檢視</a><a href="/organize" data-i18n="navOrganize">整理</a><a href="/to-lobj2" data-i18n="navToLobj2">轉 lobj2</a><a href="/stat" data-i18n="navStat">統計</a><a href="/ct" aria-current="page" data-i18n="navCt">CT</a></nav>
+          <button id="l2-up" type="button" data-i18n="l2Up">↑ 上一層</button>
+          <button id="picker-open" type="button" data-i18n="pickerBtn" data-i18n-title="pickerBtnTip">瀏覽…</button>
+          <input id="l2-path" type="text" spellcheck="false" data-i18n-placeholder="l2PathPh" />
+          <button id="l2-go" type="button" data-i18n="l2Go">前往</button>
+        </div>
+        <div id="l2-dirs" class="row"></div>
+        <div id="ct-msg"></div>
+      </header>
+      <div id="ct-body" hidden>
+        <div id="ct-view">
+          <canvas id="ct-canvas"></canvas>
+          <div id="ct-tl" class="ov"></div>
+          <div id="ct-br" class="ov"></div>
+          <div id="ct-bl" class="ov"></div>
+          <span id="ct-or-l" class="ov or"></span><span id="ct-or-r" class="ov or"></span><span id="ct-or-t" class="ov or"></span><span id="ct-or-b" class="ov or"></span>
+        </div>
+        <aside id="ct-side">
+          <label class="col"><span data-i18n="ctSeries">序列</span><select id="ct-series"></select></label>
+          <label class="col"><span><span data-i18n="ctSlice">切片</span> <b id="ct-n"></b></span><input id="ct-slider" type="range" min="1" max="1" step="1" value="1" /></label>
+          <div class="col">
+            <span data-i18n="ctWindow">視窗</span>
+            <div id="ct-presets" class="row"></div>
+            <label class="row">C <input id="ct-wc" type="number" step="10" /> W <input id="ct-ww" type="number" step="10" min="1" /></label>
+          </div>
+          <div class="row"><button id="ct-reset" type="button" data-i18n="ctReset">重設縮放</button></div>
+          <div class="hint" data-i18n="ctHint"></div>
+          <details id="ct-tags">
+            <summary data-i18n="ctTags">DICOM 標籤（目前這張）</summary>
+            <input id="ct-filter" type="search" spellcheck="false" data-i18n-placeholder="ctFilter" />
+            <table><tbody id="ct-tagbody"></tbody></table>
+          </details>
+        </aside>
+      </div>
+    </main>
+    <div id="picker" hidden>
+      <div class="dlg-head"><b data-i18n="pickerTitle">選擇資料夾與檔案</b><label class="pk-alpha" data-i18n-title="pickerAlphaTip" title="背景透明度">◐ <input id="picker-alpha" type="range" min="0.3" max="1" step="0.05" value="0.85" /></label><button id="picker-close" type="button">✕</button></div>
+      <div id="picker-body">
+        <div id="picker-side"></div>
+        <div id="picker-main">
+          <div id="picker-bar">
+            <input id="picker-path" type="text" spellcheck="false" />
+            <button id="picker-pin" type="button">📍</button>
+          </div>
+          <ul id="picker-list"></ul>
+          <div id="picker-info" class="hint"></div>
+        </div>
+      </div>
+      <div id="picker-foot">
+        <span class="hint" data-i18n="pickerHint">點擊加入選取</span>
+        <button id="picker-do-open" type="button" data-i18n="pickerOpen" data-i18n-title="pickerOpenTip">開啟</button>
+      </div>
+    </div>
+    <script type="module" src="/src/ct.ts"></script>
+  </body>
+</html>

@@ -19,6 +19,8 @@ export interface PickerDeps {
   getCurDir(): string;
   withBusy<T>(path: string, run: (signal: AbortSignal) => Promise<T>, ctl?: AbortController): Promise<T>;
   isAbort(e: unknown): boolean;
+  /** 檔案不限副檔名都列出（CT 頁用，DICOM 不一定有副檔名） */
+  allFiles?: boolean;
 }
 
 interface Place {
@@ -202,7 +204,7 @@ export function initPicker(d: PickerDeps): void {
     const mine = (ctl = new AbortController());
     infoEl.textContent = t().pickerLoading;
     try {
-      const l: LobjListing = await d.withBusy(path, (signal) => listLobj(path, signal), mine);
+      const l: LobjListing = await d.withBusy(path, (signal) => listLobj(path, signal, d.allFiles), mine);
       dir = l.path;
       ok = true;
       openBtn.disabled = false;

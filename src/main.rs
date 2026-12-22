@@ -1,6 +1,7 @@
 mod assoc;
 mod auth;
 mod convert_dir;
+mod ct;
 mod dataset_stat;
 mod downsample;
 mod lindstrom;
@@ -439,6 +440,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(auth::router())
         .merge(lobj_api::router(shared.clone()))
         .merge(dataset_stat::router(shared.clone()))
+        .merge(ct::router(shared.clone()))
         .merge(downsample::router(shared.clone()))
         .merge(simplify::router(shared.clone()))
         .merge(pose::router(shared.clone()))
@@ -647,6 +649,7 @@ async fn static_handler(uri: Uri) -> Response {
         "to-lobj2" | "to-lobj2/" => "to-lobj2.html",
         "stat" | "stat/" => "stat.html",
         "organize" | "organize/" => "organize.html",
+        "ct" | "ct/" => "ct.html",
         p => p,
     };
 

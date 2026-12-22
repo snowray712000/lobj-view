@@ -336,6 +336,16 @@ pub(crate) fn resolve_ex(root: &Path, input: &str, cancel: &AtomicBool, unrestri
     }
 }
 
+/// 同 `resolve_ex`，但指到 `.zip` 本身時當成資料夾進入（解壓到快取）。
+pub(crate) fn resolve_dir(root: &Path, input: &str, cancel: &AtomicBool, unrestricted: bool) -> Result<Resolved, ApiErr> {
+    let r = resolve_ex(root, input, cancel, unrestricted)?;
+    let is_zip = r.real.file_name().is_some_and(|n| zipfs::is_zip_name(&n.to_string_lossy()));
+    if r.real.is_file() && is_zip {
+        return descend(r.real, r.virt, PathBuf::new(), cancel);
+    }
+    Ok(r)
+}
+
 /// `root` 之下的相對路徑，一律用 `/` 分隔（根目錄為空字串）。
 fn rel_string(root: &Path, p: &Path) -> String {
     p.strip_prefix(root)

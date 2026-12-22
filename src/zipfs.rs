@@ -2,7 +2,7 @@
 //!
 //! - 快取在 `data_local_dir/lobj-view/zipcache/<key>/`，key 由 zip 的真實路徑 + 大小 + 修改時間決定，
 //!   所以 zip 被換掉會自動重新解壓；解壓先寫到 `<key>.partial`，完成才改名，中斷或當機不會留下半套。
-//! - 只解出看得到的檔案（模型檔與內層 .zip），其他內容不寫入，省時間與空間。
+//! - 只解出看得到的檔案（模型檔、.dcm 與內層 .zip），其他內容不寫入，省時間與空間。
 //! - 可隨時取消：呼叫端把 `AtomicBool` 設為 true，解壓迴圈每個 chunk 都檢查，取消就刪掉 `.partial`。
 //! - 防護：路徑穿越（`enclosed_name`）、符號連結不解、解壓後總量與檔案數上限。
 
@@ -78,6 +78,8 @@ fn cache_key(zip: &Path) -> Result<String, ZipError> {
     let m = fs::metadata(zip).map_err(msg)?;
     let mtime = m.modified().ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
     let mut h = DefaultHasher::new();
+    // 解出哪些檔案的規則改變時要換這個值，舊快取才會重新解壓
+    "with-dcm".hash(&mut h);
     zip.hash(&mut h);
     m.len().hash(&mut h);
     mtime.hash(&mut h);
@@ -136,7 +138,8 @@ pub fn ensure_extracted(zip: &Path, cancel: &AtomicBool) -> Result<PathBuf, ZipE
 }
 
 fn wanted(name: &str) -> bool {
-    crate::lobj_api::is_lobj_name(name) || is_zip_name(name)
+    // .dcm 給 CT 分頁用（zip 內沒有副檔名的 DICOM 不解出）
+    crate::lobj_api::is_lobj_name(name) || is_zip_name(name) || name.to_ascii_lowercase().ends_with(".dcm")
 }
 
 fn extract(zip: &Path, dest: &Path, cancel: &AtomicBool) -> Result<(), ZipError> {
@@ -207,13 +210,14 @@ mod tests {
         let base = std::env::temp_dir().join(format!("lobj_view_zip_{}", std::process::id()));
         fs::create_dir_all(&base).unwrap();
         let z = base.join("a.zip");
-        make_zip(&z, &[("d/a.stl", b"solid"), ("readme.txt", b"x"), ("../evil.stl", b"x")]);
+        make_zip(&z, &[("d/a.stl", b"solid"), ("readme.txt", b"x"), ("d/CT/0.DCM", b"x"), ("../evil.stl", b"x")]);
 
         let no = AtomicBool::new(false);
         let part = base.join("out");
         fs::create_dir_all(&part).unwrap();
         extract(&z, &part, &no).unwrap();
         assert!(part.join("d/a.stl").is_file());
+        assert!(part.join("d/CT/0.DCM").is_file());
         assert!(!part.join("readme.txt").exists());
         assert!(!base.join("evil.stl").exists());
 
