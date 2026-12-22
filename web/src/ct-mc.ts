@@ -121,7 +121,7 @@ fn emit(@builtin(global_invocation_id) c: vec3u) {
 
 let device: Promise<{ device: GPUDevice; adapter: string; software: boolean }> | null = null;
 
-function getDevice() {
+export function getDevice() {
   device ??= (async () => {
     if (!navigator.gpu) throw new Error('no-webgpu');
     const a = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });

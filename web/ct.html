@@ -22,13 +22,13 @@
         <div id="ct-msg"></div>
       </header>
       <div id="ct-body" hidden>
-        <div id="ct-views"><div id="ct-3d" hidden></div></div>
+        <div id="ct-views"><div id="ct-3d" hidden></div><div id="ct-vr-host" hidden></div></div>
         <aside id="ct-side">
           <div class="col"><div class="head"><span data-i18n="ctSeries">序列</span><button type="button" class="intro-help" data-help="series">?</button></div><select id="ct-series"></select></div>
           <label class="col only2d"><span><span data-i18n="ctSlice">切片</span> <b id="ct-n"></b></span><input id="ct-slider" type="range" min="1" max="1" step="1" value="1" /></label>
           <div class="col">
             <div class="head"><span data-i18n="ctLayout">版面</span><button type="button" class="intro-help" data-help="layout">?</button></div>
-            <div class="row"><button id="ct-single" type="button" data-i18n="ctSingle">單張</button><button id="ct-mpr" type="button" data-i18n="ctMpr">MPR 三平面</button><button id="ct-iso" type="button" data-i18n="ctIso">3D 等值面</button></div>
+            <div class="row"><button id="ct-single" type="button" data-i18n="ctSingle">單張</button><button id="ct-mpr" type="button" data-i18n="ctMpr">MPR 三平面</button><button id="ct-iso" type="button" data-i18n="ctIso">3D 等值面</button><button id="ct-vr" type="button" data-i18n="ctVr">3D 體繪製</button></div>
           </div>
           <div class="col only2d">
             <div class="head"><span data-i18n="ctProj">投影</span><button type="button" class="intro-help" data-help="proj">?</button></div>
@@ -54,6 +54,20 @@
               <div class="row"><button id="ct-iso-dl" type="button" data-i18n="ctIsoDownload">⬇ 下載 .ply</button><button id="ct-iso-save" type="button" data-i18n="ctIsoSave">存到這個資料夾</button></div>
               <a id="ct-iso-open" target="_blank" hidden></a>
             </div>
+          </div>
+          <div class="col onlyvr">
+            <div class="head"><span data-i18n="ctVrPreset">顯示什麼</span><button type="button" class="intro-help" data-help="vr">?</button></div>
+            <div class="row"><button id="ct-vr-bone" type="button" data-i18n="ctBone">骨</button><button id="ct-vr-skin" type="button" data-i18n="ctSkin">皮膚</button><button id="ct-vr-lung" type="button" data-i18n="ctLung">肺</button><button id="ct-vr-xray" type="button" data-i18n="ctVrXray">透視</button></div>
+            <label class="row"><span data-i18n="ctVrMode">方式</span> <select id="ct-vr-mode"><option value="dvr" data-i18n="ctVrDvr">體繪製</option><option value="mip">MIP</option></select></label>
+            <label class="col"><span><span data-i18n="ctVrShift">閾值平移</span> <b id="ct-vr-shiftv"></b></span><input id="ct-vr-shift" type="range" min="-300" max="300" step="10" value="0" /></label>
+            <label class="col"><span data-i18n="ctVrOpacity">不透明度 / 對比</span><input id="ct-vr-opacity" type="range" min="-3" max="2" step="0.1" value="0" /></label>
+            <label class="row"><input id="ct-vr-shade" type="checkbox" checked /> <span data-i18n="ctVrShade">打光（立體感）</span></label>
+            <label class="row"><input id="ct-vr-notable" type="checkbox" checked /> <span data-i18n="ctVrNoTable">去掉床板</span></label>
+            <label class="col"><span id="ct-vr-cropl1"></span><input id="ct-vr-crop1" type="range" min="0" max="95" step="1" value="0" /></label>
+            <label class="col"><span id="ct-vr-cropl2"></span><input id="ct-vr-crop2" type="range" min="0" max="95" step="1" value="0" /></label>
+            <label class="col"><span id="ct-vr-cropl0"></span><input id="ct-vr-crop0" type="range" min="0" max="95" step="1" value="0" /></label>
+            <div class="row"><button id="ct-vr-reset" type="button" data-i18n="ctVrReset">重設視角</button></div>
+            <div id="ct-vr-status" class="hint"></div>
           </div>
           <details id="ct-tags">
             <summary><span data-i18n="ctTags">DICOM 標籤（目前這張）</span> <button type="button" class="intro-help" data-help="tags">?</button></summary>

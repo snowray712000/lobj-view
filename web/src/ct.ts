@@ -74,6 +74,7 @@ let proj: Projection = 'none';
 let slab = 10; // 投影厚度（mm）
 let maximized: Axis | null = null;
 let iso = false; // 3D 等值面版面
+let vr = false; // 3D 體繪製版面
 let active: Axis = 0; // 方向鍵作用的視圖
 let wc = 40;
 let ww = 400;
@@ -104,7 +105,7 @@ function ensure(k: number): Promise<void> {
 }
 
 /** MPR 與投影需要整組切片 */
-const needAll = () => mpr || iso || proj !== 'none';
+const needAll = () => mpr || iso || vr || proj !== 'none';
 let loadingAll: Volume | null = null;
 
 async function loadAll(): Promise<void> {
@@ -164,13 +165,16 @@ function makeView(axis: Axis): View {
 const visible = () => views.filter((v) => !v.el.hidden);
 
 function applyLayout(): void {
-  for (const v of views) v.el.hidden = iso || (mpr ? maximized !== null && maximized !== v.axis : v.axis !== 0);
+  for (const v of views) v.el.hidden = iso || vr || (mpr ? maximized !== null && maximized !== v.axis : v.axis !== 0);
   $('ct-3d').hidden = !iso;
   $('ct-side').classList.toggle('iso', iso);
+  $('ct-vr-host').hidden = !vr;
+  $('ct-side').classList.toggle('vr', vr);
+  $('ct-vr').classList.toggle('on', vr);
   $('ct-iso').classList.toggle('on', iso);
   $('ct-views').classList.toggle('grid', mpr && maximized === null);
   for (const v of views) v.el.querySelector<HTMLElement>('.max')!.hidden = !mpr;
-  $('ct-single').classList.toggle('on', !mpr && !iso);
+  $('ct-single').classList.toggle('on', !mpr && !iso && !vr);
   $('ct-mpr').classList.toggle('on', mpr);
   $('ct-slabrow').hidden = proj === 'none';
   if (!mpr) active = 0;
@@ -499,6 +503,7 @@ function selectSeries(i: number, file?: string): void {
   renderPresets();
   setWindow(wc, ww);
   void show();
+  if (vr) void buildVr();
 }
 
 async function browse(path: string): Promise<void> {
@@ -685,13 +690,15 @@ window.addEventListener('keydown', (e) => {
   step(active, keys[e.key]);
 });
 
-for (const [id, m, i] of [['ct-single', false, false], ['ct-mpr', true, false], ['ct-iso', false, true]] as const) {
+for (const [id, m, i, r] of [['ct-single', false, false, false], ['ct-mpr', true, false, false], ['ct-iso', false, true, false], ['ct-vr', false, false, true]] as const) {
   $(id).addEventListener('click', () => {
     mpr = m;
     iso = i;
+    vr = r;
     maximized = null;
     applyLayout();
     void show();
+    if (vr) void buildVr();
   });
 }
 $('ct-proj').addEventListener('change', () => {
@@ -713,8 +720,16 @@ function setIsoStatus(text: string): void {
   $('ct-iso-status').textContent = text;
 }
 
-/** 換序列 / 資料夾時丟掉舊網格 */
+/** 等整組切片到齊；false = 途中換了資料或有切片失敗 */
+async function waitAll(v: Volume): Promise<boolean> {
+  await loadAll();
+  while (vol === v && loaded.size < v.nz && loadingAll === v) await new Promise((r) => setTimeout(r, 100));
+  return vol === v && loaded.size === v.nz;
+}
+
+/** 換序列 / 資料夾時丟掉舊網格與體繪製資料 */
 function clearMesh(): void {
+  clearVr();
   mesh = null;
   setIsoStatus('');
   $('ct-iso-out').hidden = true;
@@ -733,10 +748,10 @@ async function buildMesh(): Promise<void> {
   $<HTMLButtonElement>('ct-iso-run').disabled = true;
   try {
     setIsoStatus(t().ctIsoLoading);
-    await loadAll();
-    while (vol === v && loaded.size < v.nz && loadingAll === v) await new Promise((r) => setTimeout(r, 100));
-    if (vol !== v) return;
-    if (loaded.size < v.nz) throw new Error(t().ctIsoMissing);
+    if (!(await waitAll(v))) {
+      if (vol !== v) return;
+      throw new Error(t().ctIsoMissing);
+    }
     setIsoStatus(t().ctIsoRunning);
     preview ??= import('./ct-3d').then((m) => m.createPreview($('ct-3d')));
     const { marchingCubes } = await import('./ct-mc');
@@ -818,6 +833,99 @@ $('ct-iso-save').addEventListener('click', async () => {
   }
 });
 
+// ---------------------------------------------------------------- 3D 體繪製（見 ct-vr.ts）
+
+let vrView: ReturnType<typeof import('./ct-vr').createVolumeView> | null = null;
+/** 已放進貼圖的體資料 */
+let vrVol: Volume | null = null;
+let vrBuilding: Volume | null = null;
+let vrPreset: 'bone' | 'skin' | 'lung' | 'xray' = 'bone';
+
+const vrOptions = () => ({
+  preset: vrPreset,
+  mip: $<HTMLSelectElement>('ct-vr-mode').value === 'mip',
+  shift: Number($<HTMLInputElement>('ct-vr-shift').value),
+  opacity: 2 ** Number($<HTMLInputElement>('ct-vr-opacity').value),
+  shade: $<HTMLInputElement>('ct-vr-shade').checked,
+  crop: [0, 1, 2].map((i) => Number($<HTMLInputElement>(`ct-vr-crop${i}`).value) / 100) as [number, number, number],
+});
+
+/** 有建好的畫面才套用目前的控制項 */
+function applyVr(): void {
+  $('ct-vr-shiftv').textContent = `${$<HTMLInputElement>('ct-vr-shift').value} HU`;
+  for (const p of ['bone', 'skin', 'lung', 'xray']) $(`ct-vr-${p}`).classList.toggle('on', p === vrPreset);
+  if (vrVol && vrVol === vol) void vrView?.then((x) => x.set(vrOptions()));
+}
+
+function clearVr(): void {
+  vrVol = null;
+  $('ct-vr-status').textContent = '';
+  void vrView?.then((x) => x.clear());
+}
+
+/** 剖切滑桿的標籤：從病人的哪一側切進去 */
+function labelCrops(s: Series): void {
+  const [u, down, w] = axes(s);
+  [u, down, w].forEach((a, i) => {
+    const letter = dirLetter(a.map((x) => -x));
+    $(`ct-vr-cropl${i}`).textContent = t().ctVrFrom(letter || ['u', 'v', 'k'][i]);
+  });
+}
+
+async function buildVr(): Promise<void> {
+  const v = vol;
+  const s = series[si];
+  if (!v || !s || vrVol === v || vrBuilding === v) return;
+  const status = (text: string) => ($('ct-vr-status').textContent = text);
+  if (v.nx < 2 || v.ny < 2 || v.nz < 2) return void status(t().ctVrThin);
+  vrBuilding = v;
+  labelCrops(s);
+  try {
+    status(t().ctIsoLoading);
+    if (!(await waitAll(v))) {
+      if (vol === v && vr) status(t().ctVrMissing);
+      return;
+    }
+    status(t().ctVrBuilding);
+    vrView ??= import('./ct-vr').then((m) => m.createVolumeView($('ct-vr-host'), () => {
+      vrView = vrVol = null;
+      $('ct-vr-host').replaceChildren();
+      $('ct-vr-status').textContent = t().ctVrLost;
+    }));
+    const view = await vrView;
+    await new Promise((r) => setTimeout(r, 30)); // 讓狀態文字先畫出來
+    if (vol !== v) return;
+    const [u, down, w] = axes(s);
+    const frame = { origin: s.origin ?? [0, 0, 0], u: u.length ? u : [1, 0, 0], v: down.length ? down : [0, 1, 0], w: w.length ? w : [0, 0, -1] };
+    const { dims } = view.setVolume(v, frame, $<HTMLInputElement>('ct-vr-notable').checked);
+    vrVol = v;
+    applyVr();
+    status(dims.join(' × '));
+  } catch (e) {
+    vrView = null;
+    $('ct-vr-host').replaceChildren();
+    const m = e instanceof Error ? e.message : String(e);
+    if (vol === v) status(m === 'no-webgpu' ? t().ctIsoNoGpu : `${t().ctVrFail} ${m}`);
+  } finally {
+    if (vrBuilding === v) vrBuilding = null;
+  }
+}
+
+for (const p of ['bone', 'skin', 'lung', 'xray'] as const) {
+  $(`ct-vr-${p}`).addEventListener('click', () => {
+    vrPreset = p;
+    applyVr();
+  });
+}
+for (const id of ['ct-vr-shift', 'ct-vr-opacity', 'ct-vr-crop0', 'ct-vr-crop1', 'ct-vr-crop2']) $(id).addEventListener('input', applyVr);
+for (const id of ['ct-vr-mode', 'ct-vr-shade']) $(id).addEventListener('change', applyVr);
+$('ct-vr-notable').addEventListener('change', () => {
+  const on = $<HTMLInputElement>('ct-vr-notable').checked;
+  if (vrVol && vrVol === vol) void vrView?.then((x) => x.setNoTable(on));
+});
+$('ct-vr-reset').addEventListener('click', () => void vrView?.then((x) => x.resetView()));
+applyVr();
+
 $('ct-slab').addEventListener('input', () => {
   slab = Number($<HTMLInputElement>('ct-slab').value);
   $('ct-slabv').textContent = `${slab} mm`;
@@ -851,6 +959,7 @@ $('l2-up').addEventListener('click', () => cur.parent && void browse(cur.up ?? '
 
 onLangChange(() => {
   renderPresets();
+  if (series[si]) labelCrops(series[si]);
   views.forEach(draw);
 });
 void browse(new URLSearchParams(location.search).get('path') ?? currentDir());

@@ -190,16 +190,19 @@
 #ct-side [hidden] {
   display: none;
 }
-#ct-3d {
+#ct-3d,
+#ct-vr-host {
   position: relative;
   min-width: 0;
   min-height: 0;
   background: #101014;
 }
-#ct-3d[hidden] {
+#ct-3d[hidden],
+#ct-vr-host[hidden] {
   display: none;
 }
-#ct-3d canvas {
+#ct-3d canvas,
+#ct-vr-host canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -207,10 +210,14 @@
   touch-action: none;
 }
 #ct-side.iso .only2d,
-#ct-side:not(.iso) .only3d {
+#ct-side.vr .only2d,
+#ct-side:not(.iso) .only3d,
+#ct-side:not(.vr) .onlyvr {
   display: none;
 }
-#ct-iso.on {
+#ct-iso.on,
+#ct-vr.on,
+#ct-side .onlyvr button.on {
   background: var(--systemBlue);
   color: #fff;
 }

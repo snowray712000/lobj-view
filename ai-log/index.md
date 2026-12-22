@@ -174,3 +174,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: marching cubes, GPU, WebGPU, WGSL, isosurface, ct-mc.ts, ct-3d.ts, ct-mesh, PLY, SwiftShader, 2.6.3
 - [2026/s4/261222d_ct_beginner_help_v264.md](2026/s4/261222d_ct_beginner_help_v264.md) — 2.6.4: CT tab beginner help dialogs (what / when / how) on every control group, three languages.
   Keywords: CT, help, beginner, tutorial, ct-help.ts, help.css, intro-help, 2.6.4
+- [2026/s4/261222e_ct_volume_rendering_v265.md](2026/s4/261222e_ct_volume_rendering_v265.md) — 2.6.5: CT tab 3D volume rendering (WebGL2 ray marching, transfer presets, MIP, crop, table removal).
+  Keywords: CT, volume rendering, ray marching, DVR, transfer function, WebGL2, 3D texture, MIP, ct-vr.ts, 2.6.5

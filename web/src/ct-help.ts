@@ -3,7 +3,7 @@
 
 import { getLang, onLangChange, type Lang } from './i18n';
 
-const TOPICS = ['open', 'series', 'layout', 'proj', 'window', 'view', 'iso', 'tags'] as const;
+const TOPICS = ['open', 'series', 'layout', 'proj', 'window', 'view', 'iso', 'vr', 'tags'] as const;
 type Topic = (typeof TOPICS)[number];
 
 interface Section {
@@ -58,6 +58,7 @@ const zh: Help = {
           '<b>單張</b>：原始的橫切面，一次看一張。',
           '<b>MPR 三平面</b>：同一份資料重新切成軸切面（由下往上看）、冠狀面（正面看）、矢狀面（側面看）。',
           '<b>3D 等值面</b>：把某個密度的表面做成立體模型。',
+          '<b>3D 體繪製</b>：整組資料當成半透明立體來看。',
         ),
       when: '<p>仔細看細節用單張；想知道病灶或骨頭上下左右延伸到哪裡用 MPR；想看整體外形用 3D。</p>',
       how: li(
@@ -122,6 +123,19 @@ const zh: Help = {
           '<b>下載 .ply</b>：存到你這台電腦，單位是 mm。<b>存到這個資料夾</b>：存在伺服器的 CT 資料夾（需在本機或已登入；zip 內不行；不會覆蓋舊檔），接著按出現的連結到檢視分頁開啟。',
         ) + '<p>無法使用時：請用支援 WebGPU 的瀏覽器，並以 <code>localhost</code> 或 https 開啟。狀態列若寫「軟體模擬」，表示沒有用到實體顯卡，會比較慢。</p>',
     },
+    vr: {
+      title: '3D 體繪製',
+      what: '<p>不先做表面，直接把整組切片當成半透明的立體來看：每個 HU 值給一種顏色和不透明度，沿視線疊起來。</p>',
+      when: '<p>想看骨架、體表、肺內血管的整體樣子，又不想為每個閾值重新產生模型時。要匯出模型請用「3D 等值面」。需要支援 WebGPU 的瀏覽器，並以 <code>localhost</code> 或 https 開啟。</p>',
+      how: li(
+        '<b>顯示什麼</b>：骨、皮膚、肺、透視（半透明軟組織加骨頭）。',
+        '<b>閾值平移</b>：往右只留更密的組織，往左看到更多。<b>不透明度</b>：調濃淡（MIP 時是對比）。',
+        '<b>MIP</b>：每條視線只取最密的值，適合看骨頭、鈣化、肺血管。',
+        '<b>剖切</b>：從某一側切進去看內部。',
+        '<b>去掉床板</b>：只留身體最大的一塊；和身體分開的部位（例如抬起的手臂）也會消失。',
+        '拖曳旋轉、滾輪或兩指縮放、右鍵拖曳平移；轉動時畫面會暫時變粗。',
+      ),
+    },
     tags: {
       title: 'DICOM 標籤',
       what: '<p>DICOM 檔除了影像，還帶有掃描資訊：病人代號、日期、層厚、像素間距、儀器設定等。</p>',
@@ -168,6 +182,7 @@ const en: Help = {
         '<b>Single</b>: the original cross-section, one at a time.',
         '<b>MPR</b>: the same data cut three ways: axial (from below), coronal (from the front), sagittal (from the side).',
         '<b>3D isosurface</b>: a 3D model of the surface at one density.',
+        '<b>3D volume</b>: the whole scan as a translucent solid.',
       ),
       when: '<p>Single for detail; MPR to see how far something extends; 3D for overall shape.</p>',
       how: li(
@@ -211,6 +226,19 @@ const en: Help = {
           '<b>Download .ply</b> saves to your computer (mm). <b>Save to this folder</b> writes into the CT folder on the server (local or logged in; not inside zips; never overwrites); then use the link to open it in the viewer.',
         ) + '<p>Needs a WebGPU browser opened via <code>localhost</code> or https. “Software” in the status means no physical GPU is used.</p>',
     },
+    vr: {
+      title: '3D volume rendering',
+      what: '<p>Shows the whole stack as a translucent solid without building a surface first: each HU value gets a color and opacity, blended along the line of sight.</p>',
+      when: '<p>For an overall look at bones, body surface or lung vessels without regenerating a model per threshold. To export a model, use the isosurface. Needs a WebGPU browser opened via <code>localhost</code> or https.</p>',
+      how: li(
+        '<b>Show</b>: Bone, Skin, Lung, See-through (faint soft tissue plus bone).',
+        '<b>Threshold shift</b>: right keeps only denser tissue, left shows more. <b>Opacity</b>: heavier or lighter (contrast in MIP).',
+        '<b>MIP</b>: keeps the densest value on each ray; good for bone, calcium, lung vessels.',
+        '<b>Cut</b>: slice into the volume from one side.',
+        '<b>Remove table</b>: keeps the largest body region; separate parts (such as raised arms) disappear too.',
+        'Drag to rotate, wheel or pinch to zoom, right-drag to pan; the image is coarser while moving.',
+      ),
+    },
     tags: {
       title: 'DICOM tags',
       what: '<p>Besides pixels, a DICOM file records patient ID, date, slice thickness, pixel spacing, scanner settings and more.</p>',
@@ -242,7 +270,7 @@ const vi: Help = {
     },
     layout: {
       title: 'Bố cục: Một ảnh / MPR / 3D',
-      what: li('<b>Một ảnh</b>: lát cắt ngang gốc.', '<b>MPR</b>: cùng dữ liệu cắt theo mặt ngang (nhìn từ dưới), mặt trán (từ trước), mặt dọc (từ bên).', '<b>Mặt đẳng trị 3D</b>: mô hình 3D của bề mặt ở một mật độ.'),
+      what: li('<b>Một ảnh</b>: lát cắt ngang gốc.', '<b>MPR</b>: cùng dữ liệu cắt theo mặt ngang (nhìn từ dưới), mặt trán (từ trước), mặt dọc (từ bên).', '<b>Mặt đẳng trị 3D</b>: mô hình 3D của bề mặt ở một mật độ.', '<b>Dựng khối 3D</b>: cả bộ ảnh như một khối bán trong suốt.'),
       when: '<p>Một ảnh để xem chi tiết; MPR để biết tổn thương lan đến đâu; 3D để xem hình dạng tổng thể.</p>',
       how: li('Trong MPR, <b>nhấp</b> vào một khung để cả ba chuyển đến điểm đó.', 'Màu đường chữ thập: đỏ = mặt ngang, xanh lá = mặt trán, xanh dương = mặt dọc.', '⛶ phóng to một khung; bấm lại để trở về.', 'Chữ ở mép: R phải, L trái, A trước, P sau, S đầu, I chân. <b>Bên trái màn hình là bên phải bệnh nhân.</b>', 'MPR và 3D tải toàn bộ lát nên lần đầu cần chờ.'),
     },
@@ -278,6 +306,19 @@ const vi: Help = {
           'Kéo để xoay, con lăn để thu phóng, kéo chuột phải để di chuyển.',
           '<b>Tải .ply</b> về máy của bạn (mm). <b>Lưu vào thư mục này</b> ghi vào thư mục CT trên máy chủ (tại máy chủ hoặc đã đăng nhập; không được trong zip; không ghi đè), rồi bấm liên kết để mở ở trang Xem.',
         ) + '<p>Cần trình duyệt hỗ trợ WebGPU, mở qua <code>localhost</code> hoặc https. Nếu trạng thái báo giả lập phần mềm thì không dùng GPU thật.</p>',
+    },
+    vr: {
+      title: 'Dựng khối 3D',
+      what: '<p>Hiển thị cả bộ lát như một khối bán trong suốt, không cần tạo bề mặt: mỗi giá trị HU có một màu và độ mờ đục, được cộng dồn theo tia nhìn.</p>',
+      when: '<p>Để xem tổng thể xương, bề mặt cơ thể hoặc mạch máu phổi. Muốn xuất mô hình, hãy dùng mặt đẳng trị. Cần trình duyệt hỗ trợ WebGPU, mở qua <code>localhost</code> hoặc https.</p>',
+      how: li(
+        '<b>Hiển thị</b>: Xương, Da, Phổi, Nhìn xuyên.',
+        '<b>Dịch ngưỡng</b>: sang phải chỉ giữ mô đặc hơn. <b>Độ mờ đục</b>: đậm nhạt (tương phản khi dùng MIP).',
+        '<b>MIP</b>: lấy giá trị đặc nhất trên mỗi tia.',
+        '<b>Cắt</b>: cắt vào khối từ một phía.',
+        '<b>Bỏ bàn máy</b>: giữ vùng cơ thể lớn nhất; phần tách rời (như tay giơ lên) cũng mất.',
+        'Kéo để xoay, con lăn hoặc chụm để thu phóng, kéo chuột phải để di chuyển.',
+      ),
     },
     tags: {
       title: 'Thẻ DICOM',
