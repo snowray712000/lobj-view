@@ -3,7 +3,7 @@
 
 import { getLang, onLangChange, type Lang } from './i18n';
 
-const TOPICS = ['open', 'series', 'layout', 'proj', 'window', 'view', 'iso', 'vr', 'rt', 'tags'] as const;
+const TOPICS = ['open', 'series', 'layout', 'proj', 'window', 'view', 'iso', 'vr', 'rt', 'dose', 'tags'] as const;
 type Topic = (typeof TOPICS)[number];
 
 interface Section {
@@ -142,6 +142,12 @@ const zh: Help = {
       when: '<p>想了解這個病人的治療是怎麼打的、檢查射束有沒有對著高劑量區時。</p>',
       how: li('開 CT 資料夾後按「放療示意」；隔壁的 <code>RTPLAN</code>、<code>RTDOSE</code> 資料夾會自動找到。', '▶ 播放，滑桿停在任一角度；拖曳 3D 畫面旋轉、滾輪縮放。', '右下角 <b>BEV</b> 是從射源往下看：黑色是開口、灰色被擋住、綠框是 jaw、紅點是 95% 劑量區的投影。', '弧上的顏色與長條圖是每一度給多少 <b>MU</b>（機器輸出量），紅色最多。', '<b>VMAT</b> 是邊轉邊改葉片形狀與劑量率；<b>FF / FFF</b> 表示有沒有均整濾器。') + '<p>這是幾何示意，不做劑量計算，不能用來驗證治療。</p>',
     },
+    dose: {
+      title: '簡化劑量',
+      what: '<p>用計畫的角度、MLC、MU 加上 CT 密度，自己在 GPU 上估算劑量，再和治療計畫系統的 RTDOSE 比較。</p>',
+      when: '<p>想理解劑量是怎麼累積出來的、簡化模型和正式系統差多少時。</p>',
+      how: li('先把弧的滑桿停在想看的角度，按「算這個控制點」：只算這一小段弧。', '按「算整個計畫」：所有段加總，乘上療程次數，並列出和 RTDOSE 的差異。', '「內容」切換簡化計算 / RTDOSE / 差異；「切面」與滑桿換位置；取消「顯示劑量切面」回到 3D。') + '<p>「模型」可選：<b>基本</b>只算沿射線的衰減；<b>含側向散射</b>再讓散射往旁邊擴開（肺裡擴得更遠）、小開口輸出下降、加上葉片端漏射。兩者都是近似。「輸出校正」把含散射模型整體乘上一個係數（用 LUNG003 的高劑量區對 RTDOSE 擬合），LUNG003 自己的吻合度因此偏樂觀。只供教學，不可用於臨床。</p>',
+    },
     tags: {
       title: 'DICOM 標籤',
       what: '<p>DICOM 檔除了影像，還帶有掃描資訊：病人代號、日期、層厚、像素間距、儀器設定等。</p>',
@@ -251,6 +257,12 @@ const en: Help = {
       when: '<p>To understand how a patient’s treatment is delivered, or check that beams aim at the high-dose region.</p>',
       how: li('Open the CT folder and press “RT delivery”; sibling <code>RTPLAN</code> and <code>RTDOSE</code> folders are found automatically.', '▶ plays; the slider stops at any angle. Drag to rotate, wheel to zoom.', '<b>BEV</b> (bottom right) looks down from the source: black is open, gray blocked, green the jaws, red dots the 95% dose region.', 'Arc colors and the bar chart show <b>MU</b> per degree; red is most.', '<b>VMAT</b> changes leaf shape and dose rate while rotating; <b>FF / FFF</b> means with or without a flattening filter.') + '<p>A geometric schematic without dose calculation; not for treatment verification.</p>',
     },
+    dose: {
+      title: 'Simplified dose',
+      what: '<p>Estimates dose on the GPU from the plan angles, MLC, MU and CT density, then compares it with the planning system RTDOSE.</p>',
+      when: '<p>To see how dose builds up, and how far a simple model is from the real system.</p>',
+      how: li('Stop the arc slider at an angle and press “This control point”: only that short piece of arc.', '“Whole plan” sums every segment times the number of fractions and lists differences from RTDOSE.', '“Content” switches simplified / RTDOSE / difference; “Plane” and the slider move the slice; untick “Show dose slice” for 3D.') + '<p>“Model”: <b>Basic</b> only attenuates along the ray; <b>With lateral scatter</b> also spreads scatter sideways (farther in lung), lowers output for small openings and adds leaf-end leakage. Both are approximations. “Output calibration” multiplies the scatter model by one factor fitted on LUNG003’s high-dose region, so LUNG003 itself looks optimistic. Teaching only, not for clinical use.</p>',
+    },
     tags: {
       title: 'DICOM tags',
       what: '<p>Besides pixels, a DICOM file records patient ID, date, slice thickness, pixel spacing, scanner settings and more.</p>',
@@ -337,6 +349,12 @@ const vi: Help = {
       what: '<p>Vẽ kế hoạch xạ trị (RTPLAN): các góc máy chiếu, hình dạng lá MLC ở mỗi góc, và liều đã tính (RTDOSE) rơi vào đâu.</p>',
       when: '<p>Để hiểu cách điều trị được thực hiện, hoặc xem chùm tia có hướng vào vùng liều cao không.</p>',
       how: li('Mở thư mục CT rồi bấm “Mô phỏng xạ trị”; thư mục <code>RTPLAN</code>, <code>RTDOSE</code> bên cạnh được tìm tự động.', '▶ để phát, thanh trượt dừng ở góc bất kỳ. Kéo để xoay, con lăn để thu phóng.', '<b>BEV</b> (góc dưới phải) nhìn từ nguồn: đen là phần mở, xám bị che, khung xanh là jaw, chấm đỏ là vùng liều 95%.', 'Màu trên cung và biểu đồ cột là số <b>MU</b> mỗi độ; đỏ là nhiều nhất.', '<b>VMAT</b> vừa quay vừa đổi hình lá và suất liều; <b>FF / FFF</b> là có hay không có bộ lọc phẳng.') + '<p>Chỉ là sơ đồ hình học, không tính liều, không dùng để kiểm định điều trị.</p>',
+    },
+    dose: {
+      title: 'Liều đơn giản',
+      what: '<p>Ước tính liều trên GPU từ góc, MLC, MU của kế hoạch và mật độ CT, rồi so với RTDOSE của hệ lập kế hoạch.</p>',
+      when: '<p>Để hiểu liều tích lũy thế nào và mô hình đơn giản lệch bao nhiêu.</p>',
+      how: li('Dừng thanh trượt cung ở góc muốn xem rồi bấm “Điểm điều khiển này”: chỉ tính đoạn cung ngắn đó.', '“Cả kế hoạch” cộng mọi đoạn, nhân số buổi và liệt kê chênh lệch so với RTDOSE.', '“Nội dung” đổi đơn giản / RTDOSE / chênh lệch; “Mặt cắt” và thanh trượt đổi vị trí; bỏ chọn “Hiện lát cắt liều” để về 3D.') + '<p>“Mô hình”: <b>Cơ bản</b> chỉ tính suy giảm dọc tia; <b>Có tán xạ ngang</b> còn cho tán xạ lan sang bên (xa hơn trong phổi), giảm đầu ra ở khe nhỏ và thêm rò đầu lá. Cả hai đều là gần đúng. “Hiệu chỉnh đầu ra” nhân mô hình tán xạ với một hệ số khớp theo vùng liều cao của LUNG003, nên kết quả trên LUNG003 lạc quan hơn thực tế. Chỉ để học, không dùng lâm sàng.</p>',
     },
     tags: {
       title: 'Thẻ DICOM',

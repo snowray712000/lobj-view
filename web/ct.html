@@ -84,6 +84,17 @@
               <label class="row"><input id="ct-rt-d95" type="checkbox" checked /> <span class="sw" style="background:#ff3b30"></span><span data-i18n="ctRtD95">95% 劑量</span></label>
               <label class="row"><input id="ct-rt-d80" type="checkbox" /> <span class="sw" style="background:#ffcc00"></span><span data-i18n="ctRtD80">80% 劑量</span></label>
               <label class="row"><input id="ct-rt-d50" type="checkbox" checked /> <span class="sw" style="background:#0a84ff"></span><span data-i18n="ctRtD50">50% 劑量</span></label>
+              <div class="head"><span data-i18n="ctDose">簡化劑量（自己算）</span><button type="button" class="intro-help" data-help="dose">?</button></div>
+              <label class="row"><span data-i18n="ctDoseModel">模型</span> <select id="ct-dose-model"><option value="scatter" data-i18n="ctDoseScatter">含側向散射</option><option value="basic" data-i18n="ctDoseBasic">基本</option></select></label>
+              <label class="row"><input id="ct-dose-cal" type="checkbox" checked /> <span data-i18n="ctDoseCal">輸出校正（用 LUNG003 擬合）</span></label>
+              <div class="row"><button id="ct-dose-cp" type="button" data-i18n="ctDoseCp">算這個控制點</button><button id="ct-dose-plan" type="button" data-i18n="ctDosePlan">算整個計畫</button></div>
+              <div id="ct-dose-status" class="hint"></div>
+              <div id="ct-dose-view" class="col" hidden>
+                <label class="row"><input id="ct-dose-on" type="checkbox" checked /> <span data-i18n="ctDoseOn">顯示劑量切面</span></label>
+                <label class="row"><span data-i18n="ctDoseShow">內容</span> <select id="ct-dose-show"><option value="calc" data-i18n="ctDoseMine">簡化計算</option><option value="ref">RTDOSE</option><option value="diff" data-i18n="ctDoseDiff">差異</option></select></label>
+                <label class="row"><span data-i18n="ctDoseAxis">切面</span> <select id="ct-dose-axis"><option value="2" data-i18n="ctDoseAxial">橫切面</option><option value="1" data-i18n="ctDoseCoronal">冠狀面</option><option value="0" data-i18n="ctDoseSagittal">矢狀面</option></select></label>
+                <input id="ct-dose-slice" type="range" min="0" max="200" step="1" value="100" />
+              </div>
             </div>
           </div>
           <details id="ct-tags">

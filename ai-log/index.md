@@ -178,3 +178,9 @@ One entry per session log. Paths are relative to this file.
   Keywords: CT, volume rendering, ray marching, DVR, transfer function, WebGL2, 3D texture, MIP, ct-vr.ts, 2.6.5
 - [2026/s4/261222f_ct_rt_schematic_v266.md](2026/s4/261222f_ct_rt_schematic_v266.md) — 2.6.6: CT tab radiotherapy schematic from RTPLAN / RTDOSE (VMAT arcs, MLC beam, BEV, dose isosurfaces).
   Keywords: CT, RTPLAN, RTDOSE, radiotherapy, VMAT, MLC, BEV, TrueBeam, IEC 61217, ct-rt.ts, rt.rs, 2.6.6
+- [2026/s4/261223a_ct_simple_dose_v267.md](2026/s4/261223a_ct_simple_dose_v267.md) — 2.6.7: simplified photon dose (WebGPU) for one control point or whole plan, compared with RTDOSE on LUNG003-005.
+  Keywords: CT, dose calculation, MU, MLC fluence, radiological depth, RTDOSE, ct-dose-calc.ts, ct-dose-view.ts, 2.6.7
+- [2026/s4/261223b_ct_dose_scatter_v268.md](2026/s4/261223b_ct_dose_scatter_v268.md) — 2.6.8: lateral scatter model for the simplified dose; better shape, lower absolute level; table on LUNG003-005.
+  Keywords: CT, dose, lateral scatter, pencil beam, output factor, DLG, calibration, ct-dose-calc.ts, 2.6.8
+- [2026/s4/261223c_ct_dose_calibration_v269.md](2026/s4/261223c_ct_dose_calibration_v269.md) — 2.6.9: output calibration fitted on LUNG003, validated on LUNG004/005.
+  Keywords: CT, dose, calibration, validation, output factor, LUNG003, 2.6.9

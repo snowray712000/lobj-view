@@ -314,3 +314,19 @@
   height: 10px;
   border-radius: 2px;
 }
+#ct-rt-host .slice {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#ct-rt-host .slice[hidden],
+#ct-rt-host.slicing .rt-note {
+  display: none;
+}
+#ct-rt-host.slicing .bev {
+  width: min(22%, 180px);
+}
+#ct-dose-status {
+  white-space: pre-line;
+}

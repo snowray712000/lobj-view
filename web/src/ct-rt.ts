@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { aperture, beamAxes, muPerDegree, project, technique, type Beam, type Plan, type Vec3 } from './ct-rt-geom';
 import { getDevice, marchingCubes, type Mesh3 } from './ct-mc';
 import { makeVolume, type Volume } from './ct-volume';
+import { createDoseView, type DoseCase } from './ct-dose-view';
 import { t } from './i18n';
 
 interface DoseInfo {
@@ -52,7 +53,10 @@ export async function createRtView(host: HTMLElement) {
   bev.className = 'bev';
   const tag = document.createElement('div');
   tag.className = 'rt-note';
-  host.append(canvas3d, bev, tag);
+  host.append(canvas3d);
+  // 劑量切面蓋在 3D 上面、BEV 下面
+  const doseView = createDoseView(host, () => ({ beam: bi, cp }));
+  host.append(bev, tag);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 20000);
@@ -332,6 +336,7 @@ export async function createRtView(host: HTMLElement) {
     setPlaying(false);
     job++;
     plan = null;
+    doseView.set(null);
     loadedKey = '';
     target = new Float32Array(0);
     for (const o of [body, ...doses]) setSurface(o, null);
@@ -367,6 +372,7 @@ export async function createRtView(host: HTMLElement) {
       setSurface(body, skin);
       plan = next;
 
+      let ref: DoseCase['ref'] = null;
       if (j.dose) {
         const d = j.dose;
         const res = await fetch(`/api/ct-dose?path=${encodeURIComponent(d.file)}`);
@@ -376,6 +382,11 @@ export async function createRtView(host: HTMLElement) {
         const [u, v] = [d.orientation.slice(0, 3), d.orientation.slice(3, 6)];
         const dir = Math.sign(d.offsets[d.offsets.length - 1] - d.offsets[0]);
         const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]].map((x) => x * dir);
+        const step = d.offsets[1] - d.offsets[0];
+        ref = {
+          data: grid.data,
+          grid: { nx: d.cols, ny: d.rows, nz: d.offsets.length, origin: d.origin, x: u.map((x) => x * d.spacing[1]), y: v.map((x) => x * d.spacing[0]), z: w.map((x) => x * Math.abs(step)) },
+        };
         // 沒寫處方劑量時用格點最大值當 100%
         const full = (plan.prescription ?? grid.data.reduce((a, x) => Math.max(a, x), 0) / 100) * 100;
         for (const [i, [ratio]] of LEVELS.entries()) {
@@ -386,6 +397,7 @@ export async function createRtView(host: HTMLElement) {
         }
       }
       applyToggles();
+      doseView.set({ plan, ct: input.ct, frame: input.frame, ref });
 
       const b = plan.beams[0];
       // 從床尾斜上方看進機架
