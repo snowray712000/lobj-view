@@ -36,15 +36,33 @@
 #ct-body[hidden] {
   display: none;
 }
-#ct-view {
-  position: relative;
+#ct-views {
   flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 2px;
+  background: #333;
+}
+/* MPR：原始切面佔左側兩列，另外兩個重組面在右側上下排 */
+#ct-views.grid {
+  grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 3fr) minmax(0, 2fr);
+}
+#ct-views.grid .ct-view[data-axis='0'] {
+  grid-row: span 2;
+}
+.ct-view {
+  position: relative;
   min-width: 0;
   min-height: 0;
   background: #000;
   overflow: hidden;
 }
-#ct-canvas {
+.ct-view[hidden] {
+  display: none;
+}
+.ct-view canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -52,7 +70,7 @@
   touch-action: none;
   cursor: crosshair;
 }
-#ct-view .ov {
+.ct-view .ov {
   position: absolute;
   color: #ddd;
   text-shadow: 0 0 3px #000;
@@ -60,38 +78,49 @@
   white-space: pre;
   font-variant-numeric: tabular-nums;
 }
-#ct-tl {
+.ct-view .tl {
   top: 6px;
   left: 8px;
 }
-#ct-bl {
+.ct-view .bl {
   bottom: 6px;
   left: 8px;
 }
-#ct-br {
+.ct-view .br {
   bottom: 6px;
   right: 8px;
   text-align: right;
 }
-#ct-view .or {
+.ct-view .or {
   font-weight: 700;
   color: #ffd60a;
 }
-#ct-or-l {
+.ct-view .or.l {
   left: 6px;
   top: 50%;
 }
-#ct-or-r {
+.ct-view .or.r {
   right: 6px;
   top: 50%;
 }
-#ct-or-t {
+.ct-view .or.t {
   top: 6px;
   left: 50%;
 }
-#ct-or-b {
+.ct-view .or.b {
   bottom: 6px;
   left: 50%;
+}
+.ct-view .max {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0.7;
+}
+#ct-single.on,
+#ct-mpr.on {
+  background: var(--systemBlue);
+  color: #fff;
 }
 #ct-side {
   width: 300px;
@@ -144,10 +173,20 @@
   #ct-body {
     flex-direction: column;
   }
+  #ct-views.grid {
+    grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #ct-views.grid .ct-view[data-axis='0'] {
+    grid-row: auto;
+    grid-column: span 2;
+  }
   #ct-side {
     width: auto;
     max-height: 40%;
     border-left: 0;
     border-top: 1px solid var(--separator);
   }
+}
+#ct-side [hidden] {
+  display: none;
 }

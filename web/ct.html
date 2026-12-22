@@ -20,16 +20,18 @@
         <div id="ct-msg"></div>
       </header>
       <div id="ct-body" hidden>
-        <div id="ct-view">
-          <canvas id="ct-canvas"></canvas>
-          <div id="ct-tl" class="ov"></div>
-          <div id="ct-br" class="ov"></div>
-          <div id="ct-bl" class="ov"></div>
-          <span id="ct-or-l" class="ov or"></span><span id="ct-or-r" class="ov or"></span><span id="ct-or-t" class="ov or"></span><span id="ct-or-b" class="ov or"></span>
-        </div>
+        <div id="ct-views"></div>
         <aside id="ct-side">
           <label class="col"><span data-i18n="ctSeries">序列</span><select id="ct-series"></select></label>
           <label class="col"><span><span data-i18n="ctSlice">切片</span> <b id="ct-n"></b></span><input id="ct-slider" type="range" min="1" max="1" step="1" value="1" /></label>
+          <div class="col">
+            <span data-i18n="ctLayout">版面</span>
+            <div class="row"><button id="ct-single" type="button" data-i18n="ctSingle">單張</button><button id="ct-mpr" type="button" data-i18n="ctMpr">MPR 三平面</button></div>
+          </div>
+          <div class="col">
+            <label class="row"><span data-i18n="ctProj">投影</span> <select id="ct-proj"><option value="none" data-i18n="ctProjNone">無</option><option value="mip">MIP</option><option value="minip">MinIP</option><option value="mean" data-i18n="ctMean">平均</option></select></label>
+            <label id="ct-slabrow" class="col" hidden><span><span data-i18n="ctSlab">厚度</span> <b id="ct-slabv">10 mm</b></span><input id="ct-slab" type="range" min="1" max="500" step="1" value="10" /></label>
+          </div>
           <div class="col">
             <span data-i18n="ctWindow">視窗</span>
             <div id="ct-presets" class="row"></div>

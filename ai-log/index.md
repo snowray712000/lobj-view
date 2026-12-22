@@ -168,3 +168,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: start.sh, stop.sh, start.ps1, release.yml, launcher.rs, include_str, --start, --stop, --get-start, LOBJ_VIEW_EXE, LOBJ_VIEW_STATE_DIR, start.env, cargo binstall, ExecutionPolicy, UTF-8 BOM, 2.5.2, 2.5.3
 - [2026/s4/261222a_ct_tab_v261.md](2026/s4/261222a_ct_tab_v261.md) — 2.6.1: new CT tab (`/ct`) showing DICOM series (dicom-rs, window/level, HU readout, tags; zip .dcm).
   Keywords: CT, DICOM, dicom-rs, ct.rs, ct.ts, window level, HU, ImagePositionPatient, zipfs, LUNG004, NSCLC-Radiomics, 2.6.1
+- [2026/s4/261222b_ct_mpr_mip_v262.md](2026/s4/261222b_ct_mpr_mip_v262.md) — 2.6.2: CT tab MPR three planes with linked crosshair, MIP / MinIP / mean slab projection, client-side volume.
+  Keywords: CT, MPR, MIP, MinIP, slab, coronal, sagittal, crosshair, ct-volume.ts, ct.ts, CDP, 2.6.2

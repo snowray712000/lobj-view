@@ -1,4 +1,5 @@
-// CT 分頁（/ct）：瀏覽資料夾，顯示其中的 DICOM 影像（軸切面逐張、視窗 / 縮放 / 平移、HU 讀值、標籤）。
+// CT 分頁（/ct）：瀏覽資料夾，顯示其中的 DICOM 影像（單張或 MPR 三平面、MIP / MinIP / 平均投影、
+// 視窗 / 縮放 / 平移、HU 讀值、標籤）。體資料運算見 ct-volume.ts。
 // 後端見 src/ct.rs；像素以 i16（HU）傳來，視窗化在前端做，調整時不必重新下載。
 
 import './apple-color-ios.css';
@@ -9,6 +10,7 @@ import { attachLongPress } from './ctxmenu';
 import { listLobj, type LobjListing } from './lobj';
 import { applyStatic, onLangChange, t } from './i18n';
 import { currentDir, initPicker, recordRecent } from './picker';
+import { EMPTY, makeVolume, nearestSlice, plane, type Axis, type Plane, type Projection, type Volume } from './ct-volume';
 
 interface Series {
   description: string;
@@ -36,86 +38,223 @@ try {
 }
 applyStatic();
 
-const canvas = $<HTMLCanvasElement>('ct-canvas');
-const ctx = canvas.getContext('2d')!;
-/** 原始解析度的灰階影像，再由 canvas 縮放貼上 */
-const img = document.createElement('canvas');
+/** 一個視圖：固定某一軸看一個平面 */
+interface View {
+  axis: Axis;
+  el: HTMLDivElement;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  /** 原始解析度的灰階影像，再由 canvas 縮放貼上 */
+  img: HTMLCanvasElement;
+  data: Plane | null;
+  /** data 是用什麼條件算的；沒變就不重算（調視窗時） */
+  key: string;
+  zoom: number;
+  panX: number;
+  panY: number;
+  probe: string;
+}
 
 let cur = { path: '', parent: false, up: null, dirs: [], zips: [], files: [], selected: null } as unknown as LobjListing;
 let series: Series[] = [];
 let si = 0; // 目前序列
-let idx = 0; // 目前切片
-let shown: { pix: Int16Array; si: number; idx: number } | null = null; // 畫面上這張
+let vol: Volume | null = null;
+/** 目前序列：哪些切片已在 vol 裡 */
+let loaded = new Set<number>();
+let pending = new Map<number, Promise<void>>();
+/** 三個視圖共同指向的體素 [i, j, k] */
+const pos: [number, number, number] = [0, 0, 0];
+let mpr = false;
+let proj: Projection = 'none';
+let slab = 10; // 投影厚度（mm）
+let maximized: Axis | null = null;
+let active: Axis = 0; // 方向鍵作用的視圖
 let wc = 40;
 let ww = 400;
-let zoom = 1;
-let panX = 0;
-let panY = 0;
 let msg = '';
 let gen = 0; // 切換資料夾時丟棄舊的回應
-let probe = '';
 
-// ---------------------------------------------------------------- 像素快取
+// ---------------------------------------------------------------- 下載
 
-const CACHE_MAX = 200;
-const cache = new Map<string, Promise<Int16Array>>();
+const slicePath = (k: number) => join(cur.path, series[si].slices[k].file);
 
-function load(path: string): Promise<Int16Array> {
-  let p = cache.get(path);
-  if (p) {
-    cache.delete(path); // 移到最後（最近使用）
-  } else {
-    p = fetch(`/api/ct-slice?path=${encodeURIComponent(path)}`).then(async (r) => {
+/** 把第 k 張下載進 vol */
+function ensure(k: number): Promise<void> {
+  if (loaded.has(k)) return Promise.resolve();
+  let p = pending.get(k);
+  if (p) return p;
+  const [v, l, q] = [vol!, loaded, pending];
+  p = fetch(`/api/ct-slice?path=${encodeURIComponent(slicePath(k))}`)
+    .then(async (r) => {
       if (!r.ok) throw new Error(await r.text());
-      return new Int16Array(await r.arrayBuffer());
-    });
-    p.catch(() => cache.delete(path));
-  }
-  cache.set(path, p);
-  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+      const pix = new Int16Array(await r.arrayBuffer());
+      if (pix.length !== v.nx * v.ny) throw new Error(t().ctBadSize);
+      v.data.set(pix, k * pix.length);
+      l.add(k);
+    })
+    .finally(() => q.delete(k));
+  q.set(k, p);
   return p;
 }
 
-const slicePath = (i: number) => join(cur.path, series[si].slices[i].file);
+/** MPR 與投影需要整組切片 */
+const needAll = () => mpr || proj !== 'none';
+let loadingAll: Volume | null = null;
+
+async function loadAll(): Promise<void> {
+  const v = vol;
+  if (!v || loadingAll === v || loaded.size === v.nz) return;
+  loadingAll = v;
+  const order = Array.from({ length: v.nz }, (_, k) => k).sort((a, b) => Math.abs(a - pos[2]) - Math.abs(b - pos[2]));
+  let next = 0;
+  let last = 0;
+  let failed = '';
+  const worker = async () => {
+    while (next < order.length && vol === v && needAll()) {
+      const k = order[next++];
+      try {
+        await ensure(k);
+      } catch (e) {
+        failed = `${series[si]?.slices[k]?.file}: ${e instanceof Error ? e.message : String(e)}`;
+      }
+      if (vol !== v) return;
+      $('ct-msg').textContent = t().ctLoadingVol(loaded.size, v.nz);
+      // 下載中每隔一下重畫一次，看得到逐漸補齊
+      if (performance.now() - last > 400) {
+        last = performance.now();
+        render();
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  if (loadingAll === v) loadingAll = null;
+  if (vol !== v) return;
+  $('ct-msg').textContent = failed || msg;
+  render();
+}
+
+// ---------------------------------------------------------------- 視圖
+
+function makeView(axis: Axis): View {
+  const el = document.createElement('div');
+  el.className = 'ct-view';
+  el.dataset.axis = String(axis);
+  el.innerHTML =
+    '<canvas></canvas><div class="ov tl"></div><div class="ov bl"></div><div class="ov br"></div>' +
+    '<span class="ov or l"></span><span class="ov or r"></span><span class="ov or t"></span><span class="ov or b"></span>' +
+    '<button type="button" class="max">⛶</button>';
+  $('ct-views').append(el);
+  const canvas = el.querySelector('canvas')!;
+  const view: View = { axis, el, canvas, ctx: canvas.getContext('2d')!, img: document.createElement('canvas'), data: null, key: '', zoom: 1, panX: 0, panY: 0, probe: '' };
+  new ResizeObserver(() => resize(view)).observe(el);
+  bindView(view);
+  el.querySelector('.max')!.addEventListener('click', () => {
+    maximized = maximized === axis ? null : axis;
+    applyLayout();
+  });
+  return view;
+}
+
+const visible = () => views.filter((v) => !v.el.hidden);
+
+function applyLayout(): void {
+  for (const v of views) v.el.hidden = mpr ? maximized !== null && maximized !== v.axis : v.axis !== 0;
+  $('ct-views').classList.toggle('grid', mpr && maximized === null);
+  for (const v of views) v.el.querySelector<HTMLElement>('.max')!.hidden = !mpr;
+  $('ct-single').classList.toggle('on', !mpr);
+  $('ct-mpr').classList.toggle('on', mpr);
+  $('ct-slabrow').hidden = proj === 'none';
+  if (!mpr) active = 0;
+  render();
+}
 
 // ---------------------------------------------------------------- 繪圖
 
+/** 算出平面（有需要才重算）→ 依目前視窗上灰階 → 畫 */
+function renderView(view: View): void {
+  if (!vol || view.el.hidden) return;
+  const c = pos[view.axis === 0 ? 2 : view.axis === 1 ? 1 : 0];
+  // 單一原始切面只跟那一張有關；其他情況跟已下載的張數有關
+  const version = view.axis === 0 && proj === 'none' ? Number(loaded.has(c)) : loaded.size;
+  const key = `${c}|${proj}|${proj === 'none' ? 0 : slab}|${version}`;
+  if (view.key !== key) {
+    // 要看的那張還沒到：先留著上一張
+    if (view.axis === 0 && proj === 'none' && !loaded.has(c) && view.data) return;
+    view.data = plane(vol, view.axis, c, proj, slab);
+    view.key = key;
+  }
+  paint(view);
+}
+
+const render = () => views.forEach(renderView);
+
 /** HU → 灰階（線性視窗） */
-function paint(): void {
-  if (!shown) return;
-  const s = series[shown.si];
-  img.width = s.cols;
-  img.height = s.rows;
-  const g = img.getContext('2d')!;
-  const data = g.createImageData(s.cols, s.rows);
+function paint(view: View): void {
+  const p = view.data;
+  if (!p) return;
+  view.img.width = p.w;
+  view.img.height = p.h;
+  const g = view.img.getContext('2d')!;
+  const data = g.createImageData(p.w, p.h);
   const out = new Uint32Array(data.data.buffer);
   const lo = wc - ww / 2;
   const k = 255 / ww;
   for (let i = 0; i < out.length; i++) {
-    let v = (shown.pix[i] - lo) * k;
+    let v = (p.pix[i] - lo) * k;
     v = v < 0 ? 0 : v > 255 ? 255 : v | 0;
     out[i] = 0xff000000 | (v << 16) | (v << 8) | v;
   }
   g.putImageData(data, 0, 0);
-  draw();
+  draw(view);
 }
 
-/** 影像在畫布上的位置（畫布像素）：保持 pixel spacing 的長寬比、置中後套縮放與平移 */
-function layout(s: Series) {
-  const [sy, sx] = s.spacing ?? [1, 1];
-  const fit = Math.min(canvas.width / (s.cols * sx), canvas.height / (s.rows * sy)) * zoom;
-  const w = s.cols * sx * fit;
-  const h = s.rows * sy * fit;
-  return { x: (canvas.width - w) / 2 + panX, y: (canvas.height - h) / 2 + panY, w, h };
+/** 影像在畫布上的位置（畫布像素）：保持實際長寬比、置中後套縮放與平移 */
+function layout(view: View, p: Plane) {
+  const { canvas } = view;
+  const fit = Math.min(canvas.width / (p.w * p.dx), canvas.height / (p.h * p.dy)) * view.zoom;
+  const w = p.w * p.dx * fit;
+  const h = p.h * p.dy * fit;
+  return { x: (canvas.width - w) / 2 + view.panX, y: (canvas.height - h) / 2 + view.panY, w, h };
 }
 
-function draw(): void {
+/** 各固定軸的代表色：十字線用它指出另外兩個平面在哪 */
+const COLORS = ['#ff453a', '#30d158', '#0a84ff'];
+
+/** 體素 pos 在這個視圖影像上的像素座標，以及直線 / 橫線各代表哪一軸 */
+function crossAt(view: View, p: Plane) {
+  const zy = () => vol!.z[pos[2]] / p.dy + 0.5;
+  if (view.axis === 0) return { x: pos[0] + 0.5, y: pos[1] + 0.5, vx: 2, hz: 1 };
+  if (view.axis === 1) return { x: pos[0] + 0.5, y: zy(), vx: 2, hz: 0 };
+  return { x: pos[1] + 0.5, y: zy(), vx: 1, hz: 0 };
+}
+
+function draw(view: View): void {
+  const { ctx, canvas } = view;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (!shown) return;
-  const r = layout(series[shown.si]);
-  ctx.imageSmoothingEnabled = zoom < 4; // 放大很多時看得到原始像素
-  ctx.drawImage(img, r.x, r.y, r.w, r.h);
-  overlay();
+  const p = view.data;
+  if (!p) return;
+  const r = layout(view, p);
+  ctx.imageSmoothingEnabled = view.zoom < 4; // 放大很多時看得到原始像素
+  ctx.drawImage(view.img, r.x, r.y, r.w, r.h);
+  if (mpr) {
+    const c = crossAt(view, p);
+    const x = r.x + (c.x / p.w) * r.w;
+    const y = r.y + (c.y / p.h) * r.h;
+    const gap = 12 * devicePixelRatio; // 中心留空，不蓋住要看的地方
+    const line = (color: string, pts: number[][]) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = devicePixelRatio;
+      ctx.beginPath();
+      for (const [x0, y0, x1, y1] of pts) {
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+      }
+      ctx.stroke();
+    };
+    line(COLORS[c.vx], [[x, 0, x, y - gap], [x, y + gap, x, canvas.height]]);
+    line(COLORS[c.hz], [[0, y, x - gap, y], [x + gap, y, canvas.width, y]]);
+  }
+  overlay(view);
 }
 
 /** 病人座標系（LPS）的方向向量 → 字母 */
@@ -126,64 +265,97 @@ function dirLetter(v: number[]): string {
   return (['LR', 'PA', 'SI'][i] ?? '')[v[i] > 0 ? 0 : 1] ?? '';
 }
 
-function overlay(): void {
-  if (!shown) return;
-  const s = series[shown.si];
-  const sl = s.slices[shown.idx];
-  $('ct-tl').textContent = [s.patient_id, `${s.modality} ${s.description}`.trim(), s.study_date].filter(Boolean).join('\n');
-  $('ct-bl').textContent = probe;
-  $('ct-br').textContent = [
-    `${shown.idx + 1} / ${s.slices.length}`,
-    sl.pos === null ? '' : `${sl.pos.toFixed(1)} mm`,
-    s.thickness === null ? '' : `${t().ctThick} ${s.thickness} mm`,
-    `C ${Math.round(wc)}  W ${Math.round(ww)}`,
+/** 影像的 u（向右）、v（向下）、k（下一張）三個方向 */
+function axes(s: Series): number[][] {
+  const o = s.orientation;
+  if (o.length < 6) return [[], [], []];
+  const u = o.slice(0, 3);
+  const v = o.slice(3, 6);
+  // 後端依法向量由大到小排，所以 k 的方向是 −(u × v)；沒有位置資訊時順序不保證
+  const k = s.slices.every((x) => x.pos !== null) ? [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]] : [];
+  return [u, v, k];
+}
+
+/** 依平面的法向量命名（軸 / 冠狀 / 矢狀） */
+function planeName(s: Series, axis: Axis): string {
+  const [u, v, k] = axes(s);
+  const n = (axis === 0 ? k : axis === 1 ? v : u).map(Math.abs);
+  const names = [t().ctSagittal, t().ctCoronal, t().ctAxial];
+  return n.length === 3 ? names[n.indexOf(Math.max(...n))] : names[[2, 1, 0][axis]];
+}
+
+function overlay(view: View): void {
+  const p = view.data;
+  const s = series[si];
+  if (!p || !s || !vol) return;
+  const q = (c: string) => view.el.querySelector<HTMLElement>(c)!;
+  const [u, v, k] = axes(s);
+  const [right, down] = view.axis === 0 ? [u, v] : view.axis === 1 ? [u, k] : [v, k];
+  const neg = (a: number[]) => a.map((x) => -x);
+  q('.or.r').textContent = dirLetter(right);
+  q('.or.l').textContent = dirLetter(neg(right));
+  q('.or.b').textContent = dirLetter(down);
+  q('.or.t').textContent = dirLetter(neg(down));
+  const i = view.axis === 0 ? 2 : view.axis === 1 ? 1 : 0;
+  const n = [vol.nx, vol.ny, vol.nz][i];
+  const info = view.axis === 0 ? [s.patient_id, `${s.modality} ${s.description}`.trim(), s.study_date] : [];
+  const projName = { none: '', mip: 'MIP', minip: 'MinIP', mean: t().ctMean }[proj];
+  const title = [mpr ? planeName(s, view.axis) : '', projName && `${projName} ${slab} mm`].filter(Boolean).join(' · ');
+  const tl = q('.tl');
+  tl.textContent = [title, ...info].filter(Boolean).join('\n');
+  tl.style.color = mpr ? COLORS[view.axis] : '';
+  q('.bl').textContent = view.probe;
+  const at = view.axis === 0 ? s.slices[pos[2]].pos : null;
+  q('.br').textContent = [
+    `${pos[i] + 1} / ${n}`,
+    at === null ? '' : `${at.toFixed(1)} mm`,
+    view.axis === 0 && s.thickness !== null ? `${t().ctThick} ${s.thickness} mm` : '',
+    view.axis === 0 ? `C ${Math.round(wc)}  W ${Math.round(ww)}` : '',
   ]
     .filter(Boolean)
     .join('\n');
-  const o = s.orientation;
-  const row = o.length >= 6 ? o.slice(0, 3) : [];
-  const col = o.length >= 6 ? o.slice(3, 6) : [];
-  $('ct-or-r').textContent = dirLetter(row);
-  $('ct-or-l').textContent = dirLetter(row.map((x) => -x));
-  $('ct-or-b').textContent = dirLetter(col);
-  $('ct-or-t').textContent = dirLetter(col.map((x) => -x));
 }
 
-/** 顯示目前的 si / idx；連續捲動時只畫最後要求的那張 */
+/** pos 改變後：同步滑桿、下載、重畫 */
 async function show(): Promise<void> {
   const s = series[si];
-  if (!s) return;
-  const [g, a, i] = [gen, si, idx];
-  $<HTMLInputElement>('ct-slider').value = String(i + 1);
-  $('ct-n').textContent = `${i + 1} / ${s.slices.length}`;
+  if (!s || !vol) return;
+  const [g, a, k] = [gen, si, pos[2]];
+  $<HTMLInputElement>('ct-slider').value = String(k + 1);
+  $('ct-n').textContent = `${k + 1} / ${s.slices.length}`;
+  render();
+  if (needAll()) void loadAll();
   try {
-    const pix = await load(slicePath(i));
+    await ensure(k);
     if (g !== gen || a !== si) return;
-    // 捲得比下載快時，先到的中間張也畫出來，但不覆蓋掉目前要看的那張
-    if (i !== idx && shown && shown.idx === idx) return;
-    if (pix.length !== s.rows * s.cols) throw new Error(t().ctBadSize);
-    shown = { pix, si: a, idx: i };
-    probe = '';
-    setMsg(msg);
-    paint();
-    if (i !== idx) return;
+    render();
+    if (k !== pos[2]) return;
     if ($<HTMLDetailsElement>('ct-tags').open) void showTags();
-    for (const d of [1, -1, 2, -2, 3, -3]) if (s.slices[i + d]) void load(slicePath(i + d)).catch(() => {});
+    if (!needAll()) {
+      $('ct-msg').textContent = msg;
+      for (const d of [1, -1, 2, -2, 3, -3]) if (s.slices[k + d]) void ensure(k + d).catch(() => {});
+    }
   } catch (e) {
-    if (g !== gen || a !== si || i !== idx) return;
-    shown = null;
-    draw();
-    $('ct-msg').textContent = `${s.slices[i].file}: ${e instanceof Error ? e.message : String(e)}`;
+    if (g !== gen || a !== si || k !== pos[2]) return;
+    $('ct-msg').textContent = `${s.slices[k].file}: ${e instanceof Error ? e.message : String(e)}`;
   }
 }
 
-function setIndex(i: number): void {
-  const n = series[si]?.slices.length ?? 0;
-  const v = Math.max(0, Math.min(n - 1, i));
-  if (v === idx) return;
-  idx = v;
+/** 移動某一軸（0 = i、1 = j、2 = k） */
+function setPos(dim: 0 | 1 | 2, value: number): void {
+  if (!vol) return;
+  const n = [vol.nx, vol.ny, vol.nz][dim];
+  const v = Math.max(0, Math.min(n - 1, value));
+  if (v === pos[dim]) return;
+  pos[dim] = v;
   void show();
 }
+
+/** 在某視圖換張 */
+const step = (axis: Axis, d: number) => {
+  const dim = axis === 0 ? 2 : axis === 1 ? 1 : 0;
+  setPos(dim, pos[dim] + d);
+};
 
 // ---------------------------------------------------------------- 視窗
 
@@ -203,7 +375,7 @@ function setWindow(c: number, w: number): void {
   for (const b of $('ct-presets').querySelectorAll<HTMLButtonElement>('button')) {
     b.classList.toggle('on', Number(b.dataset.c) === wc && Number(b.dataset.w) === ww);
   }
-  paint();
+  views.forEach((v) => !v.el.hidden && paint(v));
 }
 
 function renderPresets(): void {
@@ -236,7 +408,7 @@ let tagFor = '';
 
 async function showTags(): Promise<void> {
   if (!series[si]) return;
-  const path = slicePath(idx);
+  const path = slicePath(pos[2]);
   if (path !== tagFor) {
     tagFor = path;
     const r = await fetch(`/api/ct-tags?path=${encodeURIComponent(path)}`);
@@ -295,12 +467,20 @@ function selectSeries(i: number, file?: string): void {
   si = i;
   const s = series[si];
   const at = file ? s.slices.findIndex((x) => x.file === file) : -1;
-  idx = at >= 0 ? at : Math.floor(s.slices.length / 2);
-  shown = null;
-  zoom = 1;
-  panX = panY = 0;
-  const slider = $<HTMLInputElement>('ct-slider');
-  slider.max = String(s.slices.length);
+  vol = makeVolume(s.cols, s.rows, s.spacing, s.slices.map((x) => x.pos), s.thickness);
+  loaded = new Set();
+  pending = new Map();
+  pos[0] = s.cols >> 1;
+  pos[1] = s.rows >> 1;
+  pos[2] = at >= 0 ? at : s.slices.length >> 1;
+  for (const v of views) {
+    Object.assign(v, { data: null, key: '', zoom: 1, panX: 0, panY: 0, probe: '' });
+    v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
+  }
+  $<HTMLInputElement>('ct-slider').max = String(s.slices.length);
+  // 投影厚度最多到整個體資料
+  const max = Math.ceil(Math.max(vol.z[vol.nz - 1], vol.nx * vol.sx, vol.ny * vol.sy)) + 1;
+  $<HTMLInputElement>('ct-slab').max = String(max);
   renderSeries();
   // 檔案有給視窗就用第一組，否則用縱膈
   const w = s.windows[0] ?? { c: 40, w: 400 };
@@ -321,9 +501,8 @@ async function browse(path: string): Promise<void> {
     recordRecent(cur.path);
     $<HTMLInputElement>('l2-path').value = cur.path;
     series = [];
-    shown = null;
+    vol = null;
     tagFor = '';
-    cache.clear();
     $('ct-body').hidden = true;
     renderDirs();
     const r = await fetch(`/api/ct-series?path=${encodeURIComponent(cur.path)}`);
@@ -338,7 +517,6 @@ async function browse(path: string): Promise<void> {
     }
     setMsg(note);
     $('ct-body').hidden = false;
-    resize();
     const file = l.selected ?? undefined;
     const found = series.findIndex((s) => s.slices.some((x) => x.file === file));
     selectSeries(Math.max(0, found), file);
@@ -349,110 +527,173 @@ async function browse(path: string): Promise<void> {
 
 // ---------------------------------------------------------------- 操作
 
-function resize(): void {
-  const r = canvas.getBoundingClientRect();
-  canvas.width = Math.round(r.width * devicePixelRatio);
-  canvas.height = Math.round(r.height * devicePixelRatio);
-  draw();
+function resize(view: View): void {
+  const r = view.canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  view.canvas.width = Math.round(r.width * devicePixelRatio);
+  view.canvas.height = Math.round(r.height * devicePixelRatio);
+  draw(view);
 }
-new ResizeObserver(resize).observe($('ct-view'));
 
 /** 以畫布上的 (cx, cy) 為中心縮放 */
-function zoomAt(cx: number, cy: number, factor: number): void {
-  const z = Math.max(0.2, Math.min(40, zoom * factor));
-  const f = z / zoom;
-  panX = cx - canvas.width / 2 - (cx - canvas.width / 2 - panX) * f;
-  panY = cy - canvas.height / 2 - (cy - canvas.height / 2 - panY) * f;
-  zoom = z;
-  draw();
+function zoomAt(view: View, cx: number, cy: number, factor: number): void {
+  const { canvas } = view;
+  const z = Math.max(0.2, Math.min(40, view.zoom * factor));
+  const f = z / view.zoom;
+  view.panX = cx - canvas.width / 2 - (cx - canvas.width / 2 - view.panX) * f;
+  view.panY = cy - canvas.height / 2 - (cy - canvas.height / 2 - view.panY) * f;
+  view.zoom = z;
+  draw(view);
 }
 
-const toCanvas = (e: { clientX: number; clientY: number }) => {
-  const r = canvas.getBoundingClientRect();
-  return { x: (e.clientX - r.left) * devicePixelRatio, y: (e.clientY - r.top) * devicePixelRatio };
-};
+/** 畫布座標 → 影像像素座標（可能在影像外） */
+function toImage(view: View, x: number, y: number) {
+  const p = view.data;
+  if (!p) return null;
+  const r = layout(view, p);
+  const i = Math.floor(((x - r.x) / r.w) * p.w);
+  const j = Math.floor(((y - r.y) / r.h) * p.h);
+  return i >= 0 && j >= 0 && i < p.w && j < p.h ? { i, j, p } : null;
+}
 
-let wheelAcc = 0;
-canvas.addEventListener(
-  'wheel',
-  (e) => {
-    e.preventDefault();
-    if (e.ctrlKey || e.metaKey) {
-      const p = toCanvas(e);
-      zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.005));
-      return;
-    }
-    // 觸控板的 delta 很小，累積到一格才換張
-    wheelAcc += e.deltaMode === 0 ? e.deltaY : e.deltaY * 50;
-    const steps = Math.trunc(wheelAcc / 50);
-    if (!steps) return;
-    wheelAcc = 0;
-    setIndex(idx + Math.sign(steps));
-  },
-  { passive: false },
-);
-
-const pointers = new Map<number, { x: number; y: number }>();
-canvas.addEventListener('pointerdown', (e) => {
-  canvas.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, toCanvas(e));
-});
-const release = (e: PointerEvent) => pointers.delete(e.pointerId);
-canvas.addEventListener('pointerup', release);
-canvas.addEventListener('pointercancel', release);
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-canvas.addEventListener('pointermove', (e) => {
-  const p = toCanvas(e);
-  const prev = pointers.get(e.pointerId);
-  if (!prev) return hover(p.x, p.y);
-  if (pointers.size === 2) {
-    // 兩指：捏合縮放 + 平移
-    const other = [...pointers].find(([id]) => id !== e.pointerId)![1];
-    const d0 = Math.hypot(prev.x - other.x, prev.y - other.y);
-    const d1 = Math.hypot(p.x - other.x, p.y - other.y);
-    panX += (p.x - prev.x) / 2;
-    panY += (p.y - prev.y) / 2;
-    zoomAt((p.x + other.x) / 2, (p.y + other.y) / 2, d0 > 0 ? d1 / d0 : 1);
-  } else if (e.buttons & 6 || e.shiftKey) {
-    // 右鍵 / 中鍵 / Shift：平移
-    panX += p.x - prev.x;
-    panY += p.y - prev.y;
-    draw();
-  } else {
-    // 左鍵：左右 = 寬度，上下 = 中心
-    setWindow(wc + (p.y - prev.y) / devicePixelRatio, ww + ((p.x - prev.x) / devicePixelRatio) * 2);
-  }
-  pointers.set(e.pointerId, p);
-});
+/** 點一下：三個視圖跳到這個位置 */
+function locate(view: View, x: number, y: number): void {
+  const at = toImage(view, x, y);
+  if (!at || !vol) return;
+  const k = () => nearestSlice(vol!.z, at.j * at.p.dy);
+  if (view.axis === 0) [pos[0], pos[1]] = [at.i, at.j];
+  else if (view.axis === 1) [pos[0], pos[2]] = [at.i, k()];
+  else [pos[1], pos[2]] = [at.i, k()];
+  void show();
+}
 
 /** 游標所在像素的座標與值 */
-function hover(x: number, y: number): void {
-  if (!shown) return;
-  const s = series[shown.si];
-  const r = layout(s);
-  const i = Math.floor(((x - r.x) / r.w) * s.cols);
-  const j = Math.floor(((y - r.y) / r.h) * s.rows);
-  probe = i >= 0 && j >= 0 && i < s.cols && j < s.rows ? `(${i}, ${j})  ${shown.pix[j * s.cols + i]}${s.modality === 'CT' ? ' HU' : ''}` : '';
-  $('ct-bl').textContent = probe;
+function hover(view: View, x: number, y: number): void {
+  const at = toImage(view, x, y);
+  const value = at ? at.p.pix[at.j * at.p.w + at.i] : EMPTY;
+  view.probe = at && value !== EMPTY ? `(${at.i}, ${at.j})  ${value}${series[si].modality === 'CT' ? ' HU' : ''}` : '';
+  view.el.querySelector('.bl')!.textContent = view.probe;
 }
 
-canvas.addEventListener('dblclick', () => $('ct-reset').click());
+function bindView(view: View): void {
+  const { canvas } = view;
+  const toCanvas = (e: { clientX: number; clientY: number }) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * devicePixelRatio, y: (e.clientY - r.top) * devicePixelRatio };
+  };
+
+  let wheelAcc = 0;
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      active = view.axis;
+      if (e.ctrlKey || e.metaKey) {
+        const p = toCanvas(e);
+        zoomAt(view, p.x, p.y, Math.exp(-e.deltaY * 0.005));
+        return;
+      }
+      // 觸控板的 delta 很小，累積到一格才換張
+      wheelAcc += e.deltaMode === 0 ? e.deltaY : e.deltaY * 50;
+      const steps = Math.trunc(wheelAcc / 50);
+      if (!steps) return;
+      wheelAcc = 0;
+      step(view.axis, Math.sign(steps));
+    },
+    { passive: false },
+  );
+
+  const pointers = new Map<number, { x: number; y: number }>();
+  /** 左鍵 / 單指按下的位置；沒拖開就放掉 = 點一下 */
+  let tap: { x: number; y: number } | null = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, toCanvas(e));
+    active = view.axis;
+    tap = pointers.size === 1 && e.button === 0 && !e.shiftKey ? toCanvas(e) : null;
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    pointers.delete(e.pointerId);
+    if (tap && mpr) locate(view, tap.x, tap.y);
+    tap = null;
+  });
+  canvas.addEventListener('pointercancel', (e) => {
+    pointers.delete(e.pointerId);
+    tap = null;
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvas.addEventListener('pointermove', (e) => {
+    const p = toCanvas(e);
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return hover(view, p.x, p.y);
+    if (tap) {
+      if (Math.hypot(p.x - tap.x, p.y - tap.y) < 5 * devicePixelRatio) return;
+      tap = null;
+    }
+    if (pointers.size === 2) {
+      // 兩指：捏合縮放 + 平移
+      const other = [...pointers].find(([id]) => id !== e.pointerId)![1];
+      const d0 = Math.hypot(prev.x - other.x, prev.y - other.y);
+      const d1 = Math.hypot(p.x - other.x, p.y - other.y);
+      view.panX += (p.x - prev.x) / 2;
+      view.panY += (p.y - prev.y) / 2;
+      zoomAt(view, (p.x + other.x) / 2, (p.y + other.y) / 2, d0 > 0 ? d1 / d0 : 1);
+    } else if (e.buttons & 6 || e.shiftKey) {
+      // 右鍵 / 中鍵 / Shift：平移
+      view.panX += p.x - prev.x;
+      view.panY += p.y - prev.y;
+      draw(view);
+    } else {
+      // 左鍵：左右 = 寬度，上下 = 中心
+      setWindow(wc + (p.y - prev.y) / devicePixelRatio, ww + ((p.x - prev.x) / devicePixelRatio) * 2);
+    }
+    pointers.set(e.pointerId, p);
+  });
+
+  canvas.addEventListener('dblclick', () => $('ct-reset').click());
+}
+
+const views: View[] = [];
+for (const axis of [0, 1, 2] as const) views.push(makeView(axis));
+applyLayout();
+
 $('ct-reset').addEventListener('click', () => {
-  zoom = 1;
-  panX = panY = 0;
-  draw();
+  for (const v of visible()) {
+    v.zoom = 1;
+    v.panX = v.panY = 0;
+    draw(v);
+  }
 });
 
 window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).closest('input, select, textarea')) return;
-  const step: Record<string, number> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1, PageUp: -10, PageDown: 10, Home: -1e9, End: 1e9 };
-  if (!(e.key in step) || !series.length) return;
+  const keys: Record<string, number> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1, PageUp: -10, PageDown: 10, Home: -1e9, End: 1e9 };
+  if (!(e.key in keys) || !series.length) return;
   e.preventDefault();
-  setIndex(idx + step[e.key]);
+  step(active, keys[e.key]);
 });
 
-$('ct-slider').addEventListener('input', () => setIndex(Number($<HTMLInputElement>('ct-slider').value) - 1));
+for (const [id, on] of [['ct-single', false], ['ct-mpr', true]] as const) {
+  $(id).addEventListener('click', () => {
+    mpr = on;
+    maximized = null;
+    applyLayout();
+    void show();
+  });
+}
+$('ct-proj').addEventListener('change', () => {
+  proj = $<HTMLSelectElement>('ct-proj').value as Projection;
+  applyLayout();
+  void show();
+});
+$('ct-slab').addEventListener('input', () => {
+  slab = Number($<HTMLInputElement>('ct-slab').value);
+  $('ct-slabv').textContent = `${slab} mm`;
+  render();
+});
+
+$('ct-slider').addEventListener('input', () => setPos(2, Number($<HTMLInputElement>('ct-slider').value) - 1));
 $('ct-series').addEventListener('change', () => selectSeries(Number($<HTMLSelectElement>('ct-series').value)));
 for (const id of ['ct-wc', 'ct-ww']) {
   $(id).addEventListener('change', () => setWindow(Number($<HTMLInputElement>('ct-wc').value), Number($<HTMLInputElement>('ct-ww').value)));
@@ -479,6 +720,6 @@ $('l2-up').addEventListener('click', () => cur.parent && void browse(cur.up ?? '
 
 onLangChange(() => {
   renderPresets();
-  overlay();
+  views.forEach(draw);
 });
 void browse(new URLSearchParams(location.search).get('path') ?? currentDir());
