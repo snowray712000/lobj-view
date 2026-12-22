@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>lobj-view · CT</title>
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <script type="module" crossorigin src="/assets/ct-BO-ppNy8.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/auth-BZ3jYYxo.js">
+    <script type="module" crossorigin src="/assets/ct-BPGMzgyl.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/auth-DWLo0Vg1.js">
     <link rel="stylesheet" crossorigin href="/assets/auth-FbMj0fWR.css">
-    <link rel="stylesheet" crossorigin href="/assets/ct-CC7meXiN.css">
+    <link rel="stylesheet" crossorigin href="/assets/ct-Ds6JcLKK.css">
+    <link rel="stylesheet" crossorigin href="/assets/help-uWl2cJyO.css">
   </head>
   <body>
     <main id="ct">
@@ -19,38 +20,58 @@
           <button id="picker-open" type="button" data-i18n="pickerBtn" data-i18n-title="pickerBtnTip">瀏覽…</button>
           <input id="l2-path" type="text" spellcheck="false" data-i18n-placeholder="l2PathPh" />
           <button id="l2-go" type="button" data-i18n="l2Go">前往</button>
+          <button type="button" class="intro-help" data-help="open">?</button>
+          <button type="button" class="intro-help guide" data-help="all">?</button>
         </div>
         <div id="l2-dirs" class="row"></div>
         <div id="ct-msg"></div>
       </header>
       <div id="ct-body" hidden>
-        <div id="ct-views"></div>
+        <div id="ct-views"><div id="ct-3d" hidden></div></div>
         <aside id="ct-side">
-          <label class="col"><span data-i18n="ctSeries">序列</span><select id="ct-series"></select></label>
-          <label class="col"><span><span data-i18n="ctSlice">切片</span> <b id="ct-n"></b></span><input id="ct-slider" type="range" min="1" max="1" step="1" value="1" /></label>
+          <div class="col"><div class="head"><span data-i18n="ctSeries">序列</span><button type="button" class="intro-help" data-help="series">?</button></div><select id="ct-series"></select></div>
+          <label class="col only2d"><span><span data-i18n="ctSlice">切片</span> <b id="ct-n"></b></span><input id="ct-slider" type="range" min="1" max="1" step="1" value="1" /></label>
           <div class="col">
-            <span data-i18n="ctLayout">版面</span>
-            <div class="row"><button id="ct-single" type="button" data-i18n="ctSingle">單張</button><button id="ct-mpr" type="button" data-i18n="ctMpr">MPR 三平面</button></div>
+            <div class="head"><span data-i18n="ctLayout">版面</span><button type="button" class="intro-help" data-help="layout">?</button></div>
+            <div class="row"><button id="ct-single" type="button" data-i18n="ctSingle">單張</button><button id="ct-mpr" type="button" data-i18n="ctMpr">MPR 三平面</button><button id="ct-iso" type="button" data-i18n="ctIso">3D 等值面</button></div>
           </div>
-          <div class="col">
-            <label class="row"><span data-i18n="ctProj">投影</span> <select id="ct-proj"><option value="none" data-i18n="ctProjNone">無</option><option value="mip">MIP</option><option value="minip">MinIP</option><option value="mean" data-i18n="ctMean">平均</option></select></label>
+          <div class="col only2d">
+            <div class="head"><span data-i18n="ctProj">投影</span><button type="button" class="intro-help" data-help="proj">?</button></div>
+            <select id="ct-proj"><option value="none" data-i18n="ctProjNone">無</option><option value="mip">MIP</option><option value="minip">MinIP</option><option value="mean" data-i18n="ctMean">平均</option></select>
             <label id="ct-slabrow" class="col" hidden><span><span data-i18n="ctSlab">厚度</span> <b id="ct-slabv">10 mm</b></span><input id="ct-slab" type="range" min="1" max="500" step="1" value="10" /></label>
           </div>
-          <div class="col">
-            <span data-i18n="ctWindow">視窗</span>
+          <div class="col only2d">
+            <div class="head"><span data-i18n="ctWindow">視窗</span><button type="button" class="intro-help" data-help="window">?</button></div>
             <div id="ct-presets" class="row"></div>
             <label class="row">C <input id="ct-wc" type="number" step="10" /> W <input id="ct-ww" type="number" step="10" min="1" /></label>
           </div>
-          <div class="row"><button id="ct-reset" type="button" data-i18n="ctReset">重設縮放</button></div>
-          <div class="hint" data-i18n="ctHint"></div>
+          <div class="row only2d"><button id="ct-reset" type="button" data-i18n="ctReset">重設縮放</button><button type="button" class="intro-help" data-help="view">?</button></div>
+          <div class="hint only2d" data-i18n="ctHint"></div>
+          <div class="col only3d">
+            <div class="head"><span data-i18n="ctIsoLevel">閾值（HU）</span><button type="button" class="intro-help" data-help="iso">?</button></div>
+            <div class="row"><button id="ct-iso-bone" type="button" data-i18n="ctBone">骨</button><button id="ct-iso-skin" type="button" data-i18n="ctSkin">皮膚</button><button id="ct-iso-lung" type="button" data-i18n="ctLung">肺</button></div>
+            <input id="ct-iso-level" type="number" step="10" value="300" />
+            <label class="row"><span data-i18n="ctIsoStep">面內解析度</span> <select id="ct-iso-step"><option value="1">1/1</option><option value="2" selected>1/2</option><option value="4">1/4</option></select></label>
+            <label class="row"><input id="ct-iso-largest" type="checkbox" /> <span data-i18n="ctIsoLargest">只留最大的一塊</span></label>
+            <div class="row"><button id="ct-iso-run" type="button" data-i18n="ctIsoRun">產生（GPU）</button></div>
+            <div id="ct-iso-status" class="hint"></div>
+            <div id="ct-iso-out" class="col" hidden>
+              <div class="row"><button id="ct-iso-dl" type="button" data-i18n="ctIsoDownload">⬇ 下載 .ply</button><button id="ct-iso-save" type="button" data-i18n="ctIsoSave">存到這個資料夾</button></div>
+              <a id="ct-iso-open" target="_blank" hidden></a>
+            </div>
+          </div>
           <details id="ct-tags">
-            <summary data-i18n="ctTags">DICOM 標籤（目前這張）</summary>
+            <summary><span data-i18n="ctTags">DICOM 標籤（目前這張）</span> <button type="button" class="intro-help" data-help="tags">?</button></summary>
             <input id="ct-filter" type="search" spellcheck="false" data-i18n-placeholder="ctFilter" />
             <table><tbody id="ct-tagbody"></tbody></table>
           </details>
         </aside>
       </div>
     </main>
+    <dialog id="help-dlg">
+      <div class="help-head"><b id="help-title"></b><button type="button" id="help-close">✕</button></div>
+      <div id="help-body"></div>
+    </dialog>
     <div id="picker" hidden>
       <div class="dlg-head"><b data-i18n="pickerTitle">選擇資料夾與檔案</b><label class="pk-alpha" data-i18n-title="pickerAlphaTip" title="背景透明度">◐ <input id="picker-alpha" type="range" min="0.3" max="1" step="0.05" value="0.85" /></label><button id="picker-close" type="button">✕</button></div>
       <div id="picker-body">

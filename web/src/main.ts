@@ -2014,7 +2014,12 @@ events.onmessage = (ev) => {
   if (seq === lastOpenSeq) return; // 斷線重連後同一個事件不重複處理
   lastOpenSeq = seq;
   initialized = true;
-  if (seq === 0) void browse(currentDir());
+  // `/?open=<檔案>`：CT 分頁存完網格後的「在檢視分頁開啟」連結（只用一次）
+  const asked = new URLSearchParams(location.search).get('open');
+  if (asked) {
+    history.replaceState(null, '', location.pathname);
+    void openFromServer(asked);
+  } else if (seq === 0) void browse(currentDir());
   else void openFromServer(path);
 };
 // 事件通道連不上（例如被代理擋掉）時，仍照舊瀏覽根目錄

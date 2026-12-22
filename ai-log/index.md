@@ -170,3 +170,7 @@ One entry per session log. Paths are relative to this file.
   Keywords: CT, DICOM, dicom-rs, ct.rs, ct.ts, window level, HU, ImagePositionPatient, zipfs, LUNG004, NSCLC-Radiomics, 2.6.1
 - [2026/s4/261222b_ct_mpr_mip_v262.md](2026/s4/261222b_ct_mpr_mip_v262.md) — 2.6.2: CT tab MPR three planes with linked crosshair, MIP / MinIP / mean slab projection, client-side volume.
   Keywords: CT, MPR, MIP, MinIP, slab, coronal, sagittal, crosshair, ct-volume.ts, ct.ts, CDP, 2.6.2
+- [2026/s4/261222c_ct_marching_cubes_v263.md](2026/s4/261222c_ct_marching_cubes_v263.md) — 2.6.3: CT tab 3D isosurface by WebGPU compute marching cubes, PLY export / save / open in viewer.
+  Keywords: marching cubes, GPU, WebGPU, WGSL, isosurface, ct-mc.ts, ct-3d.ts, ct-mesh, PLY, SwiftShader, 2.6.3
+- [2026/s4/261222d_ct_beginner_help_v264.md](2026/s4/261222d_ct_beginner_help_v264.md) — 2.6.4: CT tab beginner help dialogs (what / when / how) on every control group, three languages.
+  Keywords: CT, help, beginner, tutorial, ct-help.ts, help.css, intro-help, 2.6.4

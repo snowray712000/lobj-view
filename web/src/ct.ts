@@ -6,10 +6,13 @@ import './apple-color-ios.css';
 import './style.css';
 import './auth';
 import './ct.css';
+import './help.css';
+import { initCtHelp } from './ct-help';
 import { attachLongPress } from './ctxmenu';
 import { listLobj, type LobjListing } from './lobj';
 import { applyStatic, onLangChange, t } from './i18n';
 import { currentDir, initPicker, recordRecent } from './picker';
+import type { Mesh3 } from './ct-mc';
 import { EMPTY, makeVolume, nearestSlice, plane, type Axis, type Plane, type Projection, type Volume } from './ct-volume';
 
 interface Series {
@@ -23,6 +26,7 @@ interface Series {
   spacing: [number, number] | null;
   thickness: number | null;
   orientation: number[];
+  origin: number[] | null;
   windows: { c: number; w: number; name: string }[];
   slices: { file: string; pos: number | null }[];
 }
@@ -37,6 +41,7 @@ try {
   /* 沿用系統主題 */
 }
 applyStatic();
+initCtHelp();
 
 /** 一個視圖：固定某一軸看一個平面 */
 interface View {
@@ -68,6 +73,7 @@ let mpr = false;
 let proj: Projection = 'none';
 let slab = 10; // 投影厚度（mm）
 let maximized: Axis | null = null;
+let iso = false; // 3D 等值面版面
 let active: Axis = 0; // 方向鍵作用的視圖
 let wc = 40;
 let ww = 400;
@@ -98,7 +104,7 @@ function ensure(k: number): Promise<void> {
 }
 
 /** MPR 與投影需要整組切片 */
-const needAll = () => mpr || proj !== 'none';
+const needAll = () => mpr || iso || proj !== 'none';
 let loadingAll: Volume | null = null;
 
 async function loadAll(): Promise<void> {
@@ -158,10 +164,13 @@ function makeView(axis: Axis): View {
 const visible = () => views.filter((v) => !v.el.hidden);
 
 function applyLayout(): void {
-  for (const v of views) v.el.hidden = mpr ? maximized !== null && maximized !== v.axis : v.axis !== 0;
+  for (const v of views) v.el.hidden = iso || (mpr ? maximized !== null && maximized !== v.axis : v.axis !== 0);
+  $('ct-3d').hidden = !iso;
+  $('ct-side').classList.toggle('iso', iso);
+  $('ct-iso').classList.toggle('on', iso);
   $('ct-views').classList.toggle('grid', mpr && maximized === null);
   for (const v of views) v.el.querySelector<HTMLElement>('.max')!.hidden = !mpr;
-  $('ct-single').classList.toggle('on', !mpr);
+  $('ct-single').classList.toggle('on', !mpr && !iso);
   $('ct-mpr').classList.toggle('on', mpr);
   $('ct-slabrow').hidden = proj === 'none';
   if (!mpr) active = 0;
@@ -479,6 +488,7 @@ function selectSeries(i: number, file?: string): void {
   }
   $<HTMLInputElement>('ct-slider').max = String(s.slices.length);
   // 投影厚度最多到整個體資料
+  clearMesh();
   const max = Math.ceil(Math.max(vol.z[vol.nz - 1], vol.nx * vol.sx, vol.ny * vol.sy)) + 1;
   $<HTMLInputElement>('ct-slab').max = String(max);
   renderSeries();
@@ -503,6 +513,7 @@ async function browse(path: string): Promise<void> {
     series = [];
     vol = null;
     tagFor = '';
+    clearMesh();
     $('ct-body').hidden = true;
     renderDirs();
     const r = await fetch(`/api/ct-series?path=${encodeURIComponent(cur.path)}`);
@@ -674,9 +685,10 @@ window.addEventListener('keydown', (e) => {
   step(active, keys[e.key]);
 });
 
-for (const [id, on] of [['ct-single', false], ['ct-mpr', true]] as const) {
+for (const [id, m, i] of [['ct-single', false, false], ['ct-mpr', true, false], ['ct-iso', false, true]] as const) {
   $(id).addEventListener('click', () => {
-    mpr = on;
+    mpr = m;
+    iso = i;
     maximized = null;
     applyLayout();
     void show();
@@ -687,6 +699,125 @@ $('ct-proj').addEventListener('change', () => {
   applyLayout();
   void show();
 });
+// ---------------------------------------------------------------- 3D 等值面（GPU marching cubes，見 ct-mc.ts）
+
+let preview: Promise<ReturnType<typeof import('./ct-3d').createPreview>> | null = null;
+let mesh: { m: Mesh3; iso: number; vol: Volume } | null = null;
+let working = false;
+
+/** 常用閾值：[HU, 顯示顏色] */
+const ISO_PRESETS: Record<string, [number, number]> = { 'ct-iso-bone': [300, 0xeae0c8], 'ct-iso-skin': [-300, 0xe0ac8a], 'ct-iso-lung': [-500, 0xd98c8c] };
+let isoColor = 0xeae0c8;
+
+function setIsoStatus(text: string): void {
+  $('ct-iso-status').textContent = text;
+}
+
+/** 換序列 / 資料夾時丟掉舊網格 */
+function clearMesh(): void {
+  mesh = null;
+  setIsoStatus('');
+  $('ct-iso-out').hidden = true;
+  void preview?.then((p) => p.show(null, isoColor, false));
+}
+
+async function buildMesh(): Promise<void> {
+  const v = vol;
+  const s = series[si];
+  if (!v || !s || working) return;
+  if (v.nx < 2 || v.ny < 2 || v.nz < 2) return setIsoStatus(t().ctIsoThin);
+  const level = Math.round(Number($<HTMLInputElement>('ct-iso-level').value));
+  const step = Number($<HTMLSelectElement>('ct-iso-step').value);
+  const largest = $<HTMLInputElement>('ct-iso-largest').checked;
+  working = true;
+  $<HTMLButtonElement>('ct-iso-run').disabled = true;
+  try {
+    setIsoStatus(t().ctIsoLoading);
+    await loadAll();
+    while (vol === v && loaded.size < v.nz && loadingAll === v) await new Promise((r) => setTimeout(r, 100));
+    if (vol !== v) return;
+    if (loaded.size < v.nz) throw new Error(t().ctIsoMissing);
+    setIsoStatus(t().ctIsoRunning);
+    preview ??= import('./ct-3d').then((m) => m.createPreview($('ct-3d')));
+    const { marchingCubes } = await import('./ct-mc');
+    const [u, down, w] = axes(s);
+    const t0 = performance.now();
+    const r = await marchingCubes(v, level, {
+      step,
+      largest,
+      frame: { origin: s.origin ?? [0, 0, 0], u: u.length ? u : [1, 0, 0], v: down.length ? down : [0, 1, 0], w: w.length ? w : [0, 0, -1] },
+    });
+    if (vol !== v) return;
+    const view = await preview;
+    view.show(r, isoColor, mesh?.vol === v);
+    mesh = { m: r, iso: level, vol: v };
+    const n = (x: number) => x.toLocaleString();
+    setIsoStatus(
+      [
+        r.indices.length ? t().ctIsoStats(n(r.indices.length / 3), n(r.positions.length / 3)) : t().ctIsoEmpty,
+        `GPU: ${r.adapter} · ${Math.round(r.gpuMs)} ms（${t().ctIsoTotal} ${Math.round(performance.now() - t0)} ms）`,
+        r.software ? t().ctIsoSoftware : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
+    $('ct-iso-out').hidden = !r.indices.length;
+    $('ct-iso-open').hidden = true;
+  } catch (e) {
+    if (vol !== v) return;
+    const m = e instanceof Error ? e.message : String(e);
+    setIsoStatus(m === 'no-webgpu' ? t().ctIsoNoGpu : m.startsWith('too many') ? t().ctIsoTooBig : m);
+  } finally {
+    working = false;
+    $<HTMLButtonElement>('ct-iso-run').disabled = false;
+  }
+}
+
+for (const [id, [level, color]] of Object.entries(ISO_PRESETS)) {
+  $(id).addEventListener('click', () => {
+    $<HTMLInputElement>('ct-iso-level').value = String(level);
+    isoColor = color;
+    void buildMesh();
+  });
+}
+$('ct-iso-run').addEventListener('click', () => void buildMesh());
+
+$('ct-iso-dl').addEventListener('click', async () => {
+  if (!mesh) return;
+  const { toPly } = await import('./ct-mc');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([toPly(mesh.m) as BlobPart]));
+  a.download = `iso_${mesh.iso}HU.ply`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+});
+
+$('ct-iso-save').addEventListener('click', async () => {
+  if (!mesh) return;
+  const { toPly } = await import('./ct-mc');
+  const btn = $<HTMLButtonElement>('ct-iso-save');
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/ct-mesh?path=${encodeURIComponent(cur.path)}&iso=${mesh.iso}`, {
+      method: 'POST',
+      headers: { 'X-Lobj-Requested': '1', 'Content-Type': 'application/octet-stream' },
+      body: toPly(mesh.m) as BodyInit,
+    });
+    if (!r.ok) throw new Error(await r.text());
+    const { path } = (await r.json()) as { path: string };
+    const link = $<HTMLAnchorElement>('ct-iso-open');
+    link.href = `/?open=${encodeURIComponent(path)}`;
+    link.textContent = `${t().ctIsoOpen}：${path.split('/').pop()}`;
+    link.hidden = false;
+  } catch (e) {
+    setIsoStatus(e instanceof Error ? e.message : String(e));
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 $('ct-slab').addEventListener('input', () => {
   slab = Number($<HTMLInputElement>('ct-slab').value);
   $('ct-slabv').textContent = `${slab} mm`;

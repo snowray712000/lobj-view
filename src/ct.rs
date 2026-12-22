@@ -2,6 +2,7 @@
 //!   - `GET /api/ct-series?path=<資料夾>`：掃描資料夾（不含子資料夾）內的 DICOM 影像，依 series 分組、依空間位置排序。
 //!   - `GET /api/ct-slice?path=<檔案>`：一張切片的像素，little-endian i16，已套用 rescale（CT 即 HU）。
 //!   - `GET /api/ct-tags?path=<檔案>`：該檔的 DICOM tag 清單（不含像素）。
+//!   - `POST /api/ct-mesh?path=<資料夾>&iso=<HU>`：把前端算好的等值面（binary PLY）存進該資料夾（只限本機或登入）。
 //!
 //! 只支援未壓縮、單一影格、單一通道、8 / 16 bits 的影像（CT / MR 常見格式）。
 //! 路徑規則同其他分頁（`resolve_dir`：限制在 `--dir` 內，本機模式不限；可穿過 .zip）。
@@ -14,10 +15,11 @@ use std::sync::atomic::AtomicBool;
 
 use axum::{
     Json, Router,
-    extract::{Query, State},
-    http::{StatusCode, header},
+    body::Bytes,
+    extract::{DefaultBodyLimit, Query, State},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use dicom_core::Tag;
 use dicom_core::dictionary::{DataDictionary, DataDictionaryEntry};
@@ -35,10 +37,14 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .route("/api/ct-series", get(series))
         .route("/api/ct-slice", get(slice))
         .route("/api/ct-tags", get(dicom_tags))
+        .route("/api/ct-mesh", post(save_mesh).layer(DefaultBodyLimit::max(MAX_MESH_BYTES)))
         .with_state(shared)
 }
 
 type CtErr = (StatusCode, String);
+
+const MAX_MESH_BYTES: usize = 512 << 20;
+const REMOTE_MSG: &str = "儲存網格會寫入伺服器上的檔案，只在伺服器監聽本機位址或登入後開放";
 
 fn bad(m: impl Into<String>) -> CtErr {
     (StatusCode::UNPROCESSABLE_ENTITY, m.into())
@@ -101,6 +107,8 @@ struct Slice {
     /// 沿切片法向量的位置（mm）；沒有 ImagePositionPatient 時為 None
     pos: Option<f64>,
     instance: i64,
+    /// ImagePositionPatient（左上角體素的病人座標）
+    origin: Option<[f64; 3]>,
 }
 
 struct Series {
@@ -163,7 +171,8 @@ fn scan(dir: &Path, allowed: impl Fn(&Path) -> bool) -> Result<(Vec<Series>, usi
             continue;
         };
         let iop = floats(&o, tags::IMAGE_ORIENTATION_PATIENT);
-        let pos = slice_pos(&floats(&o, tags::IMAGE_POSITION_PATIENT), &iop);
+        let ipp = floats(&o, tags::IMAGE_POSITION_PATIENT);
+        let pos = slice_pos(&ipp, &iop);
         // 同一個 series 裡尺寸或方向不同的影像（例如定位像）分開顯示
         let dirs: Vec<i64> = iop.iter().map(|v| (v * 1000.0).round() as i64).collect();
         let key = format!("{}|{rows}x{cols}|{dirs:?}", text(&o, tags::SERIES_INSTANCE_UID));
@@ -187,11 +196,13 @@ fn scan(dir: &Path, allowed: impl Fn(&Path) -> bool) -> Result<(Vec<Series>, usi
                 slices: Vec::new(),
             }
         });
-        s.slices.push(Slice { file: name, pos, instance: int(&o, tags::INSTANCE_NUMBER).unwrap_or(0) });
+        let origin = <[f64; 3]>::try_from(ipp).ok();
+        s.slices.push(Slice { file: name, pos, instance: int(&o, tags::INSTANCE_NUMBER).unwrap_or(0), origin });
     }
     let mut out: Vec<Series> = map.into_values().collect();
     for s in &mut out {
         sort_slices(&mut s.slices);
+        s.info["origin"] = json!(s.slices.first().and_then(|x| x.origin));
     }
     // 張數多的（主要的掃描）排前面
     out.sort_by_key(|s| std::cmp::Reverse(s.slices.len()));
@@ -328,6 +339,45 @@ async fn dicom_tags(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<S
     }
 }
 
+/// 寫到 `dir/iso_<HU>HU.ply`，已存在就加 `_2`、`_3`…（不覆蓋）；回傳檔名。
+fn write_new(dir: &Path, iso: i32, data: &[u8]) -> std::io::Result<String> {
+    for n in 1.. {
+        let name = if n == 1 { format!("iso_{iso}HU.ply") } else { format!("iso_{iso}HU_{n}.ply") };
+        match std::fs::File::create_new(dir.join(&name)) {
+            Ok(mut f) => return std::io::Write::write_all(&mut f, data).map(|()| name),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!()
+}
+
+async fn save_mesh(State(shared): State<Arc<Shared>>, headers: HeaderMap, Query(q): Query<HashMap<String, String>>, body: Bytes) -> Response {
+    if let Err(e) = crate::assoc::guard_with(&shared, &headers, true, REMOTE_MSG) {
+        return e.into_response();
+    }
+    let Some(iso) = q.get("iso").and_then(|v| v.parse::<i32>().ok()) else {
+        return (StatusCode::BAD_REQUEST, "缺少 iso").into_response();
+    };
+    if !body.starts_with(b"ply\n") {
+        return (StatusCode::BAD_REQUEST, "不是 PLY").into_response();
+    }
+    let r = with_path(shared, q, move |dir, virt, _| {
+        // zip 內的路徑解析到快取資料夾，寫在那裡會不見
+        if !dir.is_dir() || virt.to_ascii_lowercase().contains(".zip") {
+            return Err(bad("只能存到一般資料夾（zip 內不行，請改用下載）"));
+        }
+        let name = write_new(&dir, iso, &body).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("寫檔失敗: {e}")))?;
+        let path = if virt.is_empty() { name } else { format!("{}/{name}", virt.trim_end_matches('/')) };
+        Ok(json!({ "path": path }))
+    })
+    .await;
+    match r {
+        Ok(j) => Json(j).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -346,7 +396,7 @@ mod tests {
 
     #[test]
     fn slices_ordered_by_position_then_instance() {
-        let s = |f: &str, pos, instance| Slice { file: f.into(), pos, instance };
+        let s = |f: &str, pos, instance| Slice { file: f.into(), pos, instance, origin: None };
         let mut v = vec![s("b", Some(-649.0), 3), s("c", Some(-310.0), 1), s("a", Some(-400.0), 2)];
         sort_slices(&mut v);
         assert_eq!(v.iter().map(|x| x.file.as_str()).collect::<Vec<_>>(), ["c", "a", "b"]);
