@@ -43,7 +43,7 @@ export const MODEL = {
   calibration: 1.098,
 };
 
-export type DoseModel = 'basic' | 'scatter' | 'pencil';
+export type DoseModel = 'basic' | 'scatter' | 'pencil' | 'pencil-rho' | 'ccc';
 
 /** 病人座標中的規則格點：p = origin + i·x + j·y + k·z（x、y、z 含間距） */
 export interface Grid {
@@ -74,7 +74,7 @@ export function segments(beam: Beam): Segment[] {
   return beam.cps.slice(1).map((to, i) => ({ beam, from: beam.cps[i], to, mu: ((to.w - beam.cps[i].w) / final) * beam.mu }));
 }
 
-const density = (hu: number) => Math.max(0, hu <= 0 ? 1 + hu / 1000 : 1 + hu * 0.0006);
+export const density = (hu: number) => Math.max(0, hu <= 0 ? 1 + hu / 1000 : 1 + hu * 0.0006);
 
 /** CT 面內縮成約 4 mm、切片方向重取樣成等距 */
 export function densityFromCt(ct: Volume, frame: { origin: number[]; u: number[]; v: number[]; w: number[] }): Density {
@@ -112,7 +112,7 @@ const WIDE_MARGIN = 160;
 type Rect = [number, number, number, number, number];
 
 /** 一段的開口：兩端控制點的葉片位置取平均 */
-function openings(seg: Segment, gap: number): { rects: Rect[]; jx: number[]; jy: number[] } {
+export function openings(seg: Segment, gap: number): { rects: Rect[]; jx: number[]; jy: number[] } {
   const { from, to, beam } = seg;
   const avg = (a: number[], b: number[]) => a.map((x, i) => (x + b[i]) / 2);
   const jx = from.jx.length === 2 ? avg(from.jx, to.jx) : [-200, 200];
@@ -130,7 +130,7 @@ function openings(seg: Segment, gap: number): { rects: Rect[]; jx: number[]; jy:
 }
 
 /** 窄通量圖（半影）：先照像素被蓋住的比例畫出開口，再做高斯模糊 */
-function narrowMap(rects: Rect[], sigma: number, half: number, n: number, pixel = PIXEL): Float32Array {
+export function narrowMap(rects: Rect[], sigma: number, half: number, n: number, pixel = PIXEL): Float32Array {
   const out = new Float32Array(n * n);
   const cover = (i: number, a: number, b: number) => {
     const lo = -half + i * pixel;
@@ -207,7 +207,7 @@ function smoothDensity({ data, grid }: Density): Float32Array {
 
 /** Pencil beam 一次準備幾段的圖（控制記憶體用量） */
 const BATCH = 8;
-let cachedSpectra: Spectra | null = null;
+const cached: Partial<Record<DoseModel, Spectra>> = {};
 
 const SHADER = /* wgsl */ `
 struct Grid { n: vec3u, pad0: u32, origin: vec3f, pad1: f32, x: vec3f, pad2: f32, y: vec3f, pad3: f32, z: vec3f, pad4: f32 };
@@ -250,16 +250,29 @@ fn sample(offset: u32, size: u32, half: f32, pixel: f32, uv: vec2f) -> f32 {
 var<private> DEPTHS: array<f32, ${PENCIL.depths.length}> = array<f32, ${PENCIL.depths.length}>(${PENCIL.depths.map((d) => d.toFixed(2)).join(', ')});
 
 // Pencil beam 在這一點的值（相對 10×10 cm、dmax）；depth 是等效水深（mm）
-fn pencil(uv: vec2f, depth: f32) -> f32 {
+fn pencil(uv: vec2f, depth: f32, around: f32) -> f32 {
   let z = depth / 10.0;
   var i = 0u;
   while (i < ${PENCIL.depths.length - 2}u && DEPTHS[i + 1u] < z) { i++; }
   let t = clamp((z - DEPTHS[i]) / (DEPTHS[i + 1u] - DEPTHS[i]), 0.0, 1.0);
   let area = P.mapSize * P.mapSize;
-  let ratio = mix(
-    sample(P.mapOffset + i * area, P.mapSize, P.half, P.pixel, uv),
-    sample(P.mapOffset + (i + 1u) * area, P.mapSize, P.half, P.pixel, uv),
-    t);
+  var ratio = 0.0;
+  if (P.scatter < -1.5) {
+    // 依周圍密度在三組橫向放大倍數之間內插
+    let level = clamp(log2(1.0 / around), 0.0, 2.0);
+    let low = u32(min(floor(level), 1.0));
+    let a = P.mapOffset + (low * ${PENCIL.depths.length}u + i) * area;
+    let b = a + ${PENCIL.depths.length}u * area;
+    ratio = mix(
+      mix(sample(a, P.mapSize, P.half, P.pixel, uv), sample(a + area, P.mapSize, P.half, P.pixel, uv), t),
+      mix(sample(b, P.mapSize, P.half, P.pixel, uv), sample(b + area, P.mapSize, P.half, P.pixel, uv), t),
+      level - f32(low));
+  } else {
+    ratio = mix(
+      sample(P.mapOffset + i * area, P.mapSize, P.half, P.pixel, uv),
+      sample(P.mapOffset + (i + 1u) * area, P.mapSize, P.half, P.pixel, uv),
+      t);
+  }
   // 中心軸深度曲線放在 maps 最前面
   let x = clamp(z / ${PENCIL.tableStep}, 0.0, ${PENCIL.tableSize - 1.001});
   let n = u32(x);
@@ -293,11 +306,14 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) group
   let ray = P.iso + P.toSource * P.sad - p;
   let r = length(ray);
   let inv = P.refDistance / r;
-  // scatter < 0 代表 pencil beam
+  // scatter < 0 代表 pencil beam（-2 = 橫向依密度縮放）
   if (P.scatter < 0.0) {
     // 先用中段深度的圖排除離照野很遠的點，省下射線追蹤
-    if (sample(P.mapOffset + 4u * P.mapSize * P.mapSize, P.mapSize, P.half, P.pixel, uv) < 2e-3) { return; }
-    dose[index] += P.weight * inv * inv * pencil(uv, waterDepth(p, ray / r));
+    let area = P.mapSize * P.mapSize;
+    var probe = sample(P.mapOffset + 4u * area, P.mapSize, P.half, P.pixel, uv);
+    if (P.scatter < -1.5) { probe = max(probe, sample(P.mapOffset + ${2 * PENCIL.depths.length + 4}u * area, P.mapSize, P.half, P.pixel, uv)); }
+    if (probe < 2e-3) { return; }
+    dose[index] += P.weight * inv * inv * pencil(uv, waterDepth(p, ray / r), clamp(smoothed[here], 0.25, 1.0));
     return;
   }
   // 這一點周圍的密度：越低，半影和散射越寬
@@ -344,7 +360,8 @@ export async function computeDose(
   cancelled: () => boolean,
 ): Promise<Float32Array | null> {
   const field = Math.max(60, ...segs.flatMap((s) => [s.from, s.to].flatMap((c) => [...c.jx, ...c.jy].map(Math.abs))));
-  const pencil = model === 'pencil';
+  const pencil = model === 'pencil' || model === 'pencil-rho';
+  const stretch = model === 'pencil-rho' ? PENCIL.stretch : [1];
   // pencil beam 的圖要比照野多出 8 cm（散射尾巴）
   const mapSize = pencil ? Math.min(PENCIL.n, 2 * Math.ceil((field + 80) / PENCIL.pixel)) : Math.ceil((2 * Math.ceil(field + 20)) / PIXEL);
   const pixel = pencil ? PENCIL.pixel : PIXEL;
@@ -353,7 +370,7 @@ export async function computeDose(
   const wideHalf = half + WIDE_MARGIN;
   const wideSize = Math.ceil((2 * wideHalf) / WIDE_PIXEL);
   const area = mapSize * mapSize;
-  const stride = pencil ? PENCIL.depths.length * area : 2 * area + 3 * wideSize * wideSize; // 每段：窄 ×2、寬 ×3
+  const stride = pencil ? stretch.length * PENCIL.depths.length * area : 2 * area + 3 * wideSize * wideSize; // 每段：窄 ×2、寬 ×3
   const table = pencil ? PENCIL.tableSize : 0;
   const slot = (i: number) => (pencil ? i % BATCH : i);
   // 10×10 cm 照野中心的寬通量（正規化用）
@@ -374,8 +391,8 @@ export async function computeDose(
     device.queue.writeBuffer(rho, 0, ct.data as Float32Array<ArrayBuffer>);
     const maps = buffer((table + (pencil ? Math.min(BATCH, segs.length) : segs.length) * stride) * 4, STORAGE | COPY_DST);
     if (pencil) {
-      cachedSpectra ??= spectra();
-      device.queue.writeBuffer(maps, 0, cachedSpectra.table as Float32Array<ArrayBuffer>);
+      cached[model] ??= spectra(stretch);
+      device.queue.writeBuffer(maps, 0, cached[model]!.table as Float32Array<ArrayBuffer>);
     }
     const headScatter = segs.map(({ from, to }) => {
       const size = (p: number[], q: number[]) => (p.length === 2 ? (p[1] + q[1] - p[0] - q[0]) / 2 : 400);
@@ -387,7 +404,7 @@ export async function computeDose(
       const { rects } = openings(segs[i], model === 'basic' ? 0 : MODEL.dlg);
       const map = new Float32Array(stride);
       if (pencil) {
-        convolve(cachedSpectra!, narrowMap(rects, 0, (PENCIL.n * pixel) / 2, PENCIL.n, pixel), mapSize, map);
+        convolve(cached[model]!, narrowMap(rects, 0, (PENCIL.n * pixel) / 2, PENCIL.n, pixel), mapSize, map);
       } else {
         map.set(narrowMap(rects, MODEL.sigma, half, mapSize), 0);
         if (scatter) {
@@ -403,7 +420,7 @@ export async function computeDose(
     if (!pencil) segs.forEach((_, i) => prepare(i));
     // 基本模型當作到處都是水（不展寬）
     const smooth = buffer(ct.data.byteLength, STORAGE | COPY_DST);
-    device.queue.writeBuffer(smooth, 0, (scatter ? smoothDensity(ct) : new Float32Array(ct.data.length).fill(1)) as Float32Array<ArrayBuffer>);
+    device.queue.writeBuffer(smooth, 0, (scatter || model === 'pencil-rho' ? smoothDensity(ct) : new Float32Array(ct.data.length).fill(1)) as Float32Array<ArrayBuffer>);
     const out = buffer(voxels * 4, STORAGE | COPY_SRC);
     const read = buffer(voxels * 4, MAP_READ | COPY_DST);
     const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: SHADER }), entryPoint: 'main' } });
@@ -431,7 +448,7 @@ export async function computeDose(
       f32.set([...s.beam.iso, s.beam.sad, ...ax.toSource, s.mu * headScatter[i], ...ax.x, half, ...ax.y], 40);
       u32[55] = table + slot(i) * stride;
       u32[56] = mapSize;
-      f32.set([pixel, MODEL.mu, MODEL.dmax, MODEL.surface, MODEL.refDistance, pencil ? -1 : scatter ? MODEL.scatter : 0, MODEL.scatterDepth, wideHalf, WIDE_PIXEL], 57);
+      f32.set([pixel, MODEL.mu, MODEL.dmax, MODEL.surface, MODEL.refDistance, model === 'pencil-rho' ? -2 : pencil ? -1 : scatter ? MODEL.scatter : 0, MODEL.scatterDepth, wideHalf, WIDE_PIXEL], 57);
       u32[66] = wideSize;
       f32[67] = reference;
       device.queue.writeBuffer(uniform, 0, params);

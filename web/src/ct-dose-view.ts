@@ -2,6 +2,7 @@
 
 import { computeDose, densityFromCt, MODEL, segments, type DoseModel, type Grid } from './ct-dose-calc';
 import { PENCIL } from './ct-dose-pencil';
+import { CCC, computeCcc, effectiveMu } from './ct-dose-ccc';
 import { getDevice } from './ct-mc';
 import { nearestSlice, type Volume } from './ct-volume';
 import type { Plan } from './ct-rt-geom';
@@ -256,7 +257,9 @@ export function createDoseView(host: HTMLElement, current: () => { beam: number;
       }
       const t0 = performance.now();
       status(t().ctDoseRunning(0, segs.length));
-      const calc = await computeDose(device, ct, grid, segs, model, (n) => status(t().ctDoseRunning(n, segs.length)), () => mine !== job);
+      const progress = (n: number) => status(t().ctDoseRunning(n, segs.length));
+      const cancelled = () => mine !== job;
+      const calc = model === 'ccc' ? await computeCcc(device, ct, grid, segs, progress, cancelled) : await computeDose(device, ct, grid, segs, model, progress, cancelled);
       if (!calc || mine !== job) return;
       const calibrated = model === 'scatter' && $<HTMLInputElement>('ct-dose-cal').checked;
       const total = (kind === 'plan' ? d.plan.fractions ?? 1 : 1) * (calibrated ? MODEL.calibration : 1);
@@ -289,7 +292,13 @@ export function createDoseView(host: HTMLElement, current: () => { beam: number;
       status(
         [
           label,
-          model === 'basic' ? t().ctDoseBasic : model === 'pencil' ? t().ctDosePencil(String(PENCIL.tpr)) : t().ctDoseScatter,
+          {
+            basic: () => t().ctDoseBasic,
+            scatter: () => t().ctDoseScatter,
+            pencil: () => t().ctDosePencil(String(PENCIL.tpr)),
+            'pencil-rho': () => t().ctDosePencilRho(String(PENCIL.tpr)),
+            ccc: () => t().ctDoseCcc(String(CCC.tpr), effectiveMu().toFixed(4)),
+          }[model](),
           calibrated ? t().ctDoseCalOn(String(MODEL.calibration)) : '',
           `GPU: ${adapter} · ${((performance.now() - t0) / 1000).toFixed(1)} s`,
           software ? t().ctIsoSoftware : '',

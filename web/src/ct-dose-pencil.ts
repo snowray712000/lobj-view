@@ -15,6 +15,8 @@ export const PENCIL = {
   n: 256,
   /** 預先捲積的深度（cm），中間線性內插 */
   depths: [0.2, 0.7, 1.5, 4, 8, 14, 22, 32],
+  /** 密度縮放版：kernel 橫向放大的倍數（相當於密度 1、0.5、0.25） */
+  stretch: [1, 2, 4],
   /** 中心軸表格的深度間距（cm）與筆數 */
   tableStep: 0.25,
   tableSize: 161,
@@ -129,15 +131,16 @@ export interface Spectra {
   table: Float32Array;
 }
 
-export function spectra(): Spectra {
+export function spectra(stretch: number[] = [1]): Spectra {
   const { n, pixel, depths, sourceSigma, tableStep, tableSize } = PENCIL;
   const h = pixel / 10; // cm
-  const k = depths.map((z) => {
+  // O'Connor 定理的近似：密度 ρ 的地方，kernel 橫向放大 1/ρ 倍（總積分不變）
+  const k = stretch.flatMap((s) => depths.map((z) => {
     const p = kernel(z);
     const half = n / 2;
     // 像素邊界上的角積分，相減得到每個像素的積分（1/r 的奇異點也沒問題）
     const edge = new Float64Array((half + 2) * (half + 2));
-    for (let j = 0; j <= half + 1; j++) for (let i = 0; i <= j; i++) edge[j * (half + 2) + i] = edge[i * (half + 2) + j] = corner(p, (i - 0.5) * h, (j - 0.5) * h);
+    for (let j = 0; j <= half + 1; j++) for (let i = 0; i <= j; i++) edge[j * (half + 2) + i] = edge[i * (half + 2) + j] = corner(p, ((i - 0.5) * h) / s, ((j - 0.5) * h) / s);
     const re = new Float64Array(n * n);
     const im = new Float64Array(n * n);
     const ref = 4 * corner(p, 5, 5);
@@ -150,16 +153,16 @@ export function spectra(): Spectra {
       }
     }
     fft2(re, im, n, -1);
-    const s = (2 * Math.PI * sourceSigma) / (n * pixel);
+    const blur = (2 * Math.PI * sourceSigma) / (n * pixel);
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         const x = Math.min(i, n - i);
         const y = Math.min(j, n - j);
-        re[j * n + i] *= Math.exp(-0.5 * s * s * (x * x + y * y)) / (n * n);
+        re[j * n + i] *= Math.exp(-0.5 * blur * blur * (x * x + y * y)) / (n * n);
       }
     }
     return re;
-  });
+  }));
   const top = square(1.5, 10);
   const table = Float32Array.from({ length: tableSize }, (_, i) => square(i * tableStep, 10) / top);
   return { k, table };
