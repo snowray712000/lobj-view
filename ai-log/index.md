@@ -184,3 +184,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: CT, dose, lateral scatter, pencil beam, output factor, DLG, calibration, ct-dose-calc.ts, 2.6.8
 - [2026/s4/261223c_ct_dose_calibration_v269.md](2026/s4/261223c_ct_dose_calibration_v269.md) — 2.6.9: output calibration fitted on LUNG003, validated on LUNG004/005.
   Keywords: CT, dose, calibration, validation, output factor, LUNG003, 2.6.9
+- [2026/s4/261223d_ct_dose_pencil_beam_v2610.md](2026/s4/261223d_ct_dose_pencil_beam_v2610.md) — 2.6.10: pencil beam dose model (Nyholm kernel, FFT convolution), compared with RTDOSE on LUNG003/004/005.
+  Keywords: CT, dose, pencil beam, kernel, Nyholm, Ahnesjo, TPR20/10, FFT, ct-dose-pencil.ts, 2.6.10

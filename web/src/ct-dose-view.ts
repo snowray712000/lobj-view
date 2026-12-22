@@ -1,6 +1,7 @@
 // 放療示意裡的「簡化劑量」：選一個控制點或整個計畫計算，疊在 CT 切面上，並和 RTDOSE 比較。
 
 import { computeDose, densityFromCt, MODEL, segments, type DoseModel, type Grid } from './ct-dose-calc';
+import { PENCIL } from './ct-dose-pencil';
 import { getDevice } from './ct-mc';
 import { nearestSlice, type Volume } from './ct-volume';
 import type { Plan } from './ct-rt-geom';
@@ -288,7 +289,7 @@ export function createDoseView(host: HTMLElement, current: () => { beam: number;
       status(
         [
           label,
-          model === 'basic' ? t().ctDoseBasic : t().ctDoseScatter,
+          model === 'basic' ? t().ctDoseBasic : model === 'pencil' ? t().ctDosePencil(String(PENCIL.tpr)) : t().ctDoseScatter,
           calibrated ? t().ctDoseCalOn(String(MODEL.calibration)) : '',
           `GPU: ${adapter} · ${((performance.now() - t0) / 1000).toFixed(1)} s`,
           software ? t().ctIsoSoftware : '',
@@ -310,7 +311,7 @@ export function createDoseView(host: HTMLElement, current: () => { beam: number;
   $('ct-dose-plan').addEventListener('click', () => void run('plan'));
   // 校正只用在含散射模型
   $('ct-dose-model').addEventListener('change', () => {
-    $<HTMLInputElement>('ct-dose-cal').disabled = $<HTMLSelectElement>('ct-dose-model').value !== 'scatter';
+    $('ct-dose-cal').parentElement!.hidden = $<HTMLSelectElement>('ct-dose-model').value !== 'scatter';
   });
   $('ct-dose-axis').addEventListener('change', () => {
     centerSlice();
