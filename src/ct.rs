@@ -26,7 +26,7 @@ use dicom_core::dictionary::{DataDictionary, DataDictionaryEntry};
 use dicom_core::header::Header;
 use dicom_core::value::Value;
 use dicom_dictionary_std::{StandardDataDictionary, tags};
-use dicom_object::{DefaultDicomObject, OpenFileOptions};
+use dicom_object::{DefaultDicomObject, InMemDicomObject, OpenFileOptions};
 use serde_json::json;
 
 use crate::instance::Shared;
@@ -51,7 +51,7 @@ fn bad(m: impl Into<String>) -> CtErr {
 }
 
 /// Part 10 檔案：128 bytes preamble 後是 "DICM"（副檔名不一定是 .dcm，所以看內容）。
-fn is_dicom(p: &Path) -> bool {
+pub(crate) fn is_dicom(p: &Path) -> bool {
     let mut head = [0u8; 132];
     std::fs::File::open(p).and_then(|mut f| f.read_exact(&mut head)).is_ok() && &head[128..] == b"DICM"
 }
@@ -68,7 +68,7 @@ fn open(p: &Path, header_only: bool) -> Result<DefaultDicomObject, CtErr> {
     o.open_file(p).map_err(|e| bad(format!("DICOM 讀取失敗: {e}")))
 }
 
-fn text(o: &DefaultDicomObject, t: Tag) -> String {
+pub(crate) fn text(o: &InMemDicomObject, t: Tag) -> String {
     o.element_opt(t)
         .ok()
         .flatten()
@@ -77,15 +77,15 @@ fn text(o: &DefaultDicomObject, t: Tag) -> String {
         .unwrap_or_default()
 }
 
-fn floats(o: &DefaultDicomObject, t: Tag) -> Vec<f64> {
+pub(crate) fn floats(o: &InMemDicomObject, t: Tag) -> Vec<f64> {
     o.element_opt(t).ok().flatten().and_then(|e| e.to_multi_float64().ok()).unwrap_or_default()
 }
 
-fn float(o: &DefaultDicomObject, t: Tag) -> Option<f64> {
+pub(crate) fn float(o: &InMemDicomObject, t: Tag) -> Option<f64> {
     floats(o, t).first().copied()
 }
 
-fn int(o: &DefaultDicomObject, t: Tag) -> Option<i64> {
+pub(crate) fn int(o: &InMemDicomObject, t: Tag) -> Option<i64> {
     o.element_opt(t).ok().flatten().and_then(|e| e.to_int::<i64>().ok())
 }
 
@@ -180,6 +180,7 @@ fn scan(dir: &Path, allowed: impl Fn(&Path) -> bool) -> Result<(Vec<Series>, usi
             let spacing = floats(&o, tags::PIXEL_SPACING);
             Series {
                 info: json!({
+                    "frame": text(&o, tags::FRAME_OF_REFERENCE_UID),
                     "description": ([text(&o, tags::SERIES_DESCRIPTION), text(&o, tags::PROTOCOL_NAME)].into_iter().find(|s| !s.is_empty()).unwrap_or_default()),
                     "number": text(&o, tags::SERIES_NUMBER),
                     "modality": text(&o, tags::MODALITY),

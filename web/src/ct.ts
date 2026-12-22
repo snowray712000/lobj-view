@@ -26,6 +26,7 @@ interface Series {
   spacing: [number, number] | null;
   thickness: number | null;
   orientation: number[];
+  frame: string;
   origin: number[] | null;
   windows: { c: number; w: number; name: string }[];
   slices: { file: string; pos: number | null }[];
@@ -75,6 +76,7 @@ let slab = 10; // 投影厚度（mm）
 let maximized: Axis | null = null;
 let iso = false; // 3D 等值面版面
 let vr = false; // 3D 體繪製版面
+let rt = false; // 放療示意版面
 let active: Axis = 0; // 方向鍵作用的視圖
 let wc = 40;
 let ww = 400;
@@ -105,7 +107,7 @@ function ensure(k: number): Promise<void> {
 }
 
 /** MPR 與投影需要整組切片 */
-const needAll = () => mpr || iso || vr || proj !== 'none';
+const needAll = () => mpr || iso || vr || rt || proj !== 'none';
 let loadingAll: Volume | null = null;
 
 async function loadAll(): Promise<void> {
@@ -165,16 +167,20 @@ function makeView(axis: Axis): View {
 const visible = () => views.filter((v) => !v.el.hidden);
 
 function applyLayout(): void {
-  for (const v of views) v.el.hidden = iso || vr || (mpr ? maximized !== null && maximized !== v.axis : v.axis !== 0);
+  for (const v of views) v.el.hidden = iso || vr || rt || (mpr ? maximized !== null && maximized !== v.axis : v.axis !== 0);
   $('ct-3d').hidden = !iso;
   $('ct-side').classList.toggle('iso', iso);
   $('ct-vr-host').hidden = !vr;
   $('ct-side').classList.toggle('vr', vr);
   $('ct-vr').classList.toggle('on', vr);
+  $('ct-rt-host').hidden = !rt;
+  $('ct-side').classList.toggle('rt', rt);
+  $('ct-rt').classList.toggle('on', rt);
+  void rtView?.then((v) => v.setShown(rt));
   $('ct-iso').classList.toggle('on', iso);
   $('ct-views').classList.toggle('grid', mpr && maximized === null);
   for (const v of views) v.el.querySelector<HTMLElement>('.max')!.hidden = !mpr;
-  $('ct-single').classList.toggle('on', !mpr && !iso && !vr);
+  $('ct-single').classList.toggle('on', !mpr && !iso && !vr && !rt);
   $('ct-mpr').classList.toggle('on', mpr);
   $('ct-slabrow').hidden = proj === 'none';
   if (!mpr) active = 0;
@@ -504,6 +510,7 @@ function selectSeries(i: number, file?: string): void {
   setWindow(wc, ww);
   void show();
   if (vr) void buildVr();
+  if (rt) void buildRt();
 }
 
 async function browse(path: string): Promise<void> {
@@ -690,15 +697,17 @@ window.addEventListener('keydown', (e) => {
   step(active, keys[e.key]);
 });
 
-for (const [id, m, i, r] of [['ct-single', false, false, false], ['ct-mpr', true, false, false], ['ct-iso', false, true, false], ['ct-vr', false, false, true]] as const) {
+for (const [id, m, i, r, x] of [['ct-single', false, false, false, false], ['ct-mpr', true, false, false, false], ['ct-iso', false, true, false, false], ['ct-vr', false, false, true, false], ['ct-rt', false, false, false, true]] as const) {
   $(id).addEventListener('click', () => {
     mpr = m;
     iso = i;
     vr = r;
+    rt = x;
     maximized = null;
     applyLayout();
     void show();
     if (vr) void buildVr();
+    if (rt) void buildRt();
   });
 }
 $('ct-proj').addEventListener('change', () => {
@@ -727,9 +736,46 @@ async function waitAll(v: Volume): Promise<boolean> {
   return vol === v && loaded.size === v.nz;
 }
 
+// ---------------------------------------------------------------- 放療示意（見 ct-rt.ts）
+
+let rtView: Promise<Awaited<ReturnType<typeof import('./ct-rt').createRtView>>> | null = null;
+
+async function buildRt(): Promise<void> {
+  const v = vol;
+  const s = series[si];
+  if (!v || !s) return;
+  const status = (m: string): void => {
+    $('ct-rt-status').textContent = m;
+  };
+  if (v.nx < 2 || v.ny < 2 || v.nz < 2) return status(t().ctIsoThin);
+  try {
+    status(t().ctIsoLoading);
+    rtView ??= import('./ct-rt').then((m) => m.createRtView($('ct-rt-host')));
+    const view = await rtView;
+    view.setShown(rt);
+    if (!(await waitAll(v))) {
+      if (vol !== v) return;
+      throw new Error(t().ctIsoMissing);
+    }
+    const [u, down, w] = axes(s);
+    await view.load({
+      path: cur.path,
+      frameUid: s.frame,
+      ct: v,
+      frame: { origin: s.origin ?? [0, 0, 0], u: u.length ? u : [1, 0, 0], v: down.length ? down : [0, 1, 0], w: w.length ? w : [0, 0, -1] },
+    });
+  } catch (e) {
+    if (vol !== v) return;
+    rtView = null;
+    const m = e instanceof Error ? e.message : String(e);
+    status(m === 'no-webgpu' ? t().ctIsoNoGpu : m);
+  }
+}
+
 /** 換序列 / 資料夾時丟掉舊網格與體繪製資料 */
 function clearMesh(): void {
   clearVr();
+  void rtView?.then((v) => v.reset());
   mesh = null;
   setIsoStatus('');
   $('ct-iso-out').hidden = true;
@@ -958,6 +1004,7 @@ $('l2-path').addEventListener('keydown', (e) => {
 $('l2-up').addEventListener('click', () => cur.parent && void browse(cur.up ?? ''));
 
 onLangChange(() => {
+  void rtView?.then((v) => v.relabel());
   renderPresets();
   if (series[si]) labelCrops(series[si]);
   views.forEach(draw);

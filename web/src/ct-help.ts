@@ -3,7 +3,7 @@
 
 import { getLang, onLangChange, type Lang } from './i18n';
 
-const TOPICS = ['open', 'series', 'layout', 'proj', 'window', 'view', 'iso', 'vr', 'tags'] as const;
+const TOPICS = ['open', 'series', 'layout', 'proj', 'window', 'view', 'iso', 'vr', 'rt', 'tags'] as const;
 type Topic = (typeof TOPICS)[number];
 
 interface Section {
@@ -136,6 +136,12 @@ const zh: Help = {
         '拖曳旋轉、滾輪或兩指縮放、右鍵拖曳平移；轉動時畫面會暫時變粗。',
       ),
     },
+    rt: {
+      title: '放療示意',
+      what: '<p>把放射治療計畫（RTPLAN）畫出來：機器從哪些角度照、每個角度葉片（MLC）開成什麼形狀，以及算好的劑量（RTDOSE）落在哪裡。</p>',
+      when: '<p>想了解這個病人的治療是怎麼打的、檢查射束有沒有對著高劑量區時。</p>',
+      how: li('開 CT 資料夾後按「放療示意」；隔壁的 <code>RTPLAN</code>、<code>RTDOSE</code> 資料夾會自動找到。', '▶ 播放，滑桿停在任一角度；拖曳 3D 畫面旋轉、滾輪縮放。', '右下角 <b>BEV</b> 是從射源往下看：黑色是開口、灰色被擋住、綠框是 jaw、紅點是 95% 劑量區的投影。', '弧上的顏色與長條圖是每一度給多少 <b>MU</b>（機器輸出量），紅色最多。', '<b>VMAT</b> 是邊轉邊改葉片形狀與劑量率；<b>FF / FFF</b> 表示有沒有均整濾器。') + '<p>這是幾何示意，不做劑量計算，不能用來驗證治療。</p>',
+    },
     tags: {
       title: 'DICOM 標籤',
       what: '<p>DICOM 檔除了影像，還帶有掃描資訊：病人代號、日期、層厚、像素間距、儀器設定等。</p>',
@@ -239,6 +245,12 @@ const en: Help = {
         'Drag to rotate, wheel or pinch to zoom, right-drag to pan; the image is coarser while moving.',
       ),
     },
+    rt: {
+      title: 'RT delivery',
+      what: '<p>Draws a treatment plan (RTPLAN): the angles the machine irradiates from, the MLC leaf shape at each, and where the computed dose (RTDOSE) lands.</p>',
+      when: '<p>To understand how a patient’s treatment is delivered, or check that beams aim at the high-dose region.</p>',
+      how: li('Open the CT folder and press “RT delivery”; sibling <code>RTPLAN</code> and <code>RTDOSE</code> folders are found automatically.', '▶ plays; the slider stops at any angle. Drag to rotate, wheel to zoom.', '<b>BEV</b> (bottom right) looks down from the source: black is open, gray blocked, green the jaws, red dots the 95% dose region.', 'Arc colors and the bar chart show <b>MU</b> per degree; red is most.', '<b>VMAT</b> changes leaf shape and dose rate while rotating; <b>FF / FFF</b> means with or without a flattening filter.') + '<p>A geometric schematic without dose calculation; not for treatment verification.</p>',
+    },
     tags: {
       title: 'DICOM tags',
       what: '<p>Besides pixels, a DICOM file records patient ID, date, slice thickness, pixel spacing, scanner settings and more.</p>',
@@ -319,6 +331,12 @@ const vi: Help = {
         '<b>Bỏ bàn máy</b>: giữ vùng cơ thể lớn nhất; phần tách rời (như tay giơ lên) cũng mất.',
         'Kéo để xoay, con lăn hoặc chụm để thu phóng, kéo chuột phải để di chuyển.',
       ),
+    },
+    rt: {
+      title: 'Mô phỏng xạ trị',
+      what: '<p>Vẽ kế hoạch xạ trị (RTPLAN): các góc máy chiếu, hình dạng lá MLC ở mỗi góc, và liều đã tính (RTDOSE) rơi vào đâu.</p>',
+      when: '<p>Để hiểu cách điều trị được thực hiện, hoặc xem chùm tia có hướng vào vùng liều cao không.</p>',
+      how: li('Mở thư mục CT rồi bấm “Mô phỏng xạ trị”; thư mục <code>RTPLAN</code>, <code>RTDOSE</code> bên cạnh được tìm tự động.', '▶ để phát, thanh trượt dừng ở góc bất kỳ. Kéo để xoay, con lăn để thu phóng.', '<b>BEV</b> (góc dưới phải) nhìn từ nguồn: đen là phần mở, xám bị che, khung xanh là jaw, chấm đỏ là vùng liều 95%.', 'Màu trên cung và biểu đồ cột là số <b>MU</b> mỗi độ; đỏ là nhiều nhất.', '<b>VMAT</b> vừa quay vừa đổi hình lá và suất liều; <b>FF / FFF</b> là có hay không có bộ lọc phẳng.') + '<p>Chỉ là sơ đồ hình học, không tính liều, không dùng để kiểm định điều trị.</p>',
     },
     tags: {
       title: 'Thẻ DICOM',

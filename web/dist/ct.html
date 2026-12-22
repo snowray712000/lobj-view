@@ -5,10 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>lobj-view · CT</title>
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <script type="module" crossorigin src="/assets/ct-Bczh1EIC.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/auth-BiJo4yeH.js">
+    <script type="module" crossorigin src="/assets/ct-CA6AbxB3.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/i18n-BKcxAkmW.js">
+    <link rel="modulepreload" crossorigin href="/assets/auth-Di4rhU8L.js">
+    <link rel="modulepreload" crossorigin href="/assets/ct-volume-gJyLmWWb.js">
     <link rel="stylesheet" crossorigin href="/assets/auth-FbMj0fWR.css">
-    <link rel="stylesheet" crossorigin href="/assets/ct-DZ2M_boH.css">
+    <link rel="stylesheet" crossorigin href="/assets/ct-BWSJiVwH.css">
     <link rel="stylesheet" crossorigin href="/assets/help-uWl2cJyO.css">
   </head>
   <body>
@@ -27,13 +29,13 @@
         <div id="ct-msg"></div>
       </header>
       <div id="ct-body" hidden>
-        <div id="ct-views"><div id="ct-3d" hidden></div><div id="ct-vr-host" hidden></div></div>
+        <div id="ct-views"><div id="ct-3d" hidden></div><div id="ct-vr-host" hidden></div><div id="ct-rt-host" hidden></div></div>
         <aside id="ct-side">
           <div class="col"><div class="head"><span data-i18n="ctSeries">序列</span><button type="button" class="intro-help" data-help="series">?</button></div><select id="ct-series"></select></div>
           <label class="col only2d"><span><span data-i18n="ctSlice">切片</span> <b id="ct-n"></b></span><input id="ct-slider" type="range" min="1" max="1" step="1" value="1" /></label>
           <div class="col">
             <div class="head"><span data-i18n="ctLayout">版面</span><button type="button" class="intro-help" data-help="layout">?</button></div>
-            <div class="row"><button id="ct-single" type="button" data-i18n="ctSingle">單張</button><button id="ct-mpr" type="button" data-i18n="ctMpr">MPR 三平面</button><button id="ct-iso" type="button" data-i18n="ctIso">3D 等值面</button><button id="ct-vr" type="button" data-i18n="ctVr">3D 體繪製</button></div>
+            <div class="row"><button id="ct-single" type="button" data-i18n="ctSingle">單張</button><button id="ct-mpr" type="button" data-i18n="ctMpr">MPR 三平面</button><button id="ct-iso" type="button" data-i18n="ctIso">3D 等值面</button><button id="ct-vr" type="button" data-i18n="ctVr">3D 體繪製</button><button id="ct-rt" type="button" data-i18n="ctRt">放療示意</button></div>
           </div>
           <div class="col only2d">
             <div class="head"><span data-i18n="ctProj">投影</span><button type="button" class="intro-help" data-help="proj">?</button></div>
@@ -73,6 +75,23 @@
             <label class="col"><span id="ct-vr-cropl0"></span><input id="ct-vr-crop0" type="range" min="0" max="95" step="1" value="0" /></label>
             <div class="row"><button id="ct-vr-reset" type="button" data-i18n="ctVrReset">重設視角</button></div>
             <div id="ct-vr-status" class="hint"></div>
+          </div>
+          <div class="col onlyrt">
+            <div class="head"><span data-i18n="ctRt">放療示意</span><button type="button" class="intro-help" data-help="rt">?</button></div>
+            <div id="ct-rt-status" class="hint"></div>
+            <table><tbody id="ct-rt-info"></tbody></table>
+            <div id="ct-rt-controls" class="col" hidden>
+              <label class="row"><span data-i18n="ctRtBeam">射束</span> <select id="ct-rt-beam"></select></label>
+              <div class="row"><button id="ct-rt-play" type="button">▶</button> <label><span data-i18n="ctRtSpeed">速度</span> <select id="ct-rt-speed"><option value="3">1×</option><option value="12" selected>4×</option><option value="36">12×</option></select></label></div>
+              <input id="ct-rt-cp" type="range" min="0" max="1" step="1" value="0" />
+              <div id="ct-rt-now" class="hint"></div>
+              <span class="hint" data-i18n="ctRtChart">每度給的 MU（沿弧）</span>
+              <canvas id="ct-rt-chart"></canvas>
+              <label class="row"><input id="ct-rt-body" type="checkbox" checked /> <span data-i18n="ctSkin">皮膚</span></label>
+              <label class="row"><input id="ct-rt-d95" type="checkbox" checked /> <span class="sw" style="background:#ff3b30"></span><span data-i18n="ctRtD95">95% 劑量</span></label>
+              <label class="row"><input id="ct-rt-d80" type="checkbox" /> <span class="sw" style="background:#ffcc00"></span><span data-i18n="ctRtD80">80% 劑量</span></label>
+              <label class="row"><input id="ct-rt-d50" type="checkbox" checked /> <span class="sw" style="background:#0a84ff"></span><span data-i18n="ctRtD50">50% 劑量</span></label>
+            </div>
           </div>
           <details id="ct-tags">
             <summary><span data-i18n="ctTags">DICOM 標籤（目前這張）</span> <button type="button" class="intro-help" data-help="tags">?</button></summary>

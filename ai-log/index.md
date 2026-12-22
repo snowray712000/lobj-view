@@ -176,3 +176,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: CT, help, beginner, tutorial, ct-help.ts, help.css, intro-help, 2.6.4
 - [2026/s4/261222e_ct_volume_rendering_v265.md](2026/s4/261222e_ct_volume_rendering_v265.md) — 2.6.5: CT tab 3D volume rendering (WebGL2 ray marching, transfer presets, MIP, crop, table removal).
   Keywords: CT, volume rendering, ray marching, DVR, transfer function, WebGL2, 3D texture, MIP, ct-vr.ts, 2.6.5
+- [2026/s4/261222f_ct_rt_schematic_v266.md](2026/s4/261222f_ct_rt_schematic_v266.md) — 2.6.6: CT tab radiotherapy schematic from RTPLAN / RTDOSE (VMAT arcs, MLC beam, BEV, dose isosurfaces).
+  Keywords: CT, RTPLAN, RTDOSE, radiotherapy, VMAT, MLC, BEV, TrueBeam, IEC 61217, ct-rt.ts, rt.rs, 2.6.6

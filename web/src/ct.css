@@ -249,3 +249,68 @@
   border-top: 1px solid var(--separator);
   padding-top: 10px;
 }
+/* 放療示意 */
+#ct-rt-host {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #101014;
+  overflow: hidden;
+}
+#ct-rt-host[hidden] {
+  display: none;
+}
+#ct-rt-host > canvas:not(.bev) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#ct-rt-host .bev {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: min(34%, 300px);
+  aspect-ratio: 1;
+  border: 1px solid #555;
+}
+#ct-rt-host .bev[hidden] {
+  display: none;
+}
+#ct-rt-host .rt-note {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  color: #aaa;
+  font-size: 12px;
+  pointer-events: none;
+}
+#ct-side.rt .only2d,
+#ct-side:not(.rt) .onlyrt {
+  display: none;
+}
+#ct-rt.on {
+  background: var(--systemBlue);
+  color: #fff;
+}
+#ct-rt-info {
+  font-size: 12px;
+}
+#ct-rt-info td {
+  padding: 1px 4px;
+  vertical-align: top;
+}
+#ct-rt-info td:first-child {
+  white-space: nowrap;
+  color: var(--secondaryLabel);
+}
+#ct-rt-chart {
+  width: 100%;
+  height: 48px;
+}
+.onlyrt .sw {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}

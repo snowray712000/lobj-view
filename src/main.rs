@@ -2,6 +2,7 @@ mod assoc;
 mod auth;
 mod convert_dir;
 mod ct;
+mod rt;
 mod dataset_stat;
 mod downsample;
 mod lindstrom;
@@ -441,6 +442,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(lobj_api::router(shared.clone()))
         .merge(dataset_stat::router(shared.clone()))
         .merge(ct::router(shared.clone()))
+        .merge(rt::router(shared.clone()))
         .merge(downsample::router(shared.clone()))
         .merge(simplify::router(shared.clone()))
         .merge(pose::router(shared.clone()))
