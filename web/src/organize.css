@@ -82,6 +82,29 @@
 #zip-actions [hidden] { display: none !important; }
 .ops-label { opacity: 0.6; margin-right: 4px; }
 
+/* 操作列固定單行、固定高度：選取後若換行，下面的清單會位移，雙擊的第二下就點不到同一項。
+   視窗太窄時改為橫向捲動（高度已含捲軸的空間）。 */
+#l2.org #zip-actions,
+#l2.org #dir-actions {
+  flex-wrap: nowrap;
+  height: 40px;
+  margin: 2px 0;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+#zip-actions > *,
+#dir-actions > * {
+  flex: none;
+}
+#l2.org #zip-sel,
+#l2.org #dir-sel {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* 拖放：目標資料夾（含「..」、「↑ 上一層」）高亮 */
 #files li.drop-on,
 #l2-up.drop-on {

@@ -192,3 +192,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: CT, Monte Carlo, dose, WebGPU, Woodcock, Klein-Nishina, condensed history, ct-dose-mc.ts, 2.6.12
 - [2026/s4/261223g_zip_exclude_rules_v2613.md](2026/s4/261223g_zip_exclude_rules_v2613.md) — 2.6.13: gitignore-style exclude rules (with an ignore-case checkbox) for "Zip folder" on the organize page.
   Keywords: zip-dir, exclude, gitignore, ignore crate, GitignoreBuilder, case_insensitive, ignore_case, organize page, pydosert, 壓縮排除規則, 2.6.13
+- [2026/s4/261223h_organize_long_name_v2614.md](2026/s4/261223h_organize_long_name_v2614.md) — 2.6.14: long folder names wrapped the organize page's action rows and broke double-click; names are now middle-truncated and the rows fixed to one line.
+  Keywords: organize page, double-click, dblclick, layout shift, long folder name, showName, truncate, ellipsis, zip-actions, dir-actions, hidden vs display flex, 2.6.14

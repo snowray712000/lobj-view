@@ -53,6 +53,14 @@ const zipActionsEl = document.getElementById('zip-actions')!;
 const dirActionsEl = document.getElementById('dir-actions')!;
 const inZip = () => /\.zip(\/|$)/i.test(curDir);
 
+/** 操作列上的名稱：太長就保留頭尾、中間省略（完整名稱放在 title）。 */
+function showName(id: string, name: string): void {
+  const el = document.getElementById(id)!;
+  const c = [...name];
+  el.textContent = c.length > 15 ? `${c.slice(0, 6).join('')}…${c.slice(-6).join('')}` : name;
+  el.title = name;
+}
+
 /** 套用選取：只選一個時顯示單項操作列；選多個時只能剪下 / 複製。 */
 function applySel(): void {
   selDir = selSet.size === 1 ? [...selSet][0] : null;
@@ -65,13 +73,16 @@ function applySel(): void {
   // 目前就在某個 zip 裡面時，裡面的 zip / 資料夾是快取副本，不能操作
   zipActionsEl.hidden = !(selDir && isZip && !inZip());
   document.getElementById('file-actions')!.hidden = inZip();
-  document.getElementById('zip-sel')!.textContent = selDir ? selDir.split('/').pop()! : '';
+  showName('zip-sel', selDir ? selDir.split('/').pop()! : '');
   // 資料夾操作列：選了任何資料夾就出現（複選時只剩「刪除」；改名、拿掉這層、遮蔽等只在單選時）
   // 選了任何項目（資料夾、zip、檔案）就出現刪除；改名等只在單選資料夾時
   const single = !!selDir && !isZip && !isFileSel(selDir) && !inZip();
   dirActionsEl.hidden = !(selSet.size > 0 && !inZip());
   for (const b of dirActionsEl.querySelectorAll<HTMLElement>('button:not(#sel-del), label, select')) b.hidden = !single;
-  document.getElementById('dir-sel')!.textContent = selSet.size > 1 ? t().selCount(selSet.size) : single ? selDir!.split('/').pop()! : '';
+  if (selSet.size > 1) {
+    document.getElementById('dir-sel')!.textContent = t().selCount(selSet.size);
+    document.getElementById('dir-sel')!.title = '';
+  } else showName('dir-sel', single ? selDir!.split('/').pop()! : '');
 }
 
 /** 在已複選的項目上按右鍵（長按）：選單改成對整批操作（先於單項選單處理）。 */
