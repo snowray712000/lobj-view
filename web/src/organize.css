@@ -6,6 +6,19 @@
 #l2.org #zip-dir {
   flex: none;
 }
+#zip-ex {
+  margin: 4px 0;
+}
+#zip-ex summary {
+  cursor: pointer;
+}
+#zip-ex textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  font-family: monospace;
+  resize: vertical;
+}
 #files li.file {
   cursor: default;
   color: var(--secondaryLabel);

@@ -983,6 +983,25 @@ async function readStream<T>(r: Response, onProgress: (p: { progress: number; sp
   return done;
 }
 
+// 壓縮排除規則（同 .gitignore）：存在這個瀏覽器；收合時標題顯示條數，避免忘了有規則在作用。
+const EXCLUDE_KEY = 'lobj-view-zip-exclude';
+const excludeEl = document.getElementById('zip-ex-rules') as HTMLTextAreaElement;
+const showExcludeCount = (): void => {
+  const n = excludeEl.value.split('\n').filter((l) => l.trim() && !l.startsWith('#')).length;
+  document.getElementById('zip-ex-n')!.textContent = n ? `(${n})` : '';
+};
+excludeEl.value = localStorage.getItem(EXCLUDE_KEY) ?? '';
+showExcludeCount();
+excludeEl.addEventListener('input', () => {
+  localStorage.setItem(EXCLUDE_KEY, excludeEl.value);
+  showExcludeCount();
+});
+
+const NOCASE_KEY = 'lobj-view-zip-exclude-nocase';
+const nocaseEl = document.getElementById('zip-ex-nocase') as HTMLInputElement;
+nocaseEl.checked = localStorage.getItem(NOCASE_KEY) === '1';
+nocaseEl.addEventListener('change', () => localStorage.setItem(NOCASE_KEY, nocaseEl.checked ? '1' : '0'));
+
 // 壓縮目前資料夾：後端在該資料夾的同層寫出「資料夾名.zip」（之後再用它同步到別台電腦）
 document.getElementById('zip-dir')!.addEventListener('click', async () => {
   const btn = document.getElementById('zip-dir') as HTMLButtonElement;
@@ -993,19 +1012,20 @@ document.getElementById('zip-dir')!.addEventListener('click', async () => {
       const r = await fetch('/api/zip-dir', {
         method: 'POST',
         headers: { 'X-Lobj-Requested': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: curDir, overwrite }),
+        body: JSON.stringify({ path: curDir, overwrite, exclude: excludeEl.value, ignore_case: nocaseEl.checked }),
       });
       if (r.status === 409 && !overwrite && confirm(`${await r.text()}\n${t().zipOverwrite}`)) {
         overwrite = true;
         continue;
       }
       if (!r.ok) throw new Error(await r.text());
-      const res = await readStream<{ zip_path: string; size: number; files: number }>(r, (p) => {
+      const res = await readStream<{ zip_path: string; size: number; files: number; excluded: string[] }>(r, (p) => {
         opProgress.hidden = false;
         opBar.value = p.progress;
         opText.textContent = `${p.progress}%`;
       });
       infoEl.textContent = t().zipDone(res.zip_path, res.size, res.files);
+      if (res.excluded.length) infoEl.textContent += `\n${t().zipExcluded(res.excluded)}`;
       break;
     }
   } catch (e) {

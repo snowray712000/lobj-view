@@ -42,6 +42,10 @@ const zh = {
   zipDirTip: '把目前資料夾（含子資料夾）壓縮成同層的「資料夾名.zip」，用來傳到另一台電腦（不會下載）',
   zipping: '壓縮中…',
   zipOverwrite: '要覆蓋嗎？',
+  zipEx: '壓縮排除規則',
+  zipExNoCase: '不分大小寫',
+  zipExTip: '語法同 .gitignore，相對於目前資料夾，每行一條。**/pydosert/ 排除任何一層的 pydosert 資料夾；*.tmp 排除該副檔名；/lung01/pydosert/ 只排除這一個；! 反向；# 註解。',
+  zipExcluded: (l: string[]) => `已排除 ${l.length} 項：\n${l.slice(0, 20).join('\n')}${l.length > 20 ? '\n…' : ''}`,
   zipSync: '同步到…',
   zipSyncTip: '用 rsync（ssh）把所選的 zip 傳到另一台電腦',
   dirNew: '新增資料夾',
@@ -58,7 +62,7 @@ const zh = {
 <ul>
 <li>資料夾 / 檔名裡有病患姓名，要遮蔽或刪掉。</li>
 <li>要把一批資料夾搬到別處、整層拿掉、改名、新增或刪除。</li>
-<li>要壓縮成 zip 傳到另一台電腦，或解壓縮收到的 zip。</li>
+<li>要壓縮成 zip 傳到另一台電腦（「壓縮排除規則」可像 .gitignore 一樣略過某些檔案 / 資料夾），或解壓縮收到的 zip。</li>
 </ul>
 <h3>基本操作</h3>
 <ul>
@@ -999,6 +1003,10 @@ const en: Dict = {
   zipDirTip: 'Zip the current folder (with subfolders) into <folder>.zip beside it, e.g. to copy to another computer (no download)',
   zipping: 'Zipping…',
   zipOverwrite: 'Overwrite it?',
+  zipEx: 'Zip exclude rules',
+  zipExNoCase: 'Ignore case',
+  zipExTip: '.gitignore syntax, relative to the current folder, one per line. **/pydosert/ skips pydosert folders at any depth; *.tmp skips by extension; /lung01/pydosert/ skips only that one; ! re-includes; # comment.',
+  zipExcluded: (l) => `Excluded ${l.length}:\n${l.slice(0, 20).join('\n')}${l.length > 20 ? '\n…' : ''}`,
   zipSync: 'Sync to…',
   zipSyncTip: 'Send the selected zip to another computer with rsync (ssh)',
   dirNew: 'New folder',
@@ -1015,7 +1023,7 @@ const en: Dict = {
 <ul>
 <li>Folder / file names contain patient names that must be masked or removed.</li>
 <li>You want to move, flatten, rename, create or delete folders in bulk.</li>
-<li>You want to zip a folder for another computer, or unzip one you received.</li>
+<li>You want to zip a folder for another computer ("Zip exclude rules" skips files / folders like .gitignore), or unzip one you received.</li>
 </ul>
 <h3>Basics</h3>
 <ul>
@@ -1947,6 +1955,10 @@ const vi: Dict = {
   zipDirTip: 'Nén thư mục hiện tại (kèm thư mục con) thành <tên thư mục>.zip cùng cấp, để chép sang máy khác (không tải về)',
   zipping: 'Đang nén…',
   zipOverwrite: 'Ghi đè?',
+  zipEx: 'Quy tắc loại trừ khi nén',
+  zipExNoCase: 'Không phân biệt hoa thường',
+  zipExTip: 'Cú pháp như .gitignore, tính từ thư mục hiện tại, mỗi dòng một quy tắc. **/pydosert/ bỏ thư mục pydosert ở mọi cấp; *.tmp bỏ theo đuôi tệp; /lung01/pydosert/ chỉ bỏ đúng thư mục đó; ! lấy lại; # chú thích.',
+  zipExcluded: (l) => `Đã loại trừ ${l.length} mục:\n${l.slice(0, 20).join('\n')}${l.length > 20 ? '\n…' : ''}`,
   zipSync: 'Đồng bộ tới…',
   zipSyncTip: 'Gửi tệp zip đã chọn sang máy khác bằng rsync (ssh)',
   dirNew: 'Thư mục mới',
@@ -1963,7 +1975,7 @@ const vi: Dict = {
 <ul>
 <li>Tên thư mục / tệp chứa tên bệnh nhân cần che hoặc xóa.</li>
 <li>Cần di chuyển, đổi tên, tạo hoặc xóa hàng loạt thư mục.</li>
-<li>Cần nén zip để chuyển sang máy khác, hoặc giải nén zip nhận được.</li>
+<li>Cần nén zip để chuyển sang máy khác ("Quy tắc loại trừ khi nén" bỏ qua tệp / thư mục như .gitignore), hoặc giải nén zip nhận được.</li>
 </ul>
 <h3>Thao tác cơ bản</h3>
 <ul>

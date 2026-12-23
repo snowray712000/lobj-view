@@ -24,6 +24,12 @@
         <button id="zip-dir" type="button" data-i18n="zipDir" data-i18n-title="zipDirTip" title="把目前資料夾壓縮成同層的「資料夾名.zip」">壓縮資料夾</button>
         <button id="dir-new" type="button" data-i18n="dirNew" data-i18n-title="dirNewTip">新增資料夾</button>
       </div>
+      <details id="zip-ex">
+        <summary><span data-i18n="zipEx">壓縮排除規則</span> <b id="zip-ex-n"></b></summary>
+        <textarea id="zip-ex-rules" rows="4" spellcheck="false" placeholder="**/pydosert/&#10;*.tmp"></textarea>
+        <label><input id="zip-ex-nocase" type="checkbox" /> <span data-i18n="zipExNoCase">不分大小寫</span></label>
+        <div class="hint" data-i18n="zipExTip"></div>
+      </details>
       <div id="file-actions" class="row">
         <button id="file-rule" type="button" data-i18n="fileRule" data-i18n-title="fileRuleTip">處理檔名</button>
         <button id="folder-rule" type="button" data-i18n="folderRule" data-i18n-title="folderRuleTip">處理資料夾名</button>

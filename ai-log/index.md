@@ -190,3 +190,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: CT, dose, collapsed cone, CCC, point kernel, TERMA, O'Connor, lung, ct-dose-ccc.ts, 2.6.11
 - [2026/s4/261223f_ct_dose_monte_carlo_v2612.md](2026/s4/261223f_ct_dose_monte_carlo_v2612.md) — 2.6.12: CT tab Monte Carlo photon / electron dose on WebGPU, compared with RTDOSE.
   Keywords: CT, Monte Carlo, dose, WebGPU, Woodcock, Klein-Nishina, condensed history, ct-dose-mc.ts, 2.6.12
+- [2026/s4/261223g_zip_exclude_rules_v2613.md](2026/s4/261223g_zip_exclude_rules_v2613.md) — 2.6.13: gitignore-style exclude rules (with an ignore-case checkbox) for "Zip folder" on the organize page.
+  Keywords: zip-dir, exclude, gitignore, ignore crate, GitignoreBuilder, case_insensitive, ignore_case, organize page, pydosert, 壓縮排除規則, 2.6.13

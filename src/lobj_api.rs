@@ -24,6 +24,7 @@
 //! 原 zip 不動；路徑可以穿過 zip（`a.zip/sub/x.stl`），內層 zip 也可以。解壓期間若前端中斷連線
 //! （`AbortController`），handler 被丟棄，`CancelOnDrop` 會讓解壓停下來。
 
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::net::SocketAddr;
@@ -693,6 +694,35 @@ mod tests {
     use super::*;
     use std::io::Write as _;
 
+    #[test]
+    fn zip_exclude_rules() {
+        let base = std::env::temp_dir().join(format!("lobj_view_zipex_{}", std::process::id()));
+        let dir = base.join("data");
+        for f in ["lung01/pydosert/a.bin", "lung01/keep.txt", "lung02/sub/pydosert/b.bin", "lung02/x.tmp", "lung02/keep.tmp", "lung03/pydosert"] {
+            let p = dir.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b"1234").unwrap();
+        }
+        let skip = zip_excludes(&dir, "# 註解\n\n**/pydosert/\n*.tmp\n!keep.tmp\n", false).unwrap();
+        let hit = |ignore_case| zip_excludes(&dir, "**/PyDosert/", ignore_case).unwrap().matched(dir.join("lung01/pydosert"), true).is_ignore();
+        assert!(hit(true) && !hit(false));
+        // 同名的「檔案」lung03/pydosert 不受資料夾規則影響
+        assert_eq!(dir_bytes(&dir, &skip), 12);
+
+        let (tx, _rx) = tokio::sync::mpsc::channel(16);
+        let mut prog = ZipProgress { tx: &tx, done: 0, total: 0, last_pct: 0, last: std::time::Instant::now() };
+        let mut zw = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let (mut excluded, mut count) = (Vec::new(), 0);
+        zip_add_dir(&mut zw, &base, &dir, zip::write::SimpleFileOptions::default(), &skip, &mut excluded, &mut count, &mut prog).unwrap();
+        let z = zip::ZipArchive::new(zw.finish().unwrap()).unwrap();
+        let mut files: Vec<_> = z.file_names().filter_map(Result::ok).filter(|n| !n.ends_with('/')).collect();
+        files.sort();
+        assert_eq!(files, ["data/lung01/keep.txt", "data/lung02/keep.tmp", "data/lung03/pydosert"]);
+        assert_eq!(excluded, ["data/lung01/pydosert/", "data/lung02/sub/pydosert/", "data/lung02/x.tmp"]);
+        assert_eq!(count, 3);
+        std::fs::remove_dir_all(&base).ok();
+    }
+
     fn no() -> AtomicBool {
         AtomicBool::new(false)
     }
@@ -848,12 +878,25 @@ impl ZipProgress<'_> {
     }
 }
 
-/// `dir` 底下所有一般檔案的位元組總和（略過符號連結），當作進度的分母。
-fn dir_bytes(dir: &Path) -> u64 {
+/// 壓縮的排除規則：語法同 `.gitignore`，相對於被壓縮的資料夾（`**/name/`、`*.ext`、`/開頭固定在最上層`、`!` 反向、`#` 註解）。
+/// 被排除的資料夾整個不進去，所以和 git 一樣無法用 `!` 把裡面的檔案加回來。
+fn zip_excludes(dir: &Path, rules: &str, ignore_case: bool) -> Result<Gitignore, String> {
+    let mut b = GitignoreBuilder::new(dir);
+    // 要在 add_line 之前設定才有作用
+    b.case_insensitive(ignore_case).map_err(|e| format!("排除規則錯誤：{e}"))?;
+    for l in rules.lines() {
+        b.add_line(None, l).map_err(|e| format!("排除規則錯誤：{e}"))?;
+    }
+    b.build().map_err(|e| format!("排除規則錯誤：{e}"))
+}
+
+/// `dir` 底下會被壓縮的一般檔案位元組總和（略過符號連結與排除項目），當作進度的分母。
+fn dir_bytes(dir: &Path, skip: &Gitignore) -> u64 {
     let Ok(rd) = std::fs::read_dir(dir) else { return 0 };
     rd.filter_map(Result::ok)
         .map(|e| match e.file_type() {
-            Ok(ft) if ft.is_dir() => dir_bytes(&e.path()),
+            Ok(ft) if skip.matched(e.path(), ft.is_dir()).is_ignore() => 0,
+            Ok(ft) if ft.is_dir() => dir_bytes(&e.path(), skip),
             Ok(ft) if ft.is_file() => e.metadata().map(|m| m.len()).unwrap_or(0),
             _ => 0,
         })
@@ -899,11 +942,14 @@ fn zip_entry_mtime<R: std::io::Read>(f: &zip::read::ZipFile<'_, R>) -> Option<st
 }
 
 /// 遞迴把 `dir` 寫進 zip，entry 名稱是相對 `base` 的 `/` 路徑（含最上層資料夾名）；略過符號連結。
+/// 符合 `skip` 的項目不寫入，名稱記到 `excluded`（資料夾結尾加 `/`，只記資料夾本身）。
 fn zip_add_dir<W: std::io::Write + std::io::Seek>(
     zw: &mut zip::ZipWriter<W>,
     base: &Path,
     dir: &Path,
     opt: zip::write::SimpleFileOptions,
+    skip: &Gitignore,
+    excluded: &mut Vec<String>,
     count: &mut usize,
     prog: &mut ZipProgress,
 ) -> anyhow::Result<()> {
@@ -917,9 +963,13 @@ fn zip_add_dir<W: std::io::Write + std::io::Seek>(
             continue;
         }
         let name = path.strip_prefix(base)?.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+        if skip.matched(&path, ft.is_dir()).is_ignore() {
+            excluded.push(if ft.is_dir() { format!("{name}/") } else { name });
+            continue;
+        }
         if ft.is_dir() {
             zw.add_directory(format!("{name}/"), zip_entry_opt(opt, e.metadata().ok().and_then(|m| m.modified().ok())))?;
-            zip_add_dir(zw, base, &path, opt, count, prog)?;
+            zip_add_dir(zw, base, &path, opt, skip, excluded, count, prog)?;
         } else if ft.is_file() {
             // 檔案被占用 / 無權限就略過，不讓整包失敗
             let Ok(mut f) = std::fs::File::open(&path) else { continue };
@@ -951,17 +1001,20 @@ struct ZipPlan {
     out: PathBuf,
     tmp: PathBuf,
     total: u64,
+    skip: Gitignore,
 }
 
-/// 把資料夾壓成與它同層的 `<資料夾名>.zip`（用來傳到別台電腦）。body：`{ "path": 資料夾, "overwrite": bool }`。
+/// 把資料夾壓成與它同層的 `<資料夾名>.zip`（用來傳到別台電腦）。body：`{ "path": 資料夾, "overwrite": bool, "exclude": 規則文字, "ignore_case": bool }`（後兩項見 `zip_excludes`，可省略）。
 /// 先寫 `.partial` 完成才改名；同名檔已存在且未指定 overwrite 回 409。
-/// 檢查通過後回傳 NDJSON 串流：`{"progress":0-100}`…，最後 `{"done":{"zip_path","size","files"}}` 或 `{"error":".."}`；前端中斷連線會停止壓縮並刪掉 `.partial`。
+/// 檢查通過後回傳 NDJSON 串流：`{"progress":0-100}`…，最後 `{"done":{"zip_path","size","files","excluded"}}`（`excluded` 是被排除的項目名稱陣列）或 `{"error":".."}`；前端中斷連線會停止壓縮並刪掉 `.partial`。
 async fn zip_dir(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(body): Json<serde_json::Value>) -> Response {
     if let Err(e) = crate::assoc::guard_with(&shared, &headers, true, ZIP_REMOTE_MSG) {
         return e.into_response();
     }
     let input = body.get("path").and_then(|v| v.as_str()).unwrap_or("").to_owned();
     let overwrite = body.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
+    let exclude = body.get("exclude").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+    let ignore_case = body.get("ignore_case").and_then(|v| v.as_bool()).unwrap_or(false);
     let root = shared.root();
     let unrestricted = shared.local_only();
     let plan = move || -> Result<ZipPlan, (StatusCode, String)> {
@@ -979,7 +1032,8 @@ async fn zip_dir(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bod
         if out.exists() && !overwrite {
             return Err((StatusCode::CONFLICT, format!("{} 已存在", out.display())));
         }
-        Ok(ZipPlan { tmp: base.join(format!("{name}.zip.partial")), base: base.to_path_buf(), total: dir_bytes(&r.real), dir: r.real, name, out })
+        let skip = zip_excludes(&r.real, &exclude, ignore_case).map_err(|m| (StatusCode::BAD_REQUEST, m))?;
+        Ok(ZipPlan { tmp: base.join(format!("{name}.zip.partial")), base: base.to_path_buf(), total: dir_bytes(&r.real, &skip), dir: r.real, name, out, skip })
     };
     let plan = match tokio::task::spawn_blocking(plan).await {
         Ok(Ok(p)) => p,
@@ -988,20 +1042,23 @@ async fn zip_dir(State(shared): State<Arc<Shared>>, headers: HeaderMap, Json(bod
     };
     let (tx, rx) = tokio::sync::mpsc::channel(16);
     tokio::task::spawn_blocking(move || {
-        let work = || -> anyhow::Result<(u64, usize)> {
+        let work = || -> anyhow::Result<(u64, usize, Vec<String>)> {
             let file = std::fs::File::create(&plan.tmp)?;
             let mut zw = zip::ZipWriter::new(std::io::BufWriter::new(file));
             let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
             zw.add_directory(format!("{}/", plan.name), zip_entry_opt(opt, std::fs::metadata(&plan.dir).and_then(|m| m.modified()).ok()))?;
             let mut count = 0usize;
             let mut prog = ZipProgress { tx: &tx, done: 0, total: plan.total, last_pct: 0, last: std::time::Instant::now() };
-            zip_add_dir(&mut zw, &plan.base, &plan.dir, opt, &mut count, &mut prog)?;
+            let mut excluded = Vec::new();
+            zip_add_dir(&mut zw, &plan.base, &plan.dir, opt, &plan.skip, &mut excluded, &mut count, &mut prog)?;
             zw.finish()?;
             std::fs::rename(&plan.tmp, &plan.out)?;
-            Ok((std::fs::metadata(&plan.out).map(|m| m.len()).unwrap_or(0), count))
+            Ok((std::fs::metadata(&plan.out).map(|m| m.len()).unwrap_or(0), count, excluded))
         };
         let last = match work() {
-            Ok((size, files)) => format!("{{\"done\":{{\"zip_path\":{},\"size\":{size},\"files\":{files}}}}}", json_string(&plan.out.to_string_lossy())),
+            Ok((size, files, excluded)) => {
+                serde_json::json!({ "done": { "zip_path": plan.out.to_string_lossy(), "size": size, "files": files, "excluded": excluded } }).to_string()
+            }
             Err(e) => {
                 std::fs::remove_file(&plan.tmp).ok();
                 format!("{{\"error\":{}}}", json_string(&e.to_string()))
