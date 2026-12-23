@@ -3,6 +3,7 @@
 import { computeDose, densityFromCt, MODEL, segments, type DoseModel, type Grid } from './ct-dose-calc';
 import { PENCIL } from './ct-dose-pencil';
 import { CCC, computeCcc, effectiveMu } from './ct-dose-ccc';
+import { computeMc, MC } from './ct-dose-mc';
 import { getDevice } from './ct-mc';
 import { nearestSlice, type Volume } from './ct-volume';
 import type { Plan } from './ct-rt-geom';
@@ -259,11 +260,34 @@ export function createDoseView(host: HTMLElement, current: () => { beam: number;
       status(t().ctDoseRunning(0, segs.length));
       const progress = (n: number) => status(t().ctDoseRunning(n, segs.length));
       const cancelled = () => mine !== job;
-      const calc = model === 'ccc' ? await computeCcc(device, ct, grid, segs, progress, cancelled) : await computeDose(device, ct, grid, segs, model, progress, cancelled);
+      let sigma: Float32Array | null = null;
+      let histories = 0;
+      let calc: Float32Array | null;
+      if (model === 'mc') {
+        status(t().ctDoseMcPrepare);
+        const r = await computeMc(device, ct, grid, segs, Number($<HTMLSelectElement>('ct-dose-n').value), (x) => status(t().ctDoseMcRunning((x * 100).toFixed(0))), cancelled);
+        calc = r?.mean ?? null;
+        sigma = r?.sigma ?? null;
+        histories = r?.histories ?? 0;
+      } else {
+        calc = model === 'ccc' ? await computeCcc(device, ct, grid, segs, progress, cancelled) : await computeDose(device, ct, grid, segs, model, progress, cancelled);
+      }
       if (!calc || mine !== job) return;
       const calibrated = model === 'scatter' && $<HTMLInputElement>('ct-dose-cal').checked;
       const total = (kind === 'plan' ? d.plan.fractions ?? 1 : 1) * (calibrated ? MODEL.calibration : 1);
       for (let i = 0; i < calc.length; i++) calc[i] *= total;
+      // 統計雜訊：劑量 ≥ 最大值一半的格點，標準差的平均（占最大值）
+      let noise = '';
+      if (sigma) {
+        let max = 0, n = 0, sum = 0;
+        for (const v of calc) max = Math.max(max, v);
+        for (let i = 0; i < calc.length; i++) {
+          if (calc[i] < 0.5 * max) continue;
+          n++;
+          sum += sigma[i] * total;
+        }
+        noise = t().ctDoseMcNoise(histories.toExponential(1), ((sum / Math.max(1, n) / max) * 100).toFixed(1));
+      }
 
       // 同一格點上的密度與 RTDOSE
       const density = new Float32Array(calc.length);
@@ -298,7 +322,9 @@ export function createDoseView(host: HTMLElement, current: () => { beam: number;
             pencil: () => t().ctDosePencil(String(PENCIL.tpr)),
             'pencil-rho': () => t().ctDosePencilRho(String(PENCIL.tpr)),
             ccc: () => t().ctDoseCcc(String(CCC.tpr), effectiveMu().toFixed(4)),
+            mc: () => t().ctDoseMc(String(MC.e0)),
           }[model](),
+          noise,
           calibrated ? t().ctDoseCalOn(String(MODEL.calibration)) : '',
           `GPU: ${adapter} · ${((performance.now() - t0) / 1000).toFixed(1)} s`,
           software ? t().ctIsoSoftware : '',
@@ -318,9 +344,10 @@ export function createDoseView(host: HTMLElement, current: () => { beam: number;
 
   $('ct-dose-cp').addEventListener('click', () => void run('cp'));
   $('ct-dose-plan').addEventListener('click', () => void run('plan'));
-  // 校正只用在含散射模型
+  // 校正只用在含散射模型、光子數只用在 Monte Carlo
   $('ct-dose-model').addEventListener('change', () => {
     $('ct-dose-cal').parentElement!.hidden = $<HTMLSelectElement>('ct-dose-model').value !== 'scatter';
+    $('ct-dose-n').parentElement!.hidden = $<HTMLSelectElement>('ct-dose-model').value !== 'mc';
   });
   $('ct-dose-axis').addEventListener('change', () => {
     centerSlice();

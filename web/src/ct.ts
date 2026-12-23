@@ -77,6 +77,7 @@ let maximized: Axis | null = null;
 let iso = false; // 3D 等值面版面
 let vr = false; // 3D 體繪製版面
 let rt = false; // 放療示意版面
+let rtView: Promise<Awaited<ReturnType<typeof import('./ct-rt').createRtView>>> | null = null;
 let active: Axis = 0; // 方向鍵作用的視圖
 let wc = 40;
 let ww = 400;
@@ -738,7 +739,6 @@ async function waitAll(v: Volume): Promise<boolean> {
 
 // ---------------------------------------------------------------- 放療示意（見 ct-rt.ts）
 
-let rtView: Promise<Awaited<ReturnType<typeof import('./ct-rt').createRtView>>> | null = null;
 
 async function buildRt(): Promise<void> {
   const v = vol;

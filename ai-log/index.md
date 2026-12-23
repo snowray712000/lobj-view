@@ -188,3 +188,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: CT, dose, pencil beam, kernel, Nyholm, Ahnesjo, TPR20/10, FFT, ct-dose-pencil.ts, 2.6.10
 - [2026/s4/261223e_ct_dose_ccc_v2611.md](2026/s4/261223e_ct_dose_ccc_v2611.md) — 2.6.11: collapsed cone convolution and density-scaled pencil beam, compared with RTDOSE.
   Keywords: CT, dose, collapsed cone, CCC, point kernel, TERMA, O'Connor, lung, ct-dose-ccc.ts, 2.6.11
+- [2026/s4/261223f_ct_dose_monte_carlo_v2612.md](2026/s4/261223f_ct_dose_monte_carlo_v2612.md) — 2.6.12: CT tab Monte Carlo photon / electron dose on WebGPU, compared with RTDOSE.
+  Keywords: CT, Monte Carlo, dose, WebGPU, Woodcock, Klein-Nishina, condensed history, ct-dose-mc.ts, 2.6.12

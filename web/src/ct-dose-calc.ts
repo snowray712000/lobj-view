@@ -43,7 +43,7 @@ export const MODEL = {
   calibration: 1.098,
 };
 
-export type DoseModel = 'basic' | 'scatter' | 'pencil' | 'pencil-rho' | 'ccc';
+export type DoseModel = 'basic' | 'scatter' | 'pencil' | 'pencil-rho' | 'ccc' | 'mc';
 
 /** 病人座標中的規則格點：p = origin + i·x + j·y + k·z（x、y、z 含間距） */
 export interface Grid {
