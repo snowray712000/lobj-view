@@ -20,6 +20,7 @@ mod swap_lr;
 mod instance;
 mod launcher;
 mod lobj_api;
+mod mha;
 mod stats;
 mod tls;
 mod update;
@@ -442,6 +443,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(lobj_api::router(shared.clone()))
         .merge(dataset_stat::router(shared.clone()))
         .merge(ct::router(shared.clone()))
+        .merge(mha::router(shared.clone()))
         .merge(rt::router(shared.clone()))
         .merge(downsample::router(shared.clone()))
         .merge(simplify::router(shared.clone()))

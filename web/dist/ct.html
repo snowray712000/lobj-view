@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>lobj-view · CT</title>
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <script type="module" crossorigin src="/assets/ct-C9upLWvA.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/i18n-C0cw3jP3.js">
-    <link rel="modulepreload" crossorigin href="/assets/auth-ZnNjN947.js">
+    <script type="module" crossorigin src="/assets/ct-CU0rLL1_.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/i18n-BlMpIkcd.js">
+    <link rel="modulepreload" crossorigin href="/assets/auth-B80c6yjH.js">
     <link rel="modulepreload" crossorigin href="/assets/ct-volume-gJyLmWWb.js">
     <link rel="stylesheet" crossorigin href="/assets/auth-FbMj0fWR.css">
-    <link rel="stylesheet" crossorigin href="/assets/ct-D7Zx_tc9.css">
+    <link rel="stylesheet" crossorigin href="/assets/ct-mgLG2fvL.css">
     <link rel="stylesheet" crossorigin href="/assets/help-uWl2cJyO.css">
   </head>
   <body>
@@ -46,6 +46,15 @@
             <div class="head"><span data-i18n="ctWindow">視窗</span><button type="button" class="intro-help" data-help="window">?</button></div>
             <div id="ct-presets" class="row"></div>
             <label class="row">C <input id="ct-wc" type="number" step="10" /> W <input id="ct-ww" type="number" step="10" min="1" /></label>
+          </div>
+          <div id="ct-od" class="col only2d" hidden>
+            <div class="head"><span data-i18n="ctOd">劑量疊圖</span><button type="button" class="intro-help" data-help="overlay">?</button></div>
+            <select id="ct-od-src"></select>
+            <label id="ct-od-cprow" class="col" hidden><span id="ct-od-name"></span><input id="ct-od-cp" type="range" min="0" max="1" step="1" value="0" /></label>
+            <label class="col"><span data-i18n="ctOdAlpha">不透明度</span><input id="ct-od-alpha" type="range" min="10" max="100" step="5" value="50" /></label>
+            <label class="col"><span><span data-i18n="ctOdLow">低於此值不顯示</span> <b id="ct-od-lowv">5%</b></span><input id="ct-od-low" type="range" min="0" max="90" step="1" value="5" /></label>
+            <div id="ct-od-legend" class="col" hidden><div class="ct-od-bar"></div><div class="row ct-od-scale"><span>0</span><span id="ct-od-max"></span></div></div>
+            <div id="ct-od-status" class="hint"></div>
           </div>
           <div class="row only2d"><button id="ct-reset" type="button" data-i18n="ctReset">重設縮放</button><button type="button" class="intro-help" data-help="view">?</button></div>
           <div class="hint only2d" data-i18n="ctHint"></div>

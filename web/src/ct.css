@@ -330,3 +330,17 @@
 #ct-dose-status {
   white-space: pre-line;
 }
+/* .mha 劑量疊圖的色階 */
+.ct-od-bar {
+  height: 10px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #000080, #00f, #0ff, #ff0, #f00, #800000);
+}
+#ct-side .ct-od-scale {
+  justify-content: space-between;
+  font-size: 11px;
+}
+#ct-od-name {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

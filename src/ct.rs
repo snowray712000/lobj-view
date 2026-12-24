@@ -2,6 +2,7 @@
 //!   - `GET /api/ct-series?path=<資料夾>`：掃描資料夾（不含子資料夾）內的 DICOM 影像，依 series 分組、依空間位置排序。
 //!   - `GET /api/ct-slice?path=<檔案>`：一張切片的像素，little-endian i16，已套用 rescale（CT 即 HU）。
 //!   - `GET /api/ct-tags?path=<檔案>`：該檔的 DICOM tag 清單（不含像素）。
+//!   - `.mha` 影像也列成序列（`scan_mha`；像素走 `/api/mha`，見 mha.rs）。
 //!   - `POST /api/ct-mesh?path=<資料夾>&iso=<HU>`：把前端算好的等值面（binary PLY）存進該資料夾（只限本機或登入）。
 //!
 //! 只支援未壓縮、單一影格、單一通道、8 / 16 bits 的影像（CT / MR 常見格式）。
@@ -31,6 +32,7 @@ use serde_json::json;
 
 use crate::instance::Shared;
 use crate::lobj_api::resolve_dir;
+use crate::mha;
 
 pub fn router(shared: Arc<Shared>) -> Router {
     Router::new()
@@ -41,12 +43,12 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .with_state(shared)
 }
 
-type CtErr = (StatusCode, String);
+pub(crate) type CtErr = (StatusCode, String);
 
 const MAX_MESH_BYTES: usize = 512 << 20;
 const REMOTE_MSG: &str = "儲存網格會寫入伺服器上的檔案，只在伺服器監聽本機位址或登入後開放";
 
-fn bad(m: impl Into<String>) -> CtErr {
+pub(crate) fn bad(m: impl Into<String>) -> CtErr {
     (StatusCode::UNPROCESSABLE_ENTITY, m.into())
 }
 
@@ -260,7 +262,37 @@ fn decode(p: &Path) -> Result<(usize, usize, Vec<u8>), CtErr> {
     Ok((rows, cols, out))
 }
 
+/// 資料夾裡的 `.mha` 影像：一個檔一個序列。劑量檔不列，只回傳個數（前端提示用）。
+fn scan_mha(dir: &Path, allowed: &dyn Fn(&Path) -> bool) -> (Vec<serde_json::Value>, usize) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return (Vec::new(), 0) };
+    let mut names: Vec<String> = rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| mha::is_mha(n)).collect();
+    names.sort();
+    let doses = names.iter().filter(|n| mha::is_dose_name(n)).count();
+    let list = names
+        .into_iter()
+        .filter(|n| !mha::is_dose_name(n))
+        .filter_map(|name| {
+            let real = std::fs::canonicalize(dir.join(&name)).ok().filter(|p| p.is_file() && allowed(p))?;
+            let l = mha::layout(&mha::open_header(&real).ok()?.grid).ok()?;
+            let stem = name[..name.len() - 4].to_ascii_lowercase();
+            // MetaImage 沒有模態欄位，只能看檔名
+            let modality = ["CT", "MR"].into_iter().find(|m| stem.starts_with(&m.to_ascii_lowercase())).unwrap_or("");
+            Some(json!({
+                "mha": name, "description": name, "number": "", "modality": modality, "patient_id": "", "study_date": "", "frame": "",
+                "rows": l.rows, "cols": l.cols, "spacing": l.spacing, "thickness": l.slice_spacing,
+                "orientation": l.orientation, "origin": l.origin, "windows": [],
+                "slices": l.positions.iter().map(|p| json!({ "file": name, "pos": p })).collect::<Vec<_>>(),
+            }))
+        })
+        .collect();
+    (list, doses)
+}
+
 fn tag_list(p: &Path) -> Result<Vec<serde_json::Value>, CtErr> {
+    if p.file_name().is_some_and(|n| mha::is_mha(&n.to_string_lossy())) {
+        let fields = mha::open_header(p)?.fields;
+        return Ok(fields.into_iter().map(|(k, v)| json!({ "tag": "", "vr": "MetaImage", "name": k, "value": v })).collect());
+    }
     let o = open(p, true)?;
     Ok(o.iter()
         .map(|e| {
@@ -278,7 +310,7 @@ fn tag_list(p: &Path) -> Result<Vec<serde_json::Value>, CtErr> {
 }
 
 /// 解析路徑後在背景執行緒跑 `job(真實路徑, 允許讀取的判斷)`。
-async fn with_path<T: Send + 'static>(
+pub(crate) async fn with_path<T: Send + 'static>(
     shared: Arc<Shared>,
     q: HashMap<String, String>,
     job: impl FnOnce(PathBuf, String, &dyn Fn(&Path) -> bool) -> Result<T, CtErr> + Send + 'static,
@@ -301,7 +333,7 @@ async fn series(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<Strin
             return Err((StatusCode::BAD_REQUEST, "不是資料夾".into()));
         }
         let (list, skipped) = scan(&dir, allowed)?;
-        let list: Vec<_> = list
+        let mut list: Vec<_> = list
             .into_iter()
             .map(|s| {
                 let mut info = s.info;
@@ -309,7 +341,9 @@ async fn series(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<Strin
                 info
             })
             .collect();
-        Ok(json!({ "path": virt, "series": list, "skipped": skipped }))
+        let (mha, doses) = scan_mha(&dir, allowed);
+        list.extend(mha);
+        Ok(json!({ "path": virt, "series": list, "skipped": skipped, "doses": doses }))
     })
     .await;
     match r {

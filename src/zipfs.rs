@@ -79,7 +79,7 @@ fn cache_key(zip: &Path) -> Result<String, ZipError> {
     let mtime = m.modified().ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
     let mut h = DefaultHasher::new();
     // 解出哪些檔案的規則改變時要換這個值，舊快取才會重新解壓
-    "with-dcm".hash(&mut h);
+    "with-dcm-mha".hash(&mut h);
     zip.hash(&mut h);
     m.len().hash(&mut h);
     mtime.hash(&mut h);
@@ -138,8 +138,8 @@ pub fn ensure_extracted(zip: &Path, cancel: &AtomicBool) -> Result<PathBuf, ZipE
 }
 
 fn wanted(name: &str) -> bool {
-    // .dcm 給 CT 分頁用（zip 內沒有副檔名的 DICOM 不解出）
-    crate::lobj_api::is_lobj_name(name) || is_zip_name(name) || name.to_ascii_lowercase().ends_with(".dcm")
+    // .dcm / .mha 給 CT 分頁用（zip 內沒有副檔名的 DICOM 不解出）
+    crate::lobj_api::is_lobj_name(name) || is_zip_name(name) || name.to_ascii_lowercase().ends_with(".dcm") || crate::mha::is_mha(name)
 }
 
 fn extract(zip: &Path, dest: &Path, cancel: &AtomicBool) -> Result<(), ZipError> {

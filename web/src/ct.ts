@@ -10,6 +10,7 @@ import './help.css';
 import { initCtHelp } from './ct-help';
 import { attachLongPress } from './ctxmenu';
 import { listLobj, type LobjListing } from './lobj';
+import { createDoseOverlay, type PlaneGeom } from './ct-overlay';
 import { applyStatic, onLangChange, t } from './i18n';
 import { currentDir, initPicker, recordRecent } from './picker';
 import type { Mesh3 } from './ct-mc';
@@ -30,6 +31,8 @@ interface Series {
   origin: number[] | null;
   windows: { c: number; w: number; name: string }[];
   slices: { file: string; pos: number | null }[];
+  /** .mha 影像的檔名（整個體積一次下載）；DICOM 序列沒有 */
+  mha?: string;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -91,6 +94,7 @@ const slicePath = (k: number) => join(cur.path, series[si].slices[k].file);
 /** 把第 k 張下載進 vol */
 function ensure(k: number): Promise<void> {
   if (loaded.has(k)) return Promise.resolve();
+  if (series[si].mha) return ensureMha(series[si]);
   let p = pending.get(k);
   if (p) return p;
   const [v, l, q] = [vol!, loaded, pending];
@@ -105,6 +109,39 @@ function ensure(k: number): Promise<void> {
     .finally(() => q.delete(k));
   q.set(k, p);
   return p;
+}
+
+/** .mha：一個要求拿整個體積；沒有模態 = CT 時依數值分布給預設視窗 */
+function ensureMha(s: Series): Promise<void> {
+  let p = pending.get(-1);
+  if (p) return p;
+  const [v, l, q] = [vol!, loaded, pending];
+  p = fetch(`/api/mha?path=${encodeURIComponent(join(cur.path, s.mha!))}`)
+    .then(async (r) => {
+      if (!r.ok) throw new Error(await r.text());
+      const pix = new Int16Array(await r.arrayBuffer());
+      if (pix.length !== v.data.length) throw new Error(t().ctBadSize);
+      v.data.set(pix);
+      for (let k = 0; k < v.nz; k++) l.add(k);
+      if (s.modality !== 'CT' && !s.windows.length && vol === v) {
+        s.windows = [autoWindow(pix)];
+        renderPresets();
+        setWindow(s.windows[0].c, s.windows[0].w);
+      }
+    })
+    .finally(() => q.delete(-1));
+  q.set(-1, p);
+  return p;
+}
+
+/** 第 1～99 百分位（抽樣；略過 0 以下的背景） */
+function autoWindow(pix: Int16Array): { c: number; w: number; name: string } {
+  const sample: number[] = [];
+  for (let i = 0; i < pix.length; i += 101) if (pix[i] > 0) sample.push(pix[i]);
+  sample.sort((a, b) => a - b);
+  const lo = sample[Math.floor(sample.length * 0.01)] ?? 0;
+  const hi = sample[Math.floor(sample.length * 0.99)] ?? 1;
+  return { c: Math.round((lo + hi) / 2), w: Math.max(1, hi - lo), name: 'Auto' };
 }
 
 /** MPR 與投影需要整組切片 */
@@ -196,7 +233,7 @@ function renderView(view: View): void {
   const c = pos[view.axis === 0 ? 2 : view.axis === 1 ? 1 : 0];
   // 單一原始切面只跟那一張有關；其他情況跟已下載的張數有關
   const version = view.axis === 0 && proj === 'none' ? Number(loaded.has(c)) : loaded.size;
-  const key = `${c}|${proj}|${proj === 'none' ? 0 : slab}|${version}`;
+  const key = `${c}|${proj}|${proj === 'none' ? 0 : slab}|${version}|${dose.version()}`;
   if (view.key !== key) {
     // 要看的那張還沒到：先留著上一張
     if (view.axis === 0 && proj === 'none' && !loaded.has(c) && view.data) return;
@@ -224,8 +261,27 @@ function paint(view: View): void {
     v = v < 0 ? 0 : v > 255 ? 255 : v | 0;
     out[i] = 0xff000000 | (v << 16) | (v << 8) | v;
   }
+  // 投影是一整層厚度，沒有單一位置可以對劑量，所以只疊在切面上
+  const geom = proj === 'none' ? planeGeom(view) : null;
+  if (geom) dose.blend(out, p.w, p.h, geom);
   g.putImageData(data, 0, 0);
   draw(view);
+}
+
+/** 目前視圖的切面在病人座標裡的位置 */
+function planeGeom(view: View): PlaneGeom | null {
+  const s = series[si];
+  const p = view.data;
+  if (!s || !vol || !p) return null;
+  const [a, b, c] = axes(s);
+  const u = a.length ? a : [1, 0, 0];
+  const v = b.length ? b : [0, 1, 0];
+  const w = c.length ? c : [0, 0, -1];
+  const at = (i: number, j: number, mm: number) => (s.origin ?? [0, 0, 0]).map((o, n) => o + u[n] * i * vol!.sx + v[n] * j * vol!.sy + w[n] * mm);
+  const step = (d: number[], mm: number) => d.map((x) => x * mm);
+  if (view.axis === 0) return { origin: at(0, 0, vol.z[pos[2]]), dx: step(u, p.dx), dy: step(v, p.dy) };
+  if (view.axis === 1) return { origin: at(0, pos[1], 0), dx: step(u, p.dx), dy: step(w, p.dy) };
+  return { origin: at(pos[0], 0, 0), dx: step(v, p.dx), dy: step(w, p.dy) };
 }
 
 /** 影像在畫布上的位置（畫布像素）：保持實際長寬比、置中後套縮放與平移 */
@@ -486,7 +542,8 @@ function renderSeries(): void {
 function selectSeries(i: number, file?: string): void {
   si = i;
   const s = series[si];
-  const at = file ? s.slices.findIndex((x) => x.file === file) : -1;
+  // .mha 整疊是同一個檔，開檔時停在中間
+  const at = file && !s.mha ? s.slices.findIndex((x) => x.file === file) : -1;
   vol = makeVolume(s.cols, s.rows, s.spacing, s.slices.map((x) => x.pos), s.thickness);
   loaded = new Set();
   pending = new Map();
@@ -526,17 +583,18 @@ async function browse(path: string): Promise<void> {
     series = [];
     vol = null;
     tagFor = '';
+    dose.reset();
     clearMesh();
     $('ct-body').hidden = true;
     renderDirs();
     const r = await fetch(`/api/ct-series?path=${encodeURIComponent(cur.path)}`);
     if (!r.ok) throw new Error(await r.text());
-    const j = (await r.json()) as { series: Series[]; skipped: number };
+    const j = (await r.json()) as { series: Series[]; skipped: number; doses: number };
     if (g !== gen) return;
     series = j.series;
     const note = j.skipped ? t().ctSkipped(j.skipped) : '';
     if (!series.length) {
-      setMsg([t().ctNone, note].filter(Boolean).join(' '));
+      setMsg([j.doses ? t().ctOdOnly : t().ctNone, note].filter(Boolean).join(' '));
       return;
     }
     setMsg(note);
@@ -544,6 +602,7 @@ async function browse(path: string): Promise<void> {
     const file = l.selected ?? undefined;
     const found = series.findIndex((s) => s.slices.some((x) => x.file === file));
     selectSeries(Math.max(0, found), file);
+    void dose.scan(cur.path);
   } catch (e) {
     if (g === gen) setMsg(e instanceof Error ? e.message : String(e));
   }
@@ -596,6 +655,9 @@ function hover(view: View, x: number, y: number): void {
   const at = toImage(view, x, y);
   const value = at ? at.p.pix[at.j * at.p.w + at.i] : EMPTY;
   view.probe = at && value !== EMPTY ? `(${at.i}, ${at.j})  ${value}${series[si].modality === 'CT' ? ' HU' : ''}` : '';
+  const geom = at && proj === 'none' ? planeGeom(view) : null;
+  const d = geom ? dose.probe(geom.origin.map((o, n) => o + geom.dx[n] * at!.i + geom.dy[n] * at!.j)) : '';
+  view.probe = [view.probe, d].filter(Boolean).join('\n');
   view.el.querySelector('.bl')!.textContent = view.probe;
 }
 
@@ -679,6 +741,8 @@ function bindView(view: View): void {
 }
 
 const views: View[] = [];
+// 劑量換了：灰階不用重算，但 key 要跟上，再重上色
+const dose = createDoseOverlay(() => views.forEach((v) => !v.el.hidden && paint(v)));
 for (const axis of [0, 1, 2] as const) views.push(makeView(axis));
 applyLayout();
 
@@ -1006,6 +1070,7 @@ $('l2-up').addEventListener('click', () => cur.parent && void browse(cur.up ?? '
 onLangChange(() => {
   void rtView?.then((v) => v.relabel());
   renderPresets();
+  dose.relabel();
   if (series[si]) labelCrops(series[si]);
   views.forEach(draw);
 });

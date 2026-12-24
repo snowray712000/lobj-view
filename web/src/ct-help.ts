@@ -3,7 +3,7 @@
 
 import { getLang, onLangChange, type Lang } from './i18n';
 
-const TOPICS = ['open', 'series', 'layout', 'proj', 'window', 'view', 'iso', 'vr', 'rt', 'dose', 'tags'] as const;
+const TOPICS = ['open', 'series', 'layout', 'proj', 'window', 'view', 'overlay', 'iso', 'vr', 'rt', 'dose', 'tags'] as const;
 type Topic = (typeof TOPICS)[number];
 
 interface Section {
@@ -35,7 +35,8 @@ const zh: Help = {
       what: '<p>選要看的資料夾。CT 通常一張切片是一個 <code>.dcm</code> 檔，整個資料夾合起來才是一次掃描，所以這裡開的是<b>資料夾</b>。</p>',
       when: '<p>一開始，以及要換下一位病人或另一次掃描時。</p>',
       how: li(
-        '雙擊下方的 📁 進入子資料夾；📦 是 zip，一樣雙擊（只讀得到副檔名是 <code>.dcm</code> 的檔）。',
+        '雙擊下方的 📁 進入子資料夾；📦 是 zip，一樣雙擊（只讀得到副檔名是 <code>.dcm</code> 或 <code>.mha</code> 的檔）。',
+        '研究資料常用的 <code>.mha</code>（MetaImage）也能開，一個檔就是一整組影像。',
         '「↑ 上一層」回上層；「瀏覽…」開選擇視窗，可以釘選常用資料夾。',
         '知道路徑的話貼進輸入框，按 Enter 或「前往」。',
         '畫面說「沒有 DICOM 影像」時，通常影像在更裡面的子資料夾（例如 <code>CT</code>）。',
@@ -109,6 +110,18 @@ const zh: Help = {
         '讀值：滑鼠停在一點上，左下角顯示像素座標與 HU。',
         '「重設縮放」或雙擊影像：大小與位置還原（不會改視窗）。',
       ),
+    },
+    overlay: {
+      title: "劑量疊圖（.mha）",
+      what: "<p>把劑量用顏色疊在影像上：藍色低、紅色高。影像與劑量都是 MetaImage（<code>.mha</code>）檔；一個 <code>.mha</code> 就是整個 3D 影像。</p>",
+      when: "<p>看研究資料集（例如模擬劑量）裡，某個射束段的劑量落在身體哪裡。</p>",
+      how:
+        li(
+          "開影像所在的資料夾（例如 <code>image</code>）；檔名含 <code>dose</code> 的是劑量檔，放在同一層、<code>dose/</code> 子資料夾或旁邊的 <code>dose/</code> 都找得到，找到才會出現這組控制項。",
+          "選「單一射束段」後拉滑桿換檔；「全部相加」是把同一組（<code>_CP</code> 前面的名稱相同）加起來。",
+          "顏色是相對於目前這份劑量的最大值；把游標移到影像上可讀數值與百分比（單位依檔案而定）。",
+          "只疊在單張與 MPR 的切面上；開投影（MIP 等）時不顯示。",
+        ) + "<p>相加時每個射束段的權重相同，不是治療計畫劑量，不能用於臨床。</p>",
     },
     iso: {
       title: '3D 等值面',
@@ -225,6 +238,18 @@ const en: Help = {
       when: '<p>To inspect a detail, or to check a density (fluid, fat, calcium).</p>',
       how: li('Zoom: Ctrl + wheel, or pinch.', 'Pan: right-drag or Shift-drag.', 'Hover to see the pixel position and HU at bottom left.', '“Reset zoom” or double-click restores size and position (not the window).'),
     },
+    overlay: {
+      title: "Dose overlay (.mha)",
+      what: "<p>Dose drawn in colour over the image: blue is low, red is high. Images and doses are MetaImage (<code>.mha</code>) files; one <code>.mha</code> holds a whole 3D volume.</p>",
+      when: "<p>To see where in the body a beam segment of a research dataset (for example a simulation) deposits dose.</p>",
+      how:
+        li(
+          "Open the folder with the images (for example <code>image</code>). Files with <code>dose</code> in the name are doses; they are found in the same folder, in <code>dose/</code> or in a sibling <code>dose/</code>. The controls appear only when there are some.",
+          "Pick “one segment” and move the slider to change file; “sum of all” adds the files sharing the name before <code>_CP</code>.",
+          "Colours are relative to the maximum of the dose now shown; point at the image to read the value and percentage (units are those of the file).",
+          "Drawn on single and MPR slices only; hidden while a projection (MIP etc.) is on.",
+        ) + "<p>The sum gives every segment the same weight. It is not a plan dose and not for clinical use.</p>",
+    },
     iso: {
       title: '3D isosurface',
       what: '<p>Wraps a surface around everything with HU at or above a value. Computed on the graphics card (GPU marching cubes).</p>',
@@ -317,6 +342,18 @@ const vi: Help = {
       what: '<p>Di chuyển, phóng to và đọc giá trị trên ảnh.</p>',
       when: '<p>Để xem chi tiết hoặc kiểm tra mật độ (dịch, mỡ, vôi).</p>',
       how: li('Thu phóng: Ctrl + con lăn, hoặc chụm hai ngón.', 'Di chuyển: kéo chuột phải hoặc Shift + kéo.', 'Rê chuột để xem vị trí và HU ở góc dưới trái.', '“Đặt lại thu phóng” hoặc nhấp đúp để khôi phục (không đổi cửa sổ).'),
+    },
+    overlay: {
+      title: "Chồng liều (.mha)",
+      what: "<p>Liều được tô màu chồng lên ảnh: xanh là thấp, đỏ là cao. Ảnh và liều là tệp MetaImage (<code>.mha</code>); một tệp <code>.mha</code> chứa cả khối 3D.</p>",
+      when: "<p>Để xem một đoạn chùm tia trong bộ dữ liệu nghiên cứu (ví dụ mô phỏng) đưa liều vào đâu trong cơ thể.</p>",
+      how:
+        li(
+          "Mở thư mục chứa ảnh (ví dụ <code>image</code>). Tệp có <code>dose</code> trong tên là liều; được tìm trong cùng thư mục, trong <code>dose/</code> hoặc <code>dose/</code> bên cạnh. Chỉ khi có mới hiện các điều khiển.",
+          "Chọn “một đoạn” rồi kéo thanh trượt để đổi tệp; “tổng cả” cộng các tệp có cùng tên trước <code>_CP</code>.",
+          "Màu tính theo giá trị lớn nhất của liều đang hiện; đưa con trỏ lên ảnh để đọc giá trị và phần trăm (đơn vị theo tệp).",
+          "Chỉ hiện trên lát đơn và MPR; ẩn khi bật phép chiếu (MIP, v.v.).",
+        ) + "<p>Khi cộng, mọi đoạn có trọng số như nhau. Đây không phải liều kế hoạch và không dùng cho lâm sàng.</p>",
     },
     iso: {
       title: 'Mặt đẳng trị 3D',

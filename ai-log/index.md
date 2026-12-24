@@ -196,3 +196,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: organize page, double-click, dblclick, layout shift, long folder name, showName, truncate, ellipsis, zip-actions, dir-actions, hidden vs display flex, 2.6.14
 - [2026/s4/261224a_organize_file_preview_v281.md](2026/s4/261224a_organize_file_preview_v281.md) — 2.8.1: double-click preview of md / txt / json / csv / xlsx on the organize page, listed without "All files"; action rows really hidden without moving the list.
   Keywords: organize page, preview, dialog, markdown, marked, DOMPurify, calamine, xlsx, sheet, csv, Big5, /api/text, /api/sheet, preview.ts, visibility hidden, zip-actions, 2.8.1
+- [2026/s4/261224b_ct_mha_dose_overlay_v282.md](2026/s4/261224b_ct_mha_dose_overlay_v282.md) — CT tab opens MetaImage (.mha) volumes and overlays dose .mha files (single segment or group sum) on slice/MPR views; released as dev 2.8.2.
+  Keywords: mha, MetaImage, dose overlay, ct-overlay.ts, mha.rs, DoseRAD2026, /api/mha-dose, u16 quantize, zlib
