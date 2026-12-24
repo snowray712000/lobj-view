@@ -68,6 +68,7 @@ const zh = {
 <ul>
 <li>單擊選取資料夾 / zip（Ctrl 加減、Shift 選範圍、Ctrl+A 全選），雙擊進入；「↑ 上一層」或雙擊「..」回上一層。</li>
 <li>搬移：Ctrl+X → 進入目的地 → Ctrl+V（Ctrl+C 是複製）；目標就在旁邊時，直接拖到資料夾、「..」或「↑ 上一層」上放開（按住 Ctrl 拖＝複製）。</li>
+<li>雙擊 .md / .txt / .json / .csv / .xlsx 檔可以看內容（不用勾「所有檔案」）。</li>
 <li>Delete 鍵或「刪除」：空資料夾直接刪，非空會先確認。</li>
 <li>切換頁面時會沿用目前所在的資料夾。</li>
 </ul>
@@ -878,8 +879,10 @@ const zh = {
   maskPreviewConflict: (m: string) => `衝突：${m}，無法執行`,
   maskPreviewMore: '…（只列前 300 筆）',
   maskRuleHint: '取代：符合的部分換成指定文字；保留：只留第一個符合的部分。副檔名一律保留。被刪掉的檔名無法還原，請先預覽。',
+  pvPickSheet: '請先選上面的工作表',
+  pvCut: (r: number, tr: number, c: number, tc: number) => `只顯示前 ${r} 列（共 ${tr}）、${c} 欄（共 ${tc}）`,
   orgAllFiles: '所有檔案',
-  orgAllFilesTip: '預設只列出支援的類別（.lobj / .lobj2 / .stl / .obj / .ply）；勾選後列出全部檔案',
+  orgAllFilesTip: '預設只列出模型檔（.lobj / .lobj2 / .stl / .obj / .ply）與文件（.md / .txt / .json / .csv / .xlsx）；勾選後列出全部檔案',
   l2Up: '↑ 上一層',
   l2Go: '前往',
   l2PathPh: '資料夾路徑（相對 --dir 或完整路徑），Enter 前往',
@@ -1029,6 +1032,7 @@ const en: Dict = {
 <ul>
 <li>Click to select folders / zips (Ctrl toggles, Shift selects a range, Ctrl+A selects all); double-click to enter; "↑ Up" or double-click ".." goes up.</li>
 <li>Move: Ctrl+X, go to the destination, Ctrl+V (Ctrl+C copies). For a nearby target, drag onto a folder, ".." or "↑ Up" (hold Ctrl to copy).</li>
+<li>Double-click a .md / .txt / .json / .csv / .xlsx file to view it (no need to tick “All files”).</li>
 <li>Delete key or "Delete": empty folders are removed directly, non-empty ones ask first.</li>
 <li>Switching pages keeps the current folder.</li>
 </ul>
@@ -1831,8 +1835,10 @@ const en: Dict = {
   maskPreviewConflict: (m: string) => `Conflict: ${m}; cannot run`,
   maskPreviewMore: '… (first 300 only)',
   maskRuleHint: 'Replace: matched text becomes the given text. Keep: only the first match is kept. The extension is always kept. Deleted names cannot be restored, so preview first.',
+  pvPickSheet: 'Pick a sheet above',
+  pvCut: (r: number, tr: number, c: number, tc: number) => `Showing ${r} of ${tr} rows, ${c} of ${tc} columns`,
   orgAllFiles: 'All files',
-  orgAllFilesTip: 'By default only supported types are listed (.lobj / .lobj2 / .stl / .obj / .ply); check to list every file',
+  orgAllFilesTip: 'By default only model files (.lobj / .lobj2 / .stl / .obj / .ply) and documents (.md / .txt / .json / .csv / .xlsx) are listed; check to list every file',
   l2Up: '↑ Up',
   l2Go: 'Go',
   l2PathPh: 'Folder path (relative to --dir or absolute), Enter to go',
@@ -1981,6 +1987,7 @@ const vi: Dict = {
 <ul>
 <li>Nhấp để chọn thư mục / zip (Ctrl thêm/bớt, Shift chọn dải, Ctrl+A chọn tất cả); nhấp đúp để vào; "↑ Lên" hoặc nhấp đúp ".." để lên một cấp.</li>
 <li>Di chuyển: Ctrl+X, vào nơi đích, Ctrl+V (Ctrl+C là sao chép); nếu đích ở ngay bên cạnh, kéo thả vào thư mục, ".." hoặc "↑ Lên" (giữ Ctrl để sao chép).</li>
+<li>Nhấp đúp vào tệp .md / .txt / .json / .csv / .xlsx để xem nội dung (không cần chọn “Tất cả tệp”).</li>
 <li>Phím Delete hoặc "Xóa": thư mục rỗng xóa ngay, thư mục không rỗng sẽ hỏi trước.</li>
 <li>Khi chuyển trang, thư mục hiện tại được giữ nguyên.</li>
 </ul>
@@ -2783,8 +2790,10 @@ const vi: Dict = {
   maskPreviewConflict: (m: string) => `Xung đột: ${m}; không thể chạy`,
   maskPreviewMore: '… (chỉ 300 đầu)',
   maskRuleHint: 'Thay thế: phần khớp được thay bằng văn bản đã cho. Giữ lại: chỉ giữ phần khớp đầu tiên. Phần mở rộng luôn được giữ. Tên đã xóa không khôi phục được, hãy xem trước.',
+  pvPickSheet: 'Hãy chọn một trang tính ở trên',
+  pvCut: (r: number, tr: number, c: number, tc: number) => `Hiển thị ${r}/${tr} hàng, ${c}/${tc} cột`,
   orgAllFiles: 'Tất cả tệp',
-  orgAllFilesTip: 'Mặc định chỉ liệt kê các loại được hỗ trợ (.lobj / .lobj2 / .stl / .obj / .ply); đánh dấu để liệt kê mọi tệp',
+  orgAllFilesTip: 'Mặc định chỉ liệt kê tệp mô hình (.lobj / .lobj2 / .stl / .obj / .ply) và tài liệu (.md / .txt / .json / .csv / .xlsx); đánh dấu để liệt kê mọi tệp',
   l2Up: '↑ Lên',
   l2Go: 'Đi',
   l2PathPh: 'Đường dẫn thư mục (tương đối với --dir hoặc tuyệt đối), Enter để đi',

@@ -23,6 +23,141 @@
   cursor: default;
   color: var(--secondaryLabel);
 }
+#files li.file.preview {
+  cursor: pointer;
+}
+#pv-dlg {
+  background: var(--secondarySystemBackground);
+  color: var(--label);
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  padding: 0;
+  width: calc(100vw - 24px);
+  max-width: none;
+  max-height: calc(100vh - 24px);
+}
+#pv-dlg[open] {
+  display: flex;
+  flex-direction: column;
+}
+#pv-dlg::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+#pv-dlg .pv-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--separator);
+}
+#pv-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#pv-body {
+  overflow: auto;
+  padding: 0 18px 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#pv-body.md img {
+  max-width: 100%;
+}
+#pv-body.md a {
+  color: var(--link);
+}
+#pv-body.md code {
+  background: var(--tertiarySystemFill);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+#pv-body.md pre {
+  background: var(--tertiarySystemFill);
+  border-radius: 6px;
+  padding: 8px 10px;
+  overflow: auto;
+}
+#pv-body.md pre code {
+  background: none;
+  padding: 0;
+}
+#pv-body.md table {
+  border-collapse: collapse;
+  display: block;
+  overflow: auto;
+}
+#pv-body.md th,
+#pv-body.md td {
+  border: 1px solid var(--separator);
+  padding: 3px 8px;
+}
+#pv-body.md blockquote {
+  margin-left: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--separator);
+  color: var(--secondaryLabel);
+}
+#pv-sheets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 18px 0;
+}
+#pv-sheets[hidden] {
+  display: none;
+}
+#pv-sheets button[aria-pressed='true'] {
+  background: var(--systemBlue);
+  color: #fff;
+}
+#pv-note {
+  padding: 4px 18px 0;
+}
+#pv-body.text pre {
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+/* 表格：捲動時欄號、列號固定 */
+#pv-body.table {
+  padding: 0;
+  margin-top: 8px;
+  line-height: 1.4;
+  overflow-wrap: normal;
+}
+#pv-body.table table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+#pv-body.table th,
+#pv-body.table td {
+  border-right: 1px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
+  padding: 2px 8px;
+}
+#pv-body.table td {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  max-width: 40em;
+  vertical-align: top;
+}
+#pv-body.table th {
+  white-space: nowrap;
+  position: sticky;
+  left: 0;
+  background: var(--systemBackground);
+  color: var(--secondaryLabel);
+  font-weight: 400;
+}
+#pv-body.table thead th {
+  top: 0;
+  z-index: 1;
+}
+#pv-body.table thead th:first-child {
+  z-index: 2;
+}
 #mask-files-wrap {
   margin-top: 8px;
 }
@@ -92,6 +227,11 @@
   overflow: auto hidden;
   scrollbar-width: thin;
   white-space: nowrap;
+}
+/* 不適用時整列看不見但保留高度（用 display: none 的話，清單會在點第一下時位移） */
+#l2.org #zip-actions[hidden],
+#l2.org #dir-actions[hidden] {
+  visibility: hidden;
 }
 #zip-actions > *,
 #dir-actions > * {

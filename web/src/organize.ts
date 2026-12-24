@@ -10,6 +10,7 @@ import './organize.css';
 import './help.css';
 import { attachLongPress, showItemsMenu } from './ctxmenu';
 import { listLobj, type LobjListing } from './lobj';
+import { isPreviewable, openPreview } from './preview';
 import { initSortControls, sortListing } from './sort';
 import { applyStatic, onLangChange, t } from './i18n';
 import { currentDir, initPicker, recordRecent } from './picker';
@@ -123,7 +124,10 @@ async function browse(path: string): Promise<void> {
   browseCtl?.abort();
   const mine = (browseCtl = new AbortController());
   try {
-    const l: LobjListing = sortListing(await listLobj(path, mine.signal, allEl.checked));
+    const raw = await listLobj(path, mine.signal, true);
+    // 沒勾「所有檔案」：只留模型檔與可預覽的文件
+    if (!allEl.checked) raw.files = raw.files.filter((f) => isPreviewable(f.name) || /\.(lobj2?|stl|obj|ply)$/i.test(f.name));
+    const l: LobjListing = sortListing(raw);
     curDir = l.path;
     recordRecent(curDir);
     pathEl.value = l.path ? (l.path.endsWith('/') ? l.path : `${l.path}/`) : '';
@@ -206,6 +210,10 @@ async function browse(path: string): Promise<void> {
       li.addEventListener('click', (e) => {
         if (e.detail <= 1) clickDir(fileFull, e);
       });
+      if (isPreviewable(f.name)) {
+        li.classList.add('preview');
+        li.addEventListener('dblclick', () => openPreview(fileFull));
+      }
       multiMenu(li, fileFull);
       attachLongPress(li, () => fileFull, false, () => void browse(curDir));
       li.textContent = `${f.name} (${f.size >= 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.ceil(f.size / 1024)} KB`})`;

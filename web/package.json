@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "dompurify": "^3.5.2",
+    "marked": "^18.4.4",
     "three": "^0.187.0"
   },
   "devDependencies": {

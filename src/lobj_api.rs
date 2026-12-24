@@ -61,6 +61,8 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .route("/api/zip-dir", post(zip_dir))
         .route("/api/zip-extract", post(zip_extract))
         .route("/api/places", get(places))
+        .route("/api/text", get(text))
+        .route("/api/sheet", get(sheet))
         .route("/api/events", get(events))
         .route("/api/stats", get(stats))
         .with_state(shared)
@@ -531,6 +533,109 @@ async fn fetch(
     }
 }
 
+/// 整理頁雙擊預覽文字檔（.md / .txt / .json / .csv）：`?path=` 同 `/api/lobj`。回原始 bytes，編碼與排版由前端處理。
+async fn text(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<String, String>>) -> Response {
+    let root = shared.root();
+    let unrestricted = shared.local_only();
+    let path = q.get("path").cloned().unwrap_or_default();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let _guard = CancelOnDrop(cancel.clone());
+    match tokio::task::spawn_blocking(move || read_text(&root, &path, &cancel, unrestricted)).await {
+        Ok(Ok(bytes)) => ([(header::CONTENT_TYPE, "application/octet-stream")], bytes).into_response(),
+        Ok(Err(e)) => e.into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+/// 整理頁雙擊 .xlsx：`?path=&sheet=`。回工作表清單；指定了 `sheet`（或只有一個）就附上該表內容。
+async fn sheet(State(shared): State<Arc<Shared>>, Query(q): Query<HashMap<String, String>>) -> Response {
+    let root = shared.root();
+    let unrestricted = shared.local_only();
+    let path = q.get("path").cloned().unwrap_or_default();
+    let name = q.get("sheet").cloned();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let _guard = CancelOnDrop(cancel.clone());
+    let job = move || -> Result<serde_json::Value, ApiErr> {
+        let real = preview_file(&root, &path, &cancel, unrestricted, &["xlsx"], XLSX_MAX)?;
+        read_sheet(&real, name.as_deref())
+    };
+    match tokio::task::spawn_blocking(job).await {
+        Ok(Ok(v)) => ([(header::CONTENT_TYPE, "application/json")], v.to_string()).into_response(),
+        Ok(Err(e)) => e.into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+const TEXT_MAX: u64 = 5 * 1024 * 1024;
+const XLSX_MAX: u64 = 20 * 1024 * 1024;
+/// 一張工作表最多回傳的列、欄數
+const SHEET_ROWS: usize = 2000;
+const SHEET_COLS: usize = 200;
+
+/// 解析路徑並確認是可預覽的檔案：副檔名看解析後的實際檔名（名為 *.md 的符號連結指到別種檔案時不給讀）。
+fn preview_file(root: &Path, input: &str, cancel: &AtomicBool, unrestricted: bool, exts: &[&str], max: u64) -> Result<PathBuf, ApiErr> {
+    let r = resolve_ex(root, input, cancel, unrestricted)?;
+    let ext = r.real.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    if !r.real.is_file() || !exts.contains(&ext.as_str()) {
+        return Err(err(StatusCode::BAD_REQUEST, "不支援預覽這種檔案"));
+    }
+    if r.real.metadata().map_or(0, |m| m.len()) > max {
+        return Err(err(StatusCode::PAYLOAD_TOO_LARGE, "檔案太大，無法預覽"));
+    }
+    Ok(r.real)
+}
+
+fn read_text(root: &Path, input: &str, cancel: &AtomicBool, unrestricted: bool) -> Result<Vec<u8>, ApiErr> {
+    let real = preview_file(root, input, cancel, unrestricted, &["md", "markdown", "txt", "json", "csv"], TEXT_MAX)?;
+    std::fs::read(real).map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "讀取失敗"))
+}
+
+fn read_sheet(path: &Path, name: Option<&str>) -> Result<serde_json::Value, ApiErr> {
+    use calamine::{Reader, Xlsx, open_workbook};
+    let bad = |e: calamine::XlsxError| (StatusCode::UNPROCESSABLE_ENTITY, format!("無法讀取 xlsx：{e}").into());
+    let mut wb: Xlsx<_> = open_workbook(path).map_err(bad)?;
+    let sheets = wb.sheet_names();
+    let picked = match name {
+        Some(n) if sheets.iter().any(|s| s == n) => n.to_owned(),
+        Some(_) => return Err(err(StatusCode::NOT_FOUND, "找不到工作表")),
+        None if sheets.len() == 1 => sheets[0].clone(),
+        None => return Ok(serde_json::json!({ "sheets": sheets })),
+    };
+    let range = wb.worksheet_range(&picked).map_err(bad)?;
+    let (row0, col0) = range.start().unwrap_or((0, 0));
+    let (total_rows, total_cols) = range.get_size();
+    let rows: Vec<Vec<String>> = range.rows().take(SHEET_ROWS).map(|r| r.iter().take(SHEET_COLS).map(cell_text).collect()).collect();
+    Ok(serde_json::json!({
+        "sheets": sheets, "sheet": picked, "row0": row0, "col0": col0,
+        "rows": rows, "total_rows": total_rows, "total_cols": total_cols,
+    }))
+}
+
+/// 儲存格轉成顯示文字。不套用 Excel 的數字格式（百分比、小數位數等顯示原始值）。
+fn cell_text(c: &calamine::Data) -> String {
+    use calamine::Data;
+    match c {
+        Data::Empty => String::new(),
+        // 跟 Excel 一樣取 15 位有效數字，免得出現 0.30000000000000004
+        Data::Float(f) => format!("{f:.14e}").parse::<f64>().unwrap_or(*f).to_string(),
+        Data::DateTime(d) if d.is_duration() => match d.as_duration() {
+            Some(t) => format!("{}:{:02}:{:02}", t.num_hours(), t.num_minutes() % 60, t.num_seconds() % 60),
+            None => d.as_f64().to_string(),
+        },
+        Data::DateTime(d) => match d.as_datetime() {
+            Some(t) => {
+                let s = t.format("%Y-%m-%d %H:%M:%S").to_string();
+                match () {
+                    _ if d.as_f64() < 1.0 => s[11..].to_owned(),
+                    _ => s.trim_end_matches(" 00:00:00").to_owned(),
+                }
+            }
+            None => d.as_f64().to_string(),
+        },
+        other => other.to_string(),
+    }
+}
+
 const CONVERT_REMOTE_MSG: &str = "轉檔會寫入並可能刪除伺服器上的檔案，只在伺服器監聽本機位址或登入後開放";
 
 /// 把新檔的時間設成與舊檔相同（Windows 連建立時間一起）。
@@ -730,6 +835,21 @@ mod tests {
     #[test]
     fn json_escape() {
         assert_eq!(json_string("a\"b\\c"), "\"a\\\"b\\\\c\"");
+    }
+
+    #[test]
+    fn preview_text_only() {
+        let d = std::env::temp_dir().join(format!("lobj-view-pv-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("A.MD"), "# hi").unwrap();
+        std::fs::write(d.join("a.bin"), "x").unwrap();
+        std::fs::File::create(d.join("big.csv")).unwrap().set_len(TEXT_MAX + 1).unwrap();
+        let root = std::fs::canonicalize(&d).unwrap();
+        let c = AtomicBool::new(false);
+        assert_eq!(read_text(&root, "A.MD", &c, false).unwrap(), b"# hi");
+        assert_eq!(read_text(&root, "a.bin", &c, false).unwrap_err().0, StatusCode::BAD_REQUEST);
+        assert_eq!(read_text(&root, "big.csv", &c, false).unwrap_err().0, StatusCode::PAYLOAD_TOO_LARGE);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

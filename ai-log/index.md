@@ -194,3 +194,5 @@ One entry per session log. Paths are relative to this file.
   Keywords: zip-dir, exclude, gitignore, ignore crate, GitignoreBuilder, case_insensitive, ignore_case, organize page, pydosert, 壓縮排除規則, 2.6.13
 - [2026/s4/261223h_organize_long_name_v2614.md](2026/s4/261223h_organize_long_name_v2614.md) — 2.6.14: long folder names wrapped the organize page's action rows and broke double-click; names are now middle-truncated and the rows fixed to one line.
   Keywords: organize page, double-click, dblclick, layout shift, long folder name, showName, truncate, ellipsis, zip-actions, dir-actions, hidden vs display flex, 2.6.14
+- [2026/s4/261224a_organize_file_preview_v281.md](2026/s4/261224a_organize_file_preview_v281.md) — 2.8.1: double-click preview of md / txt / json / csv / xlsx on the organize page, listed without "All files"; action rows really hidden without moving the list.
+  Keywords: organize page, preview, dialog, markdown, marked, DOMPurify, calamine, xlsx, sheet, csv, Big5, /api/text, /api/sheet, preview.ts, visibility hidden, zip-actions, 2.8.1
